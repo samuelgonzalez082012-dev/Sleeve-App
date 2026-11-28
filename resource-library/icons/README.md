@@ -1,0 +1,1 @@
+Place raster PNG, JPG, JPEG, or WebP image assets here. SVG and other active-content formats are not accepted.
