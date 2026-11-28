@@ -4,7 +4,7 @@ This directory defines the first version of Sleeve's **resource-only** update fe
 
 ## Current allowlist
 
-`config.json` is the source of truth. Phase 1 permits only these two existing stylesheets:
+`config.json` is the source of truth. The two root stylesheets remain required baseline resources. Phase 6 also permits explicitly allowlisted files in the `resource-library/` categories described below:
 
 - `Main.css`
 - `Preset-overide.css`
@@ -16,7 +16,7 @@ These names are the files that `index.html` currently loads. The similarly named
 `manifest.json` is the public feed consumed by the future updater. Each entry contains:
 
 - `path`: relative destination filename under Sleeve's user-managed resource directory
-- `type`: currently only `stylesheet`
+- `type`: `stylesheet`, passive `json`, or raster `image`
 - `size`: expected byte count
 - `sha256`: SHA-256 of the exact source file bytes
 - `url`: HTTPS raw GitHub URL for the source file
@@ -50,7 +50,7 @@ The Electron main process owns `services/resource-update-service.js`. The render
 - `checkResourceUpdates()` — fetches and validates the manifest, compares hashes, downloads changed allowlisted stylesheets, verifies byte counts and SHA-256, then stages them.
 - `getResourceUpdateStatus()` — returns a metadata-only status snapshot.
 
-The updater accepts exactly the two allowlisted CSS filenames, requires HTTPS URLs on `raw.githubusercontent.com` with the expected repository/branch/path, limits manifest and resource sizes, limits redirects, and rejects path traversal or duplicate entries. Downloaded bytes are staged under:
+The updater requires the two baseline CSS files and accepts only resource paths matching the Phase 6 category rules. It requires HTTPS URLs on `raw.githubusercontent.com` with the expected repository/branch/path, limits manifest and resource sizes, limits redirects, and rejects path traversal or duplicate entries. Downloaded bytes are staged under:
 
 ```
 app.getPath('userData')/resource-updates/staging/
@@ -80,4 +80,24 @@ app.getPath('userData')/resource-updates/preferences.json
 
 When enabled, Sleeve runs a check shortly after startup and then every 24 hours while the app remains open. Turning the option on also starts a check immediately. Turning it off cancels scheduled checks. Automatic checks use the same main-process validation, allowlist, HTTPS restrictions, size limits, and SHA-256 verification as manual checks.
 
-Automatic checks only download and stage approved stylesheets. They do not restart Sleeve, apply files while the current session is running, update JavaScript/application code, or change the music library, playlists, stems, or settings. A staged update still requires the user to choose **Restart to Apply**.
+Automatic checks only download and stage approved resource files. They do not restart Sleeve, apply files while the current session is running, update JavaScript/application code, or change the music library, playlists, stems, or settings. A staged update still requires the user to choose **Restart to Apply**.
+
+## Phase 6 — safe resource library
+
+The updater now supports additional passive resources, with a path-and-extension allowlist:
+
+| Repository source | Installed relative path | Type | Runtime behavior |
+| --- | --- | --- | --- |
+| `Main.css`, `Preset-overide.css` | same filename | stylesheet | Loaded after bundled styles |
+| `resource-library/themes/*.css` | `themes/*.css` | stylesheet | Loaded after bundled styles |
+| `resource-library/presets/*.json` | `presets/*.json` | JSON data | Installed and integrity-checked; not yet consumed by current preset UI |
+| `resource-library/metadata/*.json` | `metadata/*.json` | JSON data | Installed and integrity-checked; available for future metadata features |
+| `resource-library/icons/*.(png|jpg|jpeg|webp)` | `icons/*` | raster image | Installed and integrity-checked; available for future UI features |
+
+Every distributed resource must be explicitly added to `resource-updates/config.json`. Run `npm run build:resource-manifest` and commit the regenerated manifest with the resource. A new file merely appearing in the repository is not enough to make it installable.
+
+The updater allows at most 100 resources, 2 MiB per file, and 20 MiB total per manifest. It rejects JavaScript, HTML, executables, Python files, SVG, fonts, archives, and all paths outside the listed categories. In particular, visualizer scripts are executable code and are not included.
+
+The resource service now creates and verifies nested directories during staging and activation. It tracks active resources by full relative path, carries them forward across partial updates, and only returns stylesheet paths to the preload loader. JSON and image files are stored in the active version for future app features but are not automatically executed or interpreted.
+
+There is intentionally no automatic deletion when a file disappears from a future manifest. Existing active resources are retained; removal and version garbage collection require a separately designed, explicit policy.
