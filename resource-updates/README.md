@@ -57,3 +57,9 @@ app.getPath('userData')/resource-updates/staging/
 ```
 
 A small `pending.json` pointer is atomically replaced after all files pass verification. The updater does not overwrite application files or apply the CSS yet. Phase 3 will load/apply the staged user-managed resources. No update UI is exposed yet.
+
+## Phase 3 implementation
+
+At application startup, before the main window is created, the main process applies a pending update into a new versioned directory under `app.getPath('userData')/resources/versions/`. It verifies each staged file's byte count and SHA-256 again, carries forward any previously active managed stylesheet not present in the new partial update, and atomically switches `resources/active.json` only after the new version is complete.
+
+The preload script asks the main process for verified active stylesheet file URLs and appends those links after the bundled stylesheet links. If no valid active version exists, Sleeve continues using the bundled CSS. Old version directories are retained as rollback material; this phase does not delete user data or modify the extracted ZIP's application files.
