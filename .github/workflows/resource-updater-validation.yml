@@ -26,6 +26,7 @@ on:
       - 'index.html'
       - 'services/resource-update-service.js'
       - 'resource-updates/**'
+      - 'resource-library/**'
       - 'tests/**'
       - 'scripts/build-resource-manifest.js'
       - 'scripts/build-runtime.js'
