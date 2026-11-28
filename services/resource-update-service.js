@@ -23,10 +23,18 @@ function getAllowedResourceType(resourcePath) {
       resourcePath.split('/').some((part) => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part) || part === '.' || part === '..')) {
     return null;
   }
-  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._-]*\.css$/i.test(resourcePath)) return 'theme';
-  if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/i.test(resourcePath)) return 'json';
-  if (/^icons\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
-  return null;
+  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._/-]*\.css$/i.test(resourcePath)) return 'theme';
+  if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._/-]*\.json$/i.test(resourcePath)) return 'json';
+  if (/^icons\/[A-Za-z0-9][A-Za-z0-9._/-]*\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
+  const extension = path.posix.extname(resourcePath).toLowerCase();
+  const safeExtensions = new Set([
+    '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
+    '.woff', '.woff2', '.ttf', '.otf',
+    '.mp3', '.wav', '.ogg', '.flac', '.m4a',
+    '.mp4', '.webm',
+    '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
+  ]);
+  return safeExtensions.has(extension) ? 'asset' : null;
 }
 
 function getRepositorySourcePath(resourcePath) {
