@@ -174,6 +174,7 @@ class ResourceUpdateService {
       this._validateManifest(manifest);
 
       const pending = this._readPendingManifest();
+      const activeByName = new Map(this.getActiveStylesheetPaths().map((filePath) => [path.basename(filePath), readRegularFile(filePath)]));
       const changed = [];
       for (const entry of manifest.files) {
         const pendingEntry = pending && pending.files.find((item) => item.path === entry.path && item.sha256 === entry.sha256);
@@ -184,7 +185,7 @@ class ResourceUpdateService {
         ensureSafeDirectory(this.resourceDataPath);
         const installedPath = path.join(this.resourceDataPath, entry.path);
         const bundledPath = path.join(this.appResourcePath, entry.path);
-        const localBytes = readRegularFile(installedPath) || readRegularFile(bundledPath);
+        const localBytes = readRegularFile(installedPath) || activeByName.get(entry.path) || readRegularFile(bundledPath);
         if (localBytes && sha256(localBytes) === entry.sha256) continue;
         changed.push(entry);
       }
