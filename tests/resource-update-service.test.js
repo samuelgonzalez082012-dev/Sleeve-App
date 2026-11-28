@@ -122,3 +122,17 @@ test('does not activate a staged file if its bytes have changed after download',
   assert.throws(() => service.applyPendingUpdates(), /failed integrity verification/i);
   assert.equal(service.getActiveStylesheetPaths().length, 0);
 });
+
+test('activates a partial update while retaining the other bundled stylesheet as fallback', async (t) => {
+  const { service, appResourcePath, downloads } = setup(t);
+  fs.writeFileSync(path.join(appResourcePath, 'Main.css'), files['Main.css']);
+  const staged = await service.checkForUpdates();
+  assert.equal(staged.status, 'staged');
+  assert.equal(staged.fileCount, 1);
+  assert.equal(downloads.length, 1);
+  const applied = service.applyPendingUpdates();
+  assert.equal(applied.status, 'applied');
+  const active = service.getActiveStylesheetPaths();
+  assert.equal(active.length, 1);
+  assert.ok(active[0].endsWith('Preset-overide.css'));
+});
