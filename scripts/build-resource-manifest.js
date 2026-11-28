@@ -18,11 +18,11 @@ const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
 
 function getResourceType(target) {
   if (target === 'Main.css' || target === 'Preset-overide.css') return 'stylesheet';
-  if (/^themes\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.css$/i.test(target)) return 'stylesheet';
-  if (/^(presets|metadata)\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.json$/i.test(target)) return 'json';
-  if (/^icons\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.(png|jpe?g|webp)$/i.test(target)) return 'image';
-  return null;
+  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._-]*\.css$/i.test(target)) return 'stylesheet';
+  if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/i.test(target)) return 'json';
+  if (/^icons\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/i.test(target)) return 'image';
 }
+
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 
 function assertSafeRelativePath(value, label) {
