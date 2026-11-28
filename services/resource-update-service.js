@@ -256,7 +256,7 @@ class ResourceUpdateService {
         movedPrevious = true;
       }
       fs.renameSync(pointerTemp, this.pendingPointerPath);
-      if (movedPrevious) fs.rmSync(backupPath, { force: true });
+      if (movedPrevious) { try { fs.rmSync(backupPath, { force: true }); } catch (_) {} }
     } catch (error) {
       if (movedPrevious && !fs.existsSync(this.pendingPointerPath) && fs.existsSync(backupPath)) {
         fs.renameSync(backupPath, this.pendingPointerPath);
@@ -364,7 +364,7 @@ class ResourceUpdateService {
         moved = true;
       }
       fs.renameSync(temporary, destination);
-      if (moved) fs.rmSync(backup, { force: true });
+      if (moved) { try { fs.rmSync(backup, { force: true }); } catch (_) {} }
     } catch (error) {
       if (moved && !fs.existsSync(destination) && fs.existsSync(backup)) fs.renameSync(backup, destination);
       throw error;
