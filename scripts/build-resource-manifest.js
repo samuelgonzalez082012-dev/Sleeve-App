@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// Generates the public resource manifest from baseline files and approved resource folders.
+// Generates the public resource manifest from the baseline stylesheets and every
+// supported passive resource file found recursively under resource-library.
 // Run with: npm run build:resource-manifest
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,20 +17,27 @@ const MAX_RESOURCE_COUNT = 100;
 const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
 
+// Deliberately exclude executable/active-content formats. New passive file
+// formats can be added here without changing the discovery algorithm.
+const SAFE_RESOURCE_EXTENSIONS = new Set([
+  '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
+  '.woff', '.woff2', '.ttf', '.otf',
+  '.mp3', '.wav', '.ogg', '.flac', '.m4a',
+  '.mp4', '.webm',
+  '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
+]);
+
 function getResourceType(target) {
   if (target === 'Main.css' || target === 'Preset-overide.css') return 'stylesheet';
-  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._-]*\.css$/i.test(target)) return 'theme';
-  if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/i.test(target)) return 'json';
-  if (/^icons\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/i.test(target)) return 'image';
+  if (/^themes\\/.+\\.css$/i.test(target)) return 'theme';
+  if (/^(presets|metadata)\\/.+\\.json$/i.test(target)) return 'json';
+  if (/^icons\\/.+\\.(png|jpe?g|webp)$/i.test(target)) return 'image';
+  const extension = path.posix.extname(target).toLowerCase();
+  return SAFE_RESOURCE_EXTENSIONS.has(extension) ? 'asset' : null;
 }
 
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-const EXPECTED_DIRECTORIES = [
-  { source: 'resource-library/themes', target: 'themes', type: 'theme' },
-  { source: 'resource-library/presets', target: 'presets', type: 'json' },
-  { source: 'resource-library/metadata', target: 'metadata', type: 'json' },
-  { source: 'resource-library/icons', target: 'icons', type: 'image' }
-];
+const EXPECTED_DIRECTORIES = [{ source: 'resource-library', target: '' }];
 
 function assertSafeRelativePath(value, label) {
   if (typeof value !== 'string' || !value || path.isAbsolute(value) ||
@@ -39,13 +47,34 @@ function assertSafeRelativePath(value, label) {
 }
 
 if (config.schemaVersion !== 1 || !Array.isArray(config.files) ||
-    config.files.length < 2 || config.files.length > MAX_RESOURCE_COUNT ||
-    !Array.isArray(config.resourceDirectories) ||
+    config.files.length !== 2 || !Array.isArray(config.resourceDirectories) ||
     JSON.stringify(config.resourceDirectories) !== JSON.stringify(EXPECTED_DIRECTORIES)) {
   throw new Error('Unsupported or oversized resource updater config.');
 }
 
 const discoveredEntries = [];
+function walkResourceDirectory(sourceDirectory, targetDirectory) {
+  const children = fs.readdirSync(sourceDirectory, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  for (const child of children) {
+    if (child.name === 'README.md' || child.name.startsWith('.')) continue;
+    const source = sourceDirectory === path.join(root, 'resource-library')
+      ? 'resource-library/' + child.name
+      : path.relative(root, path.join(sourceDirectory, child.name)).split(path.sep).join('/');
+    const target = targetDirectory ? targetDirectory + '/' + child.name : child.name;
+    const absolute = path.join(sourceDirectory, child.name);
+    if (child.isSymbolicLink()) throw new Error('Symbolic links are not permitted in resource-library: ' + source);
+    if (child.isDirectory()) {
+      walkResourceDirectory(absolute, target);
+      continue;
+    }
+    if (!child.isFile()) throw new Error('Only regular files are permitted in resource-library: ' + source);
+    const type = getResourceType(target);
+    if (!type) throw new Error('Unsupported or unsafe resource file: ' + source);
+    discoveredEntries.push({ source, target, type });
+  }
+}
+
 for (const directory of config.resourceDirectories) {
   const sourceDirectory = path.resolve(root, directory.source);
   if (!sourceDirectory.startsWith(root + path.sep)) throw new Error('Resource directory escapes repository.');
@@ -53,23 +82,7 @@ for (const directory of config.resourceDirectories) {
   if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
     throw new Error('Resource source directory is unsafe: ' + directory.source);
   }
-  const children = fs.readdirSync(sourceDirectory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-  for (const child of children) {
-    if (child.name === 'README.md') continue;
-    if (!child.isFile() || child.isSymbolicLink()) {
-      throw new Error('Only regular files are permitted in resource directories: ' + directory.source);
-    }
-    const target = directory.target + '/' + child.name;
-    const type = getResourceType(target);
-    if (type !== directory.type) {
-      throw new Error('Unsupported resource file in ' + directory.source + ': ' + child.name);
-    }
-    discoveredEntries.push({
-      source: directory.source + '/' + child.name,
-      target,
-      type
-    });
-  }
+  walkResourceDirectory(sourceDirectory, directory.target);
 }
 
 const allEntries = [...config.files, ...discoveredEntries];
@@ -78,7 +91,7 @@ const seenTargets = new Set();
 let totalBytes = 0;
 const files = allEntries.map((entry) => {
   assertSafeRelativePath(entry.source, 'source');
-  assertSafeRelativePath(entry.target, 'target');
+  if (entry.target) assertSafeRelativePath(entry.target, 'target');
   if (seenTargets.has(entry.target)) throw new Error(`Duplicate resource target: ${entry.target}`);
   seenTargets.add(entry.target);
   const expectedType = getResourceType(entry.target);
@@ -109,10 +122,6 @@ for (const required of ['Main.css', 'Preset-overide.css']) {
   if (!seenTargets.has(required)) throw new Error(`Required stylesheet is missing: ${required}`);
 }
 
-const manifest = {
-  schemaVersion: 1,
-  generatedAt: new Date().toISOString(),
-  files
-};
+const manifest = { schemaVersion: 1, generatedAt: new Date().toISOString(), files };
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + String.fromCharCode(10), 'utf8');
-console.log(`Generated ${manifestPath} with ${files.length} allowlisted resource(s).`);
+console.log(`Generated ${manifestPath} with ${files.length} discovered resource(s).`);
