@@ -179,6 +179,9 @@ class ResourceUpdateService {
         const pendingEntry = pending && pending.files.find((item) => item.path === entry.path && item.sha256 === entry.sha256);
         if (pendingEntry) continue;
 
+        // Refuse symlinked resource directories so an unexpected junction cannot
+        // redirect even read-only baseline checks outside Sleeve's userData area.
+        ensureSafeDirectory(this.resourceDataPath);
         const installedPath = path.join(this.resourceDataPath, entry.path);
         const bundledPath = path.join(this.appResourcePath, entry.path);
         const localBytes = readRegularFile(installedPath) || readRegularFile(bundledPath);
