@@ -96,3 +96,27 @@ test('rejects path traversal entries', async (t) => {
   const { service } = setup(t, { fetchManifest: async () => JSON.stringify(badManifest) });
   await assert.rejects(service.checkForUpdates(), /invalid or unapproved file entry/i);
 });
+
+test('applies verified staged resources through an atomic active-version pointer', async (t) => {
+  const { service, userDataPath } = setup(t);
+  await service.checkForUpdates();
+  const result = service.applyPendingUpdates();
+  assert.equal(result.status, 'applied');
+  assert.equal(result.fileCount, 2);
+  const activePaths = service.getActiveStylesheetPaths();
+  assert.equal(activePaths.length, 2);
+  assert.deepEqual(fs.readFileSync(activePaths.find((p) => p.endsWith('Main.css'))), files['Main.css']);
+  assert.deepEqual(fs.readFileSync(activePaths.find((p) => p.endsWith('Preset-overide.css'))), files['Preset-overide.css']);
+  assert.equal(fs.existsSync(path.join(userDataPath, 'resource-updates', 'pending.json')), false);
+  assert.equal(service.applyPendingUpdates().status, 'none');
+});
+
+test('does not activate a staged file if its bytes have changed after download', async (t) => {
+  const { service, userDataPath } = setup(t);
+  await service.checkForUpdates();
+  const pointer = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resource-updates', 'pending.json'), 'utf8'));
+  const staged = path.join(userDataPath, 'resource-updates', 'staging', pointer.stageDirectory, 'Main.css');
+  fs.writeFileSync(staged, 'tampered after download');
+  assert.throws(() => service.applyPendingUpdates(), /failed integrity verification/i);
+  assert.equal(service.getActiveStylesheetPaths().length, 0);
+});
