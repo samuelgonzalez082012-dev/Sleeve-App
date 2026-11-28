@@ -21,6 +21,8 @@ on:
     paths:
       - 'main.js'
       - 'preload.js'
+      - 'renderer.js'
+      - 'index.html'
       - 'services/resource-update-service.js'
       - 'resource-updates/**'
       - 'tests/**'
