@@ -55,5 +55,5 @@ const manifest = {
   generatedAt: new Date().toISOString(),
   files
 };
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\\n', 'utf8');
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + String.fromCharCode(10), 'utf8');
 console.log(`Generated ${manifestPath} with ${files.length} allowlisted resource(s).`);
