@@ -42,3 +42,18 @@ app.getPath('userData')/resources/
 ```
 
 This keeps updates outside the extracted ZIP application directory and outside Sleeve's music library and other user data. Phase 1 defines the feed contract only; later phases will implement the safe downloader/installer and make the app load the managed stylesheet copies.
+
+## Phase 2 implementation
+
+The Electron main process owns `services/resource-update-service.js`. The renderer can only call two narrow preload methods:
+
+- `checkResourceUpdates()` — fetches and validates the manifest, compares hashes, downloads changed allowlisted stylesheets, verifies byte counts and SHA-256, then stages them.
+- `getResourceUpdateStatus()` — returns a metadata-only status snapshot.
+
+The updater accepts exactly the two allowlisted CSS filenames, requires HTTPS URLs on `raw.githubusercontent.com` with the expected repository/branch/path, limits manifest and resource sizes, limits redirects, and rejects path traversal or duplicate entries. Downloaded bytes are staged under:
+
+```
+app.getPath('userData')/resource-updates/staging/
+```
+
+A small `pending.json` pointer is atomically replaced after all files pass verification. The updater does not overwrite application files or apply the CSS yet. Phase 3 will load/apply the staged user-managed resources. No update UI is exposed yet.
