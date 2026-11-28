@@ -178,6 +178,14 @@ class ResourceUpdateService {
       const pendingStagePath = pendingPointer
         ? path.join(this.updateDataPath, 'staging', pendingPointer.stageDirectory)
         : null;
+      if (pendingPointer) {
+        ensureSafeDirectory(this.updateDataPath);
+        ensureSafeDirectory(path.join(this.updateDataPath, 'staging'));
+        const pendingStageStat = fs.lstatSync(pendingStagePath);
+        if (!pendingStageStat.isDirectory() || pendingStageStat.isSymbolicLink()) {
+          throw new Error('Previously staged resource directory is unsafe.');
+        }
+      }
       const activeByName = new Map(this.getActiveStylesheetPaths().map((filePath) => [path.basename(filePath), readRegularFile(filePath)]));
       const changed = [];
       const carryForward = [];
