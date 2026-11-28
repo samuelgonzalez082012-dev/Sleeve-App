@@ -229,7 +229,7 @@ class ResourceUpdateService {
         };
         const pointerTemp = path.join(updateRoot, 'pending-' + crypto.randomUUID() + '.tmp');
         fs.writeFileSync(pointerTemp, JSON.stringify(pointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-        fs.renameSync(pointerTemp, this.pendingPointerPath);
+        this._publishPendingPointer(updateRoot, pointerTemp);
       } catch (error) {
         fs.rmSync(stagePath, { recursive: true, force: true });
         throw error;
@@ -239,6 +239,24 @@ class ResourceUpdateService {
       return { ...this.lastStatus };
     } catch (error) {
       this.lastStatus = { status: 'error', fileCount: 0, bytes: 0, message: error.message || 'Resource update failed.' };
+      throw error;
+    }
+  }
+
+  _publishPendingPointer(updateRoot, pointerTemp) {
+    const backupPath = path.join(updateRoot, 'pending-' + crypto.randomUUID() + '.bak');
+    let movedPrevious = false;
+    try {
+      if (fs.existsSync(this.pendingPointerPath)) {
+        fs.renameSync(this.pendingPointerPath, backupPath);
+        movedPrevious = true;
+      }
+      fs.renameSync(pointerTemp, this.pendingPointerPath);
+      if (movedPrevious) fs.rmSync(backupPath, { force: true });
+    } catch (error) {
+      if (movedPrevious && !fs.existsSync(this.pendingPointerPath) && fs.existsSync(backupPath)) {
+        fs.renameSync(backupPath, this.pendingPointerPath);
+      }
       throw error;
     }
   }
