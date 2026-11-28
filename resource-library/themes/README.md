@@ -1,1 +1,1 @@
-Place approved theme CSS files here. Each file must be explicitly listed in resource-updates/config.json before it can be distributed.
+Place approved theme CSS files here. They are discovered automatically and installed, but are not automatically loaded until Sleeve has a theme-selection feature.
