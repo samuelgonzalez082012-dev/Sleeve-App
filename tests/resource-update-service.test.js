@@ -80,16 +80,18 @@ test('preserves unchanged staged resources when a later check finds another chan
   mainEntry.sha256 = crypto.createHash('sha256').update(newerMain).digest('hex');
 
   const downloads = [];
+  let currentMain = files['Main.css'];
   const { service, userDataPath } = setup(t, {
     fetchResource: async (url) => {
       downloads.push(url);
-      return url.endsWith('/Main.css') ? newerMain : files['Preset-overide.css'];
+      return url.endsWith('/Main.css') ? currentMain : files['Preset-overide.css'];
     }
   });
   await service.checkForUpdates();
   const firstPointer = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resource-updates', 'pending.json'), 'utf8'));
   const firstStage = path.join(userDataPath, 'resource-updates', 'staging', firstPointer.stageDirectory);
 
+  currentMain = newerMain;
   service.fetchManifest = async () => JSON.stringify(newerManifest);
   const result = await service.checkForUpdates();
   assert.equal(result.status, 'staged');
