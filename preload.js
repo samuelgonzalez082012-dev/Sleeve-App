@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Resource updates expose a narrow check/status API; no arbitrary paths or URLs reach the renderer.
   checkResourceUpdates: () => ipcRenderer.invoke('resources:check-updates'),
   getResourceUpdateStatus: () => ipcRenderer.invoke('resources:update-status'),
+  getResourceAutoCheckPreferences: () => ipcRenderer.invoke('resources:auto-check-preferences'),
+  setResourceAutoChecks: (enabled) => ipcRenderer.invoke('resources:set-auto-checks', enabled),
   restartToApplyResourceUpdates: () => ipcRenderer.invoke('resources:restart-to-apply'),
   // Local network features expose narrow host/discovery/pairing operations only.
   localNetworkGetHostStatus: () => ipcRenderer.invoke('network:host-status'),
