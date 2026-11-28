@@ -25,7 +25,7 @@ function getResourceType(target) {
 
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const EXPECTED_DIRECTORIES = [
-  { source: 'resource-library/themes', target: 'themes', type: 'stylesheet' },
+  { source: 'resource-library/themes', target: 'themes', type: 'theme' },
   { source: 'resource-library/presets', target: 'presets', type: 'json' },
   { source: 'resource-library/metadata', target: 'metadata', type: 'json' },
   { source: 'resource-library/icons', target: 'icons', type: 'image' }
