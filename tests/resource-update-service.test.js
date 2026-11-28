@@ -66,8 +66,41 @@ test('repeated checks do not download resources already staged with matching has
   await service.checkForUpdates();
   const count = downloads.length;
   const result = await service.checkForUpdates();
-  assert.equal(result.status, 'up-to-date');
+  assert.equal(result.status, 'staged');
+  assert.equal(service.getStatus().status, 'staged');
   assert.equal(downloads.length, count);
+});
+
+test('preserves unchanged staged resources when a later check finds another changed file', async (t) => {
+  const newerMain = Buffer.from('body { color: black; }\\n');
+  const newerManifest = structuredClone(manifest);
+  newerManifest.generatedAt = '2026-11-28T21:00:00.000Z';
+  const mainEntry = newerManifest.files.find((entry) => entry.path === 'Main.css');
+  mainEntry.size = newerMain.length;
+  mainEntry.sha256 = crypto.createHash('sha256').update(newerMain).digest('hex');
+
+  const downloads = [];
+  const { service, userDataPath } = setup(t, {
+    fetchResource: async (url) => {
+      downloads.push(url);
+      return url.endsWith('/Main.css') ? newerMain : files['Preset-overide.css'];
+    }
+  });
+  await service.checkForUpdates();
+  const firstPointer = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resource-updates', 'pending.json'), 'utf8'));
+  const firstStage = path.join(userDataPath, 'resource-updates', 'staging', firstPointer.stageDirectory);
+
+  service.fetchManifest = async () => JSON.stringify(newerManifest);
+  const result = await service.checkForUpdates();
+  assert.equal(result.status, 'staged');
+  assert.equal(result.fileCount, 2);
+  assert.equal(downloads.length, 3);
+  assert.equal(fs.existsSync(firstStage), false);
+
+  const pointer = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resource-updates', 'pending.json'), 'utf8'));
+  const stage = path.join(userDataPath, 'resource-updates', 'staging', pointer.stageDirectory);
+  assert.deepEqual(fs.readFileSync(path.join(stage, 'Main.css')), newerMain);
+  assert.deepEqual(fs.readFileSync(path.join(stage, 'Preset-overide.css')), files['Preset-overide.css']);
 });
 
 test('rejects an untrusted resource URL before attempting download', async (t) => {
