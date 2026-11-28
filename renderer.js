@@ -2967,6 +2967,8 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
       resourceUpdatesStatus.textContent = 'Sleeve’s approved resources are up to date.';
     } else if (current.status === 'applied') {
       resourceUpdatesStatus.textContent = 'Prepared resource updates were applied successfully at startup.';
+    } else if (current.status === 'active') {
+      resourceUpdatesStatus.textContent = 'Managed resource updates are active.';
     } else if (current.status === 'error') {
       resourceUpdatesStatus.textContent = current.message || 'The resource update check failed. Please try again.';
     } else {
