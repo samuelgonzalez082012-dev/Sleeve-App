@@ -24,7 +24,6 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
     const allowed = expected.get(item.path);
     assert.ok(allowed, `Unexpected manifest path: ${item.path}`);
     assert.equal(item.type, allowed.type);
-    assert.equal(item.type, allowed.type);
     if (item.path === 'Main.css' || item.path === 'Preset-overide.css') {
       assert.equal(allowed.source, item.path);
     } else {
@@ -55,6 +54,6 @@ test('resource categories are limited to passive files in the documented directo
     if (target.startsWith('themes/')) assert.equal(type, 'stylesheet');
     if (target.startsWith('presets/') || target.startsWith('metadata/')) assert.equal(type, 'json');
     if (target.startsWith('icons/')) assert.equal(type, 'image');
-    assert.doesNotMatch(target, /\\.(js|mjs|cjs|html?|exe|dll|py|svg)$/i);
+    assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|svg)$/i);
   }
 });
