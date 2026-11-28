@@ -369,6 +369,18 @@
     </div>
     <div class="drawer-body">
 
+      <div class="drawer-section-title settings-customize-heading">Updates</div>
+      <section class="drawer-section resource-updates-section" aria-labelledby="resourceUpdatesHeading">
+        <div class="drawer-section-title" id="resourceUpdatesHeading">Sleeve Resource Updates</div>
+        <p class="drawer-hint">Check GitHub for approved resource changes. Downloads are verified before they are prepared for the next launch.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button class="add-btn" id="resourceUpdatesCheckBtn" type="button">Check for Updates</button>
+          <button class="drawer-reset-btn" id="resourceUpdatesRestartBtn" type="button" disabled>Restart to Apply</button>
+        </div>
+        <div class="network-status resource-updates-status" id="resourceUpdatesStatus" role="status" aria-live="polite" style="margin-top:10px;">Checking saved update status…</div>
+        <div class="drawer-hint">Only the approved Sleeve stylesheets are included. Your music, playlists, stems, and settings are not changed.</div>
+      </section>
+
       <div class="drawer-section-title settings-customize-heading">Local Network</div>
       <div class="drawer-section network-settings-section">
         <div class="drawer-section-title">Share this library</div>
