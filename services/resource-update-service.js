@@ -258,7 +258,7 @@ class ResourceUpdateService {
           throw new Error('Previously staged resource directory is unsafe.');
         }
       }
-      const activeByName = new Map(this.getActiveStylesheetPaths().map((filePath) => [path.basename(filePath), readRegularFile(filePath)]));
+      const activeByPath = this.getActiveResourcePaths();
       const changed = [];
       const carryForward = [];
       for (const entry of manifest.files) {
@@ -273,7 +273,7 @@ class ResourceUpdateService {
         ensureSafeDirectory(this.resourceDataPath);
         const installedPath = path.join(this.resourceDataPath, entry.path);
         const bundledPath = path.join(this.appResourcePath, entry.path);
-        const localBytes = readRegularFile(installedPath) || activeByName.get(entry.path) || readRegularFile(bundledPath);
+        const localBytes = readRegularFile(installedPath) || activeByPath.get(entry.path) && readRegularFile(activeByPath.get(entry.path)) || readRegularFile(bundledPath);
         if (localBytes && sha256(localBytes) === entry.sha256) continue;
         changed.push(entry);
       }
@@ -488,24 +488,29 @@ class ResourceUpdateService {
     }
   }
 
-  getActiveStylesheetPaths() {
+  getActiveResourcePaths() {
     const pointer = this._readValidatedPointer(this.activePointerPath, 'active');
-    if (!pointer) return [];
+    if (!pointer) return new Map();
     const versionRoot = ensureSafeDirectory(path.join(this.resourceDataPath, 'versions'));
     const versionPath = path.join(versionRoot, pointer.versionDirectory);
     let stat;
     try { stat = fs.lstatSync(versionPath); }
-    catch (error) { if (error.code === 'ENOENT') return []; throw error; }
-    if (!stat.isDirectory() || stat.isSymbolicLink()) return [];
+    catch (error) { if (error.code === 'ENOENT') return new Map(); throw error; }
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return new Map();
 
-    const paths = [];
+    const paths = new Map();
     for (const item of pointer.files) {
-      if (item.type !== 'stylesheet') continue;
       const filePath = path.join(versionPath, item.path);
       const bytes = readRegularFile(filePath);
-      if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) paths.push(filePath);
+      if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) paths.set(item.path, filePath);
     }
     return paths;
+  }
+
+  getActiveStylesheetPaths() {
+    return Array.from(this.getActiveResourcePaths().entries())
+      .filter(([resourcePath]) => getAllowedResourceType(resourcePath) === 'stylesheet')
+      .map(([, filePath]) => filePath);
   }
 
   _readPendingManifest() {
