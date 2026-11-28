@@ -42,7 +42,7 @@ function setup(t, overrides = {}) {
     ...overrides
   });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  return { service, root, userDataPath, downloads };
+  return { service, root, userDataPath, appResourcePath, downloads };
 }
 
 test('downloads changed allowlisted files and stages them outside the application folder', async (t) => {
