@@ -34,3 +34,19 @@ test('restart IPC is restricted to the primary window and requires staged update
   assert.match(main, /resources:restart-to-apply'[\s\S]*?status\.status !== 'staged'/);
   assert.match(main, /resources:restart-to-apply'[\s\S]*?app\.relaunch\(\)[\s\S]*?app\.exit\(0\)/);
 });
+
+test('Settings exposes an opt-in automatic update check toggle and schedule', () => {
+  const html = read('index.html');
+  const renderer = read('renderer.js');
+  const preload = read('preload.js');
+  const main = read('main.js');
+  assert.match(html, /id="resourceUpdatesAutoCheckToggle"/);
+  assert.match(html, /checks when it starts and every 24 hours/);
+  assert.match(renderer, /getResourceAutoCheckPreferences\(\)/);
+  assert.match(renderer, /setResourceAutoChecks\(requestedValue\)/);
+  assert.match(preload, /getResourceAutoCheckPreferences: \(\) => ipcRenderer\.invoke\('resources:auto-check-preferences'\)/);
+  assert.match(preload, /setResourceAutoChecks: \(enabled\) => ipcRenderer\.invoke\('resources:set-auto-checks', enabled\)/);
+  assert.match(main, /setInterval\(runAutomaticResourceCheck, 24 \* 60 \* 60 \* 1000\)/);
+  assert.match(main, /setTimeout\(\(\) => \{[\s\S]*?runAutomaticResourceCheck\(\)/);
+  assert.match(main, /automaticChecks/);
+});
