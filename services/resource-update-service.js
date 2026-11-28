@@ -264,6 +264,166 @@ class ResourceUpdateService {
     }
   }
 
+
+  get activePointerPath() {
+    return path.join(this.resourceDataPath, 'active.json');
+  }
+
+  _readValidatedPointer(pointerPath, kind) {
+    const bytes = readRegularFile(pointerPath);
+    if (!bytes) return null;
+    let pointer;
+    try { pointer = JSON.parse(bytes.toString('utf8')); } catch { return null; }
+    const directoryKey = kind === 'pending' ? 'stageDirectory' : 'versionDirectory';
+    const expectedPrefix = kind === 'pending' ? 'stage-' : 'version-';
+    if (!pointer || pointer.schemaVersion !== 1 ||
+        typeof pointer[directoryKey] !== 'string' ||
+        !new RegExp('^' + expectedPrefix + '[a-f0-9-]{36}    const status = this.getStatus();
+    if (status.status !== 'staged') return null;
+    const pointer = JSON.parse(fs.readFileSync(this.pendingPointerPath, 'utf8'));
+    const stagePath = path.join(this.updateDataPath, 'staging', pointer.stageDirectory);
+    const manifestBytes = readRegularFile(path.join(stagePath, 'manifest.json'));
+    if (!manifestBytes) return null;
+    try { return JSON.parse(manifestBytes.toString('utf8')); } catch { return null; }
+  }
+
+  _validateManifest(manifest) {
+    if (!manifest || manifest.schemaVersion !== 1 || typeof manifest.generatedAt !== 'string' ||
+        !Number.isFinite(Date.parse(manifest.generatedAt)) || !Array.isArray(manifest.files) ||
+        manifest.files.length !== ALLOWED_RESOURCES.size) {
+      throw new Error('Resource manifest has an unsupported or invalid schema.');
+    }
+    const seen = new Set();
+    for (const entry of manifest.files) {
+      if (!entry || typeof entry.path !== 'string' || ALLOWED_RESOURCES.get(entry.path) !== entry.type ||
+          seen.has(entry.path) || !Number.isSafeInteger(entry.size) || entry.size < 1 ||
+          entry.size > MAX_RESOURCE_BYTES || typeof entry.sha256 !== 'string' ||
+          !/^[a-f0-9]{64}$/i.test(entry.sha256)) {
+        throw new Error('Resource manifest contains an invalid or unapproved file entry.');
+      }
+      seen.add(entry.path);
+      let url;
+      try { url = new URL(entry.url); } catch { throw new Error('Resource manifest contains an invalid download URL.'); }
+      const expectedPath = '/' + REPOSITORY + '/main/' + entry.path;
+      if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' ||
+          url.username || url.password || url.port || url.search || url.hash || url.pathname !== expectedPath) {
+        throw new Error('Resource manifest contains an untrusted download URL.');
+      }
+    }
+    if (seen.size !== ALLOWED_RESOURCES.size) throw new Error('Resource manifest is missing an approved resource.');
+  }
+}
+
+module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, sha256, requestBuffer };
+).test(pointer[directoryKey]) ||
+        !Array.isArray(pointer.files) || !pointer.files.length || pointer.files.length > ALLOWED_RESOURCES.size) return null;
+    const seen = new Set();
+    for (const item of pointer.files) {
+      if (!item || ALLOWED_RESOURCES.get(item.path) !== item.type || seen.has(item.path) ||
+          !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_RESOURCE_BYTES ||
+          typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(item.sha256)) return null;
+      seen.add(item.path);
+    }
+    return pointer;
+  }
+
+  applyPendingUpdates() {
+    const pending = this._readValidatedPointer(this.pendingPointerPath, 'pending');
+    if (!pending) return { status: 'none' };
+
+    const updateRoot = ensureSafeDirectory(this.updateDataPath);
+    const stagingRoot = ensureSafeDirectory(path.join(updateRoot, 'staging'));
+    const stagePath = path.join(stagingRoot, pending.stageDirectory);
+    const stageStat = fs.lstatSync(stagePath);
+    if (!stageStat.isDirectory() || stageStat.isSymbolicLink()) throw new Error('Staged resource directory is unsafe.');
+
+    const versionRoot = ensureSafeDirectory(path.join(this.resourceDataPath, 'versions'));
+    const versionDirectory = 'version-' + crypto.randomUUID();
+    const versionPath = path.join(versionRoot, versionDirectory);
+    fs.mkdirSync(versionPath);
+
+    try {
+      // Carry forward the previous active resources so partial feed updates are safe.
+      const previous = this._readValidatedPointer(this.activePointerPath, 'active');
+      if (previous) {
+        const previousRoot = path.join(versionRoot, previous.versionDirectory);
+        const previousStat = fs.lstatSync(previousRoot);
+        if (!previousStat.isDirectory() || previousStat.isSymbolicLink()) throw new Error('Active resource directory is unsafe.');
+        for (const item of previous.files) {
+          const source = path.join(previousRoot, item.path);
+          const bytes = readRegularFile(source);
+          if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
+            throw new Error('An active resource failed integrity verification: ' + item.path);
+          }
+          fs.writeFileSync(path.join(versionPath, item.path), bytes, { flag: 'wx', mode: 0o600 });
+        }
+      }
+
+      const merged = new Map(previous ? previous.files.map((item) => [item.path, item]) : []);
+      for (const item of pending.files) {
+        const source = path.join(stagePath, item.path);
+        const bytes = readRegularFile(source);
+        if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
+          throw new Error('A staged resource failed integrity verification: ' + item.path);
+        }
+        fs.writeFileSync(path.join(versionPath, item.path), bytes, { flag: 'wx', mode: 0o600 });
+        merged.set(item.path, item);
+      }
+
+      const activePointer = {
+        schemaVersion: 1,
+        versionDirectory,
+        generatedAt: pending.generatedAt,
+        files: Array.from(merged.values())
+      };
+      const pointerTemp = path.join(this.resourceDataPath, 'active-' + crypto.randomUUID() + '.tmp');
+      fs.writeFileSync(pointerTemp, JSON.stringify(activePointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+      this._publishPointer(this.activePointerPath, pointerTemp, this.resourceDataPath);
+
+      // The active pointer is now committed. Remove only the consumed pending stage.
+      fs.rmSync(stagePath, { recursive: true, force: true });
+      fs.rmSync(this.pendingPointerPath, { force: true });
+      this.lastStatus = { status: 'applied', fileCount: pending.files.length, bytes: pending.bytes || 0, generatedAt: pending.generatedAt };
+      return { ...this.lastStatus };
+    } catch (error) {
+      fs.rmSync(versionPath, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
+  _publishPointer(destination, temporary, parentDirectory) {
+    const backup = path.join(parentDirectory, 'pointer-' + crypto.randomUUID() + '.bak');
+    let moved = false;
+    try {
+      if (fs.existsSync(destination)) {
+        fs.renameSync(destination, backup);
+        moved = true;
+      }
+      fs.renameSync(temporary, destination);
+      if (moved) fs.rmSync(backup, { force: true });
+    } catch (error) {
+      if (moved && !fs.existsSync(destination) && fs.existsSync(backup)) fs.renameSync(backup, destination);
+      throw error;
+    }
+  }
+
+  getActiveStylesheetPaths() {
+    const pointer = this._readValidatedPointer(this.activePointerPath, 'active');
+    if (!pointer) return [];
+    const versionRoot = ensureSafeDirectory(path.join(this.resourceDataPath, 'versions'));
+    const versionPath = path.join(versionRoot, pointer.versionDirectory);
+    const stat = fs.lstatSync(versionPath);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return [];
+    const paths = [];
+    for (const item of pointer.files) {
+      const filePath = path.join(versionPath, item.path);
+      const bytes = readRegularFile(filePath);
+      if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) continue;
+      paths.push(filePath);
+    }
+    return paths;
+  }
+
   _readPendingManifest() {
     const status = this.getStatus();
     if (status.status !== 'staged') return null;
