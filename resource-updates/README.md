@@ -63,3 +63,9 @@ A small `pending.json` pointer is atomically replaced after all files pass verif
 At application startup, before the main window is created, the main process applies a pending update into a new versioned directory under `app.getPath('userData')/resources/versions/`. It verifies each staged file's byte count and SHA-256 again, carries forward any previously active managed stylesheet not present in the new partial update, and atomically switches `resources/active.json` only after the new version is complete.
 
 The preload script asks the main process for verified active stylesheet file URLs and appends those links after the bundled stylesheet links. If no valid active version exists, Sleeve continues using the bundled CSS. Old version directories are retained as rollback material; this phase does not delete user data or modify the extracted ZIP's application files.
+
+## Phase 4 — Settings interface
+
+The Settings drawer includes a manual **Check for Updates** action and a live status message for checking, up-to-date, failed, or staged states. A **Restart to Apply** action is enabled only when the main process reports a verified staged update. Restart requests are restricted to the primary application window and are rejected unless a pending update exists.
+
+The interface describes the current scope accurately: only the two allowlisted stylesheets are updated. A successful check downloads and verifies changes; the next launch activates them using the Phase 3 versioned-resource mechanism. This phase does not enable automatic background checks or application-code updates.
