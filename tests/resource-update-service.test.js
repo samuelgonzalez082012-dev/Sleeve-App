@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { ResourceUpdateService } = require('../services/resource-update-service');
+const { ResourceUpdateService, getAllowedResourceType } = require('../services/resource-update-service');
 
 const files = {
   'Main.css': Buffer.from('body { color: white; }\n'),
@@ -120,6 +120,24 @@ test('preserves unchanged staged resources when a later check finds another chan
   const stage = path.join(userDataPath, 'resource-updates', 'staging', pointer.stageDirectory);
   assert.deepEqual(fs.readFileSync(path.join(stage, 'Main.css')), newerMain);
   assert.deepEqual(fs.readFileSync(path.join(stage, 'Preset-overide.css')), files['Preset-overide.css']);
+});
+
+test('resource path allowlist accepts only passive files in the approved folders', () => {
+  assert.equal(getAllowedResourceType('themes/soft.css'), 'stylesheet');
+  assert.equal(getAllowedResourceType('presets/soft.json'), 'json');
+  assert.equal(getAllowedResourceType('metadata/genres.json'), 'json');
+  assert.equal(getAllowedResourceType('icons/favorite.webp'), 'image');
+  for (const pathValue of [
+    'visualizers/custom.js',
+    'themes/nested/extra.css',
+    'presets/unsafe.json.exe',
+    'icons/active.svg',
+    'metadata/../outside.json',
+    'themes\\\\outside.css',
+    '/themes/absolute.css'
+  ]) {
+    assert.equal(getAllowedResourceType(pathValue), null, pathValue);
+  }
 });
 
 test('stages and activates allowlisted theme, JSON, metadata, and image resources', async (t) => {
