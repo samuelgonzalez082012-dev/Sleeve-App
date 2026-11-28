@@ -135,6 +135,48 @@ class ResourceUpdateService {
     return path.join(this.updateDataPath, 'pending.json');
   }
 
+  get preferencesPath() {
+    return path.join(this.updateDataPath, 'preferences.json');
+  }
+
+  getPreferences() {
+    const bytes = readRegularFile(this.preferencesPath);
+    if (!bytes) return { automaticChecks: false };
+    try {
+      const parsed = JSON.parse(bytes.toString('utf8'));
+      return { automaticChecks: parsed && parsed.schemaVersion === 1 && parsed.automaticChecks === true };
+    } catch {
+      return { automaticChecks: false };
+    }
+  }
+
+  setAutomaticChecks(enabled) {
+    if (typeof enabled !== 'boolean') throw new TypeError('Automatic update preference must be a boolean.');
+    ensureSafeDirectory(this.updateDataPath);
+    const temporaryPath = path.join(this.updateDataPath, 'preferences-' + crypto.randomUUID() + '.tmp');
+    const backupPath = path.join(this.updateDataPath, 'preferences-' + crypto.randomUUID() + '.bak');
+    const payload = JSON.stringify({ schemaVersion: 1, automaticChecks: enabled });
+    let movedPrevious = false;
+    try {
+      fs.writeFileSync(temporaryPath, payload, { flag: 'wx', mode: 0o600 });
+      if (fs.existsSync(this.preferencesPath)) {
+        const stat = fs.lstatSync(this.preferencesPath);
+        if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Automatic update preferences file is unsafe.');
+        fs.renameSync(this.preferencesPath, backupPath);
+        movedPrevious = true;
+      }
+      fs.renameSync(temporaryPath, this.preferencesPath);
+      if (movedPrevious) fs.rmSync(backupPath, { force: true });
+    } catch (error) {
+      try { fs.rmSync(temporaryPath, { force: true }); } catch (_) {}
+      if (movedPrevious && !fs.existsSync(this.preferencesPath) && fs.existsSync(backupPath)) {
+        try { fs.renameSync(backupPath, this.preferencesPath); } catch (_) {}
+      }
+      throw error;
+    }
+    return this.getPreferences();
+  }
+
   getStatus() {
     const pointerBytes = readRegularFile(this.pendingPointerPath);
     if (!pointerBytes) {
