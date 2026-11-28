@@ -173,12 +173,20 @@ class ResourceUpdateService {
       const manifest = JSON.parse(manifestText);
       this._validateManifest(manifest);
 
-      const pending = this._readPendingManifest();
+      const pendingPointer = this._readValidatedPointer(this.pendingPointerPath, 'pending');
+      const pending = pendingPointer ? this._readPendingManifest() : null;
+      const pendingStagePath = pendingPointer
+        ? path.join(this.updateDataPath, 'staging', pendingPointer.stageDirectory)
+        : null;
       const activeByName = new Map(this.getActiveStylesheetPaths().map((filePath) => [path.basename(filePath), readRegularFile(filePath)]));
       const changed = [];
+      const carryForward = [];
       for (const entry of manifest.files) {
         const pendingEntry = pending && pending.files.find((item) => item.path === entry.path && item.sha256 === entry.sha256);
-        if (pendingEntry) continue;
+        if (pendingEntry) {
+          carryForward.push(entry);
+          continue;
+        }
 
         // Refuse symlinked resource directories so an unexpected junction cannot
         // redirect even read-only baseline checks outside Sleeve's userData area.
@@ -191,6 +199,14 @@ class ResourceUpdateService {
       }
 
       if (!changed.length) {
+        if (pendingPointer && carryForward.length) {
+          this.lastStatus = this.getStatus();
+          return { ...this.lastStatus };
+        }
+        if (pendingPointer) {
+          try { fs.rmSync(pendingStagePath, { recursive: true, force: true }); } catch (_) {}
+          try { fs.rmSync(this.pendingPointerPath, { force: true }); } catch (_) {}
+        }
         this.lastStatus = { status: 'up-to-date', fileCount: 0, bytes: 0, generatedAt: manifest.generatedAt };
         return { ...this.lastStatus };
       }
@@ -204,6 +220,17 @@ class ResourceUpdateService {
       let totalBytes = 0;
       const stagedFiles = [];
       try {
+        // Carry forward still-current files from the previous staged version so
+        // checking again cannot silently discard an update the user has not applied.
+        for (const entry of carryForward) {
+          const bytes = readRegularFile(path.join(pendingStagePath, entry.path));
+          if (!bytes || bytes.length !== entry.size || sha256(bytes) !== entry.sha256) {
+            throw new Error('A previously staged resource failed integrity verification: ' + entry.path + '.');
+          }
+          fs.writeFileSync(path.join(stagePath, entry.path), bytes, { flag: 'wx', mode: 0o600 });
+          totalBytes += bytes.length;
+          stagedFiles.push({ path: entry.path, type: entry.type, size: bytes.length, sha256: entry.sha256 });
+        }
         for (const entry of changed) {
           const bytes = Buffer.from(await this.fetchResource(entry.url));
           if (bytes.length !== entry.size || bytes.length > MAX_RESOURCE_BYTES) {
@@ -234,6 +261,9 @@ class ResourceUpdateService {
         const pointerTemp = path.join(updateRoot, 'pending-' + crypto.randomUUID() + '.tmp');
         fs.writeFileSync(pointerTemp, JSON.stringify(pointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
         this._publishPendingPointer(updateRoot, pointerTemp);
+        if (pendingPointer && pendingStagePath && pendingStagePath !== stagePath) {
+          try { fs.rmSync(pendingStagePath, { recursive: true, force: true }); } catch (_) {}
+        }
       } catch (error) {
         fs.rmSync(stagePath, { recursive: true, force: true });
         throw error;
