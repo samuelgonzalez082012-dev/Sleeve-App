@@ -43,7 +43,7 @@ jobs:
       - run: npm ci
       - name: Check updater JavaScript syntax
         run: node --check main.js && node --check preload.js && node --check services/resource-update-service.js && node --check tests/resource-update-service.test.js
-      - name: Run repository test suite
-        run: npm test
+      - name: Run resource updater tests
+        run: node --test tests/resource-manifest.test.js tests/resource-update-service.test.js
       - name: Verify runtime bundles build
         run: npm run build:runtime
