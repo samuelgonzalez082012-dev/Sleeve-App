@@ -10,6 +10,7 @@ on:
       - 'index.html'
       - 'services/resource-update-service.js'
       - 'resource-updates/**'
+      - 'resource-library/**'
       - 'tests/**'
       - 'scripts/build-resource-manifest.js'
       - 'scripts/build-runtime.js'
@@ -46,7 +47,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Check updater JavaScript syntax
-        run: node --check main.js && node --check preload.js && node --check renderer.js && node --check services/resource-update-service.js && node --check tests/resource-update-service.test.js && node --check tests/resource-update-ui.test.js
+        run: node --check main.js && node --check preload.js && node --check renderer.js && node --check services/resource-update-service.js && node --check scripts/build-resource-manifest.js && node --check tests/resource-update-service.test.js && node --check tests/resource-update-ui.test.js
+      - name: Verify resource manifest generation
+        run: npm run build:resource-manifest
       - name: Run resource updater tests
         run: node --test tests/resource-manifest.test.js tests/resource-update-service.test.js tests/resource-update-ui.test.js
       - name: Verify runtime bundles build
