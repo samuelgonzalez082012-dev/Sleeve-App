@@ -12,7 +12,7 @@ test('Settings exposes manual resource update and restart controls', () => {
   assert.match(html, /id="resourceUpdatesCheckBtn"/);
   assert.match(html, /id="resourceUpdatesRestartBtn"/);
   assert.match(html, /id="resourceUpdatesStatus"[^>]*role="status"/);
-  assert.match(html, /Only the approved Sleeve stylesheets are included/);
+  assert.match(html, /Approved theme CSS, passive JSON data, and raster images can be included/);
 });
 
 test('renderer wires check, status, and restart actions through the preload bridge', () => {
