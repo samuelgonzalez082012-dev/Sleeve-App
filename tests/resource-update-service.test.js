@@ -122,6 +122,60 @@ test('preserves unchanged staged resources when a later check finds another chan
   assert.deepEqual(fs.readFileSync(path.join(stage, 'Preset-overide.css')), files['Preset-overide.css']);
 });
 
+test('stages and activates allowlisted theme, JSON, metadata, and image resources', async (t) => {
+  const extra = {
+    'themes/soft-theme.css': Buffer.from(':root { --accent: #789; }'),
+    'presets/soft-preset.json': Buffer.from('{"name":"Soft","version":1}'),
+    'metadata/genres.json': Buffer.from('{"genres":["ambient","jazz"]}'),
+    'icons/favorite.webp': Buffer.from([0x52, 0x49, 0x46, 0x46, 0x01, 0x02, 0x03, 0x04])
+  };
+  const extraEntries = Object.entries(extra).map(([resourcePath, bytes]) => ({
+    path: resourcePath,
+    type: resourcePath.endsWith('.css') ? 'stylesheet' : resourcePath.endsWith('.json') ? 'json' : 'image',
+    size: bytes.length,
+    sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+    url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/resource-library/' + resourcePath
+  }));
+  const expandedManifest = { ...manifest, files: [...manifest.files, ...extraEntries] };
+  const { service, userDataPath } = setup(t, {
+    fetchManifest: async () => JSON.stringify(expandedManifest),
+    fetchResource: async (url) => {
+      const resourcePath = new URL(url).pathname.split('/resource-library/')[1];
+      if (resourcePath) return extra[resourcePath];
+      return files[new URL(url).pathname.split('/').pop()];
+    }
+  });
+
+  const staged = await service.checkForUpdates();
+  assert.equal(staged.status, 'staged');
+  assert.equal(staged.fileCount, 6);
+  assert.equal(staged.bytes, [...Object.values(files), ...Object.values(extra)].reduce((sum, bytes) => sum + bytes.length, 0));
+
+  assert.equal(service.applyPendingUpdates().status, 'applied');
+  const activePointer = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resources', 'active.json'), 'utf8'));
+  const versionRoot = path.join(userDataPath, 'resources', 'versions', activePointer.versionDirectory);
+  for (const [resourcePath, bytes] of Object.entries(extra)) {
+    assert.deepEqual(fs.readFileSync(path.join(versionRoot, resourcePath)), bytes);
+  }
+  const activeStylesheets = service.getActiveStylesheetPaths();
+  assert.equal(activeStylesheets.length, 3);
+  assert.ok(activeStylesheets.some((filePath) => filePath.endsWith(path.join('themes', 'soft-theme.css'))));
+  assert.equal(activeStylesheets.some((filePath) => filePath.endsWith('genres.json')), false);
+});
+
+test('rejects executable and active-content resource types', async (t) => {
+  const badManifest = structuredClone(manifest);
+  badManifest.files.push({
+    path: 'visualizers/custom.js',
+    type: 'script',
+    size: 1,
+    sha256: 'a'.repeat(64),
+    url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/resource-library/visualizers/custom.js'
+  });
+  const { service } = setup(t, { fetchManifest: async () => JSON.stringify(badManifest) });
+  await assert.rejects(service.checkForUpdates(), /invalid or unapproved file entry/i);
+});
+
 test('rejects an untrusted resource URL before attempting download', async (t) => {
   const badManifest = structuredClone(manifest);
   badManifest.files[0].url = 'https://example.com/Main.css';
