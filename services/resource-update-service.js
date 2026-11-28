@@ -23,7 +23,7 @@ function getAllowedResourceType(resourcePath) {
       resourcePath.split('/').some((part) => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part) || part === '.' || part === '..')) {
     return null;
   }
-  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._-]*\.css$/i.test(resourcePath)) return 'stylesheet';
+  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._-]*\.css$/i.test(resourcePath)) return 'theme';
   if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/i.test(resourcePath)) return 'json';
   if (/^icons\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
   return null;
