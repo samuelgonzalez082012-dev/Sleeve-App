@@ -9,6 +9,9 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  // Resource updates expose a narrow check/status API; no arbitrary paths or URLs reach the renderer.
+  checkResourceUpdates: () => ipcRenderer.invoke('resources:check-updates'),
+  getResourceUpdateStatus: () => ipcRenderer.invoke('resources:update-status'),
   // Local network features expose narrow host/discovery/pairing operations only.
   localNetworkGetHostStatus: () => ipcRenderer.invoke('network:host-status'),
   localNetworkStartHost: () => ipcRenderer.invoke('network:host-start'),
