@@ -133,7 +133,7 @@ test('rejects path traversal entries', async (t) => {
 });
 
 test('applies verified staged resources through an atomic active-version pointer', async (t) => {
-  const { service, userDataPath } = setup(t);
+  const { service, userDataPath, appResourcePath } = setup(t);
   await service.checkForUpdates();
   const result = service.applyPendingUpdates();
   assert.equal(result.status, 'applied');
@@ -144,6 +144,8 @@ test('applies verified staged resources through an atomic active-version pointer
   assert.deepEqual(fs.readFileSync(activePaths.find((p) => p.endsWith('Preset-overide.css'))), files['Preset-overide.css']);
   assert.equal(fs.existsSync(path.join(userDataPath, 'resource-updates', 'pending.json')), false);
   assert.equal(service.applyPendingUpdates().status, 'none');
+  const restartedService = new ResourceUpdateService({ userDataPath, appResourcePath });
+  assert.equal(restartedService.getStatus().status, 'active');
   const noChange = await service.checkForUpdates();
   assert.equal(noChange.status, 'up-to-date');
 });
