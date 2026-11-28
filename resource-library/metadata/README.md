@@ -1,0 +1,1 @@
+Place passive JSON metadata files here. Executable code and scripts are not accepted.
