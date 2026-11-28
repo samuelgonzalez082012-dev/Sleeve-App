@@ -408,9 +408,6 @@ class ResourceUpdateService {
       if (totalBytes > MAX_TOTAL_RESOURCE_BYTES) return null;
       seen.add(item.path);
     }
-    for (const requiredPath of ALLOWED_RESOURCES.keys()) {
-      if (!seen.has(requiredPath)) return null;
-    }
     return pointer;
   }
 
