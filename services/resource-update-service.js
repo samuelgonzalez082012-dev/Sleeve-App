@@ -19,13 +19,13 @@ const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
 function getAllowedResourceType(resourcePath) {
   if (ALLOWED_RESOURCES.has(resourcePath)) return ALLOWED_RESOURCES.get(resourcePath);
   if (typeof resourcePath !== 'string' || resourcePath.length > 180 ||
-      resourcePath.includes('\\\\') || resourcePath.startsWith('/') ||
+      resourcePath.includes('\\') || resourcePath.startsWith('/') ||
       resourcePath.split('/').some((part) => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part) || part === '.' || part === '..')) {
     return null;
   }
-  if (/^themes\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.css$/i.test(resourcePath)) return 'stylesheet';
-  if (/^(presets|metadata)\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.json$/i.test(resourcePath)) return 'json';
-  if (/^icons\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
+  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._-]*\.css$/i.test(resourcePath)) return 'stylesheet';
+  if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/i.test(resourcePath)) return 'json';
+  if (/^icons\/[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
   return null;
 }
 
