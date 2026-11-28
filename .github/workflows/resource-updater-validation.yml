@@ -1,0 +1,49 @@
+name: Resource updater validation
+
+on:
+  push:
+    branches: [feature/resource-updater-phase-1]
+    paths:
+      - 'main.js'
+      - 'preload.js'
+      - 'services/resource-update-service.js'
+      - 'resource-updates/**'
+      - 'tests/**'
+      - 'scripts/build-resource-manifest.js'
+      - 'scripts/build-runtime.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/resource-updater-validation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'main.js'
+      - 'preload.js'
+      - 'services/resource-update-service.js'
+      - 'resource-updates/**'
+      - 'tests/**'
+      - 'scripts/build-resource-manifest.js'
+      - 'scripts/build-runtime.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/resource-updater-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check updater JavaScript syntax
+        run: node --check main.js && node --check preload.js && node --check services/resource-update-service.js && node --check tests/resource-update-service.test.js
+      - name: Run repository test suite
+        run: npm test
+      - name: Verify runtime bundles build
+        run: npm run build:runtime
