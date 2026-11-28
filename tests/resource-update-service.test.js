@@ -45,6 +45,23 @@ function setup(t, overrides = {}) {
   return { service, root, userDataPath, appResourcePath, downloads };
 }
 
+test('automatic resource check preference defaults off and persists across service instances', (t) => {
+  const { service, userDataPath, appResourcePath } = setup(t);
+  assert.deepEqual(service.getPreferences(), { automaticChecks: false });
+  assert.deepEqual(service.setAutomaticChecks(true), { automaticChecks: true });
+
+  const restarted = new ResourceUpdateService({ userDataPath, appResourcePath });
+  assert.deepEqual(restarted.getPreferences(), { automaticChecks: true });
+  assert.deepEqual(restarted.setAutomaticChecks(false), { automaticChecks: false });
+  assert.deepEqual(new ResourceUpdateService({ userDataPath, appResourcePath }).getPreferences(), { automaticChecks: false });
+});
+
+test('automatic resource check preference rejects non-boolean values', (t) => {
+  const { service } = setup(t);
+  assert.throws(() => service.setAutomaticChecks('yes'), /must be a boolean/);
+  assert.deepEqual(service.getPreferences(), { automaticChecks: false });
+});
+
 test('downloads changed allowlisted files and stages them outside the application folder', async (t) => {
   const { service, userDataPath, downloads } = setup(t);
   const result = await service.checkForUpdates();
