@@ -10,16 +10,32 @@ const root = path.resolve(__dirname, '..');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'resource-updates', 'config.json'), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'resource-updates', 'manifest.json'), 'utf8'));
 
+function getExpectedEntries() {
+  const entries = [...config.files];
+  for (const directory of config.resourceDirectories || []) {
+    const sourceDirectory = path.join(root, directory.source);
+    for (const name of fs.readdirSync(sourceDirectory).filter((name) => name !== 'README.md')) {
+      entries.push({
+        source: directory.source + '/' + name,
+        target: directory.target + '/' + name,
+        type: directory.type
+      });
+    }
+  }
+  return new Map(entries.map((entry) => [entry.target, entry]));
+}
+
 test('resource manifest schema and allowlist are valid', () => {
   assert.equal(config.schemaVersion, 1);
   assert.equal(manifest.schemaVersion, 1);
   assert.ok(Array.isArray(config.files));
+  assert.ok(Array.isArray(config.resourceDirectories));
   assert.ok(Array.isArray(manifest.files));
-  assert.equal(manifest.files.length, config.files.length);
+  assert.equal(manifest.files.length, getExpectedEntries().size);
 });
 
 test('every manifest entry matches an allowlisted repository file and its SHA-256', () => {
-  const expected = new Map(config.files.map((entry) => [entry.target, entry]));
+  const expected = getExpectedEntries();
   for (const item of manifest.files) {
     const allowed = expected.get(item.path);
     assert.ok(allowed, `Unexpected manifest path: ${item.path}`);
@@ -49,7 +65,13 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
 });
 
 test('resource categories are limited to passive files in the documented directories', () => {
-  const types = new Map(config.files.map((entry) => [entry.target, entry.type]));
+  assert.deepEqual(config.resourceDirectories, [
+    { source: 'resource-library/themes', target: 'themes', type: 'stylesheet' },
+    { source: 'resource-library/presets', target: 'presets', type: 'json' },
+    { source: 'resource-library/metadata', target: 'metadata', type: 'json' },
+    { source: 'resource-library/icons', target: 'icons', type: 'image' }
+  ]);
+  const types = new Map(Array.from(getExpectedEntries().values()).map((entry) => [entry.target, entry.type]));
   for (const [target, type] of types) {
     if (target.startsWith('themes/')) assert.equal(type, 'stylesheet');
     if (target.startsWith('presets/') || target.startsWith('metadata/')) assert.equal(type, 'json');
