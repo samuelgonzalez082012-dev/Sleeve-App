@@ -66,14 +66,14 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
 
 test('resource categories are limited to passive files in the documented directories', () => {
   assert.deepEqual(config.resourceDirectories, [
-    { source: 'resource-library/themes', target: 'themes', type: 'stylesheet' },
+    { source: 'resource-library/themes', target: 'themes', type: 'theme' },
     { source: 'resource-library/presets', target: 'presets', type: 'json' },
     { source: 'resource-library/metadata', target: 'metadata', type: 'json' },
     { source: 'resource-library/icons', target: 'icons', type: 'image' }
   ]);
   const types = new Map(Array.from(getExpectedEntries().values()).map((entry) => [entry.target, entry.type]));
   for (const [target, type] of types) {
-    if (target.startsWith('themes/')) assert.equal(type, 'stylesheet');
+    if (target.startsWith('themes/')) assert.equal(type, 'theme');
     if (target.startsWith('presets/') || target.startsWith('metadata/')) assert.equal(type, 'json');
     if (target.startsWith('icons/')) assert.equal(type, 'image');
     assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|svg)$/i);
