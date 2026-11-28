@@ -12,7 +12,38 @@ const crypto = require('node:crypto')
 const os = require('node:os')
 const { LocalNetworkService } = require('./services/local-network-service')
 const { AUDIO_EXTENSIONS } = require('./services/local-library-streaming');
+const { ResourceUpdateService } = require('./services/resource-update-service');
 let mainWindow = null;
+
+let resourceUpdateService = null;
+
+function getResourceUpdateService() {
+  if (!resourceUpdateService) {
+    resourceUpdateService = new ResourceUpdateService({
+      userDataPath: app.getPath('userData'),
+      appResourcePath: app.getAppPath()
+    });
+  }
+  return resourceUpdateService;
+}
+
+function assertPrimaryWindowSender(event) {
+  if (!mainWindow || event.sender !== mainWindow.webContents) {
+    throw new Error('Resource updates are only available to the primary Sleeve window.');
+  }
+}
+
+// Phase 2 only checks, downloads, verifies, and stages approved resources.
+// Applying the staged stylesheets is deliberately handled in a later phase.
+ipcMain.handle('resources:check-updates', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().checkForUpdates();
+});
+
+ipcMain.handle('resources:update-status', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().getStatus();
+});
 
 let localNetworkService = null
 function getLocalNetworkService() {
