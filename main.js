@@ -33,8 +33,7 @@ function assertPrimaryWindowSender(event) {
   }
 }
 
-// Phase 2 only checks, downloads, verifies, and stages approved resources.
-// Applying the staged stylesheets is deliberately handled in a later phase.
+// Resource checks download and verify only approved files. Activation happens on startup.
 ipcMain.handle('resources:check-updates', async (event) => {
   assertPrimaryWindowSender(event);
   return getResourceUpdateService().checkForUpdates();
@@ -49,6 +48,17 @@ ipcMain.handle('resources:active-stylesheets', async (event) => {
   assertPrimaryWindowSender(event);
   const paths = getResourceUpdateService().getActiveStylesheetPaths();
   return paths.map((filePath) => require('node:url').pathToFileURL(filePath).href);
+});
+
+ipcMain.handle('resources:restart-to-apply', async (event) => {
+  assertPrimaryWindowSender(event);
+  const status = getResourceUpdateService().getStatus();
+  if (status.status !== 'staged') {
+    return { ok: false, error: 'There are no prepared resource updates to apply.' };
+  }
+  app.relaunch();
+  app.exit(0);
+  return { ok: true };
 });
 
 let localNetworkService = null
