@@ -1,0 +1,98 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { ResourceUpdateService } = require('../services/resource-update-service');
+
+const files = {
+  'Main.css': Buffer.from('body { color: white; }\n'),
+  'Preset-overide.css': Buffer.from('.preset { opacity: 1; }\n')
+};
+const entries = Object.entries(files).map(([name, bytes]) => ({
+  path: name,
+  type: 'stylesheet',
+  size: bytes.length,
+  sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+  url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/' + name
+}));
+const manifest = { schemaVersion: 1, generatedAt: '2026-11-28T20:00:00.000Z', files: entries };
+
+function setup(t, overrides = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sleeve-resource-update-'));
+  const userDataPath = path.join(root, 'user-data');
+  const appResourcePath = path.join(root, 'app');
+  fs.mkdirSync(userDataPath, { recursive: true });
+  fs.mkdirSync(appResourcePath, { recursive: true });
+  fs.writeFileSync(path.join(appResourcePath, 'Main.css'), 'old main css');
+  fs.writeFileSync(path.join(appResourcePath, 'Preset-overide.css'), 'old preset css');
+  const downloads = [];
+  const service = new ResourceUpdateService({
+    userDataPath,
+    appResourcePath,
+    fetchManifest: async () => JSON.stringify(manifest),
+    fetchResource: async (url) => {
+      downloads.push(url);
+      const name = new URL(url).pathname.split('/').pop();
+      return files[name];
+    },
+    ...overrides
+  });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return { service, root, userDataPath, downloads };
+}
+
+test('downloads changed allowlisted files and stages them outside the application folder', async (t) => {
+  const { service, userDataPath, downloads } = setup(t);
+  const result = await service.checkForUpdates();
+  assert.equal(result.status, 'staged');
+  assert.equal(result.fileCount, 2);
+  assert.equal(result.bytes, files['Main.css'].length + files['Preset-overide.css'].length);
+  assert.equal(downloads.length, 2);
+  assert.equal(service.getStatus().status, 'staged');
+
+  const pointer = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resource-updates', 'pending.json'), 'utf8'));
+  const stageRoot = path.join(userDataPath, 'resource-updates', 'staging', pointer.stageDirectory);
+  assert.deepEqual(fs.readFileSync(path.join(stageRoot, 'Main.css')), files['Main.css']);
+  assert.deepEqual(fs.readFileSync(path.join(stageRoot, 'Preset-overide.css')), files['Preset-overide.css']);
+  assert.equal(fs.existsSync(path.join(userDataPath, 'resources', 'Main.css')), false);
+});
+
+test('repeated checks do not download resources already staged with matching hashes', async (t) => {
+  const { service, downloads } = setup(t);
+  await service.checkForUpdates();
+  const count = downloads.length;
+  const result = await service.checkForUpdates();
+  assert.equal(result.status, 'up-to-date');
+  assert.equal(downloads.length, count);
+});
+
+test('rejects an untrusted resource URL before attempting download', async (t) => {
+  const badManifest = structuredClone(manifest);
+  badManifest.files[0].url = 'https://example.com/Main.css';
+  let attempted = false;
+  const { service } = setup(t, {
+    fetchManifest: async () => JSON.stringify(badManifest),
+    fetchResource: async () => { attempted = true; return Buffer.alloc(0); }
+  });
+  await assert.rejects(service.checkForUpdates(), /untrusted download URL/i);
+  assert.equal(attempted, false);
+});
+
+test('rejects a hash mismatch and leaves no pending update pointer', async (t) => {
+  const { service, userDataPath } = setup(t, {
+    fetchResource: async () => Buffer.from('tampered content')
+  });
+  await assert.rejects(service.checkForUpdates(), /size did not match|SHA-256 verification failed/i);
+  assert.equal(fs.existsSync(path.join(userDataPath, 'resource-updates', 'pending.json')), false);
+});
+
+test('rejects path traversal entries', async (t) => {
+  const badManifest = structuredClone(manifest);
+  badManifest.files[0].path = '../outside.css';
+  const { service } = setup(t, { fetchManifest: async () => JSON.stringify(badManifest) });
+  await assert.rejects(service.checkForUpdates(), /invalid or unapproved file entry/i);
+});
