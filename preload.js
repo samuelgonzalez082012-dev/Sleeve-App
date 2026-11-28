@@ -9,6 +9,12 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  // Resource updates expose a narrow check/status API; no arbitrary paths or URLs reach the renderer.
+  checkResourceUpdates: () => ipcRenderer.invoke('resources:check-updates'),
+  getResourceUpdateStatus: () => ipcRenderer.invoke('resources:update-status'),
+  getResourceAutoCheckPreferences: () => ipcRenderer.invoke('resources:auto-check-preferences'),
+  setResourceAutoChecks: (enabled) => ipcRenderer.invoke('resources:set-auto-checks', enabled),
+  restartToApplyResourceUpdates: () => ipcRenderer.invoke('resources:restart-to-apply'),
   // Local network features expose narrow host/discovery/pairing operations only.
   localNetworkGetHostStatus: () => ipcRenderer.invoke('network:host-status'),
   localNetworkStartHost: () => ipcRenderer.invoke('network:host-start'),
@@ -104,6 +110,21 @@ verifyStems: (stems) => ipcRenderer.invoke('stems:verify', stems),
 })
 
 window.addEventListener('DOMContentLoaded', () => {
+  // Load only stylesheet file URLs validated by the main process. Bundled CSS remains
+  // in place as the fallback if no active user-managed resource version is available.
+  ipcRenderer.invoke('resources:active-stylesheets').then((urls) => {
+    if (!Array.isArray(urls) || !document.head) return;
+    for (const href of urls) {
+      if (typeof href !== 'string' || !href.startsWith('file:///')) continue;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.dataset.sleeveManagedResource = 'true';
+      document.head.appendChild(link);
+    }
+  }).catch((error) => {
+    console.warn('[Sleeve resources] Using bundled stylesheets:', error && error.message ? error.message : error);
+  });
   const replaceText = (selector, text) => {
     const element = document.getElementById(selector)
     if (element) element.innerText = text

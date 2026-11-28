@@ -2941,6 +2941,125 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
   const drawerOverlay = document.getElementById('drawerOverlay');
   const drawerClose = document.getElementById('drawerClose');
 
+  const resourceUpdatesCheckBtn = document.getElementById('resourceUpdatesCheckBtn');
+  const resourceUpdatesRestartBtn = document.getElementById('resourceUpdatesRestartBtn');
+  const resourceUpdatesStatus = document.getElementById('resourceUpdatesStatus');
+  const resourceUpdatesAutoCheckToggle = document.getElementById('resourceUpdatesAutoCheckToggle');
+
+  async function refreshResourceAutoCheckPreference() {
+    if (!resourceUpdatesAutoCheckToggle || !window.electronAPI?.getResourceAutoCheckPreferences) return;
+    try {
+      const preferences = await window.electronAPI.getResourceAutoCheckPreferences();
+      resourceUpdatesAutoCheckToggle.checked = preferences?.automaticChecks === true;
+    } catch (error) {
+      console.warn('[Sleeve resources] Could not read automatic check preference:', error);
+    }
+  }
+
+  if (resourceUpdatesAutoCheckToggle) {
+    resourceUpdatesAutoCheckToggle.addEventListener('change', async () => {
+      const requestedValue = resourceUpdatesAutoCheckToggle.checked;
+      resourceUpdatesAutoCheckToggle.disabled = true;
+      try {
+        const preferences = await window.electronAPI.setResourceAutoChecks(requestedValue);
+        resourceUpdatesAutoCheckToggle.checked = preferences?.automaticChecks === true;
+      } catch (error) {
+        resourceUpdatesAutoCheckToggle.checked = !requestedValue;
+        if (resourceUpdatesStatus) {
+          resourceUpdatesStatus.textContent = error?.message || 'Could not save the automatic update setting.';
+        }
+      } finally {
+        resourceUpdatesAutoCheckToggle.disabled = false;
+      }
+    });
+  }
+
+  function formatResourceUpdateBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return value + ' B';
+    if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
+    return (value / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function renderResourceUpdateStatus(status) {
+    if (!resourceUpdatesStatus || !resourceUpdatesRestartBtn) return;
+    const current = status && typeof status === 'object' ? status : { status: 'idle' };
+    resourceUpdatesRestartBtn.disabled = current.status !== 'staged';
+
+    if (current.status === 'staged') {
+      const count = Number(current.fileCount) || 0;
+      const noun = count === 1 ? 'file has' : 'files have';
+      resourceUpdatesStatus.textContent = count + ' resource ' + noun +
+        ' been downloaded and verified (' + formatResourceUpdateBytes(current.bytes) +
+        '). Restart Sleeve to apply the update.';
+    } else if (current.status === 'up-to-date') {
+      resourceUpdatesStatus.textContent = 'Sleeve’s approved resources are up to date.';
+    } else if (current.status === 'applied') {
+      resourceUpdatesStatus.textContent = 'Prepared resource updates were applied successfully at startup.';
+    } else if (current.status === 'active') {
+      resourceUpdatesStatus.textContent = 'Managed resource updates are active.';
+    } else if (current.status === 'error') {
+      resourceUpdatesStatus.textContent = current.message || 'The resource update check failed. Please try again.';
+    } else {
+      resourceUpdatesStatus.textContent = 'No resource update check has been completed yet.';
+    }
+  }
+
+  async function refreshResourceUpdateStatus() {
+    if (!window.electronAPI?.getResourceUpdateStatus) return;
+    try {
+      const status = await window.electronAPI.getResourceUpdateStatus();
+      renderResourceUpdateStatus(status);
+    } catch (error) {
+      renderResourceUpdateStatus({
+        status: 'error',
+        message: error && error.message ? error.message : 'Could not read resource update status.'
+      });
+    }
+  }
+
+  if (resourceUpdatesCheckBtn) {
+    resourceUpdatesCheckBtn.addEventListener('click', async () => {
+      if (!window.electronAPI?.checkResourceUpdates) {
+        renderResourceUpdateStatus({ status: 'error', message: 'Resource updates are unavailable in this build.' });
+        return;
+      }
+      resourceUpdatesCheckBtn.disabled = true;
+      resourceUpdatesCheckBtn.textContent = 'Checking…';
+      resourceUpdatesStatus.textContent = 'Checking GitHub and verifying approved resource files…';
+      try {
+        const result = await window.electronAPI.checkResourceUpdates();
+        renderResourceUpdateStatus(result);
+      } catch (error) {
+        renderResourceUpdateStatus({
+          status: 'error',
+          message: error && error.message ? error.message : 'Could not check for resource updates.'
+        });
+      } finally {
+        resourceUpdatesCheckBtn.disabled = false;
+        resourceUpdatesCheckBtn.textContent = 'Check for Updates';
+      }
+    });
+  }
+
+  if (resourceUpdatesRestartBtn) {
+    resourceUpdatesRestartBtn.addEventListener('click', async () => {
+      if (resourceUpdatesRestartBtn.disabled || !window.electronAPI?.restartToApplyResourceUpdates) return;
+      resourceUpdatesRestartBtn.disabled = true;
+      resourceUpdatesStatus.textContent = 'Restarting Sleeve to apply the prepared resource update…';
+      try {
+        const result = await window.electronAPI.restartToApplyResourceUpdates();
+        if (!result || !result.ok) {
+          resourceUpdatesRestartBtn.disabled = false;
+          resourceUpdatesStatus.textContent = result?.error || 'Sleeve could not restart to apply the update.';
+        }
+      } catch (error) {
+        resourceUpdatesRestartBtn.disabled = false;
+        resourceUpdatesStatus.textContent = error && error.message ? error.message : 'Sleeve could not restart.';
+      }
+    });
+  }
+
   function openDrawer(){
     customizeDrawer.classList.add('open');
     drawerOverlay.classList.add('open');
@@ -2951,6 +3070,8 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
     syncAudioOutputControls();
 
     renderStats();
+    refreshResourceUpdateStatus();
+    refreshResourceAutoCheckPreference();
 }
   function applyTopPageNavigation(){
     if (!mainNav || !topPageNav) return;

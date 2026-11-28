@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "description": "Explicit baseline files and approved resource directories that Sleeve may publish as safe, user-managed resources.",
+  "files": [
+    {
+      "source": "Main.css",
+      "target": "Main.css",
+      "type": "stylesheet"
+    },
+    {
+      "source": "Preset-overide.css",
+      "target": "Preset-overide.css",
+      "type": "stylesheet"
+    }
+  ],
+  "resourceDirectories": [
+    {
+      "source": "resource-library/themes",
+      "target": "themes",
+      "type": "theme"
+    },
+    {
+      "source": "resource-library/presets",
+      "target": "presets",
+      "type": "json"
+    },
+    {
+      "source": "resource-library/metadata",
+      "target": "metadata",
+      "type": "json"
+    },
+    {
+      "source": "resource-library/icons",
+      "target": "icons",
+      "type": "image"
+    }
+  ]
+}

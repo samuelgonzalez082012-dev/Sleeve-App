@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T20:46:00.000Z",
+  "files": [
+    {
+      "path": "Main.css",
+      "type": "stylesheet",
+      "size": 134688,
+      "sha256": "4826eb508ed58f04a067f180ed01b3b8480bfefd2a0923ba36e58fed457cd989",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/Main.css"
+    },
+    {
+      "path": "Preset-overide.css",
+      "type": "stylesheet",
+      "size": 46006,
+      "sha256": "02b65037e4ace5ad0aa87fcbbc3550fa6ac08ba734cec983d8371e8e25e0bf08",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/Preset-overide.css"
+    }
+  ]
+}

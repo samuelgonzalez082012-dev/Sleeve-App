@@ -12,7 +12,104 @@ const crypto = require('node:crypto')
 const os = require('node:os')
 const { LocalNetworkService } = require('./services/local-network-service')
 const { AUDIO_EXTENSIONS } = require('./services/local-library-streaming');
+const { ResourceUpdateService } = require('./services/resource-update-service');
 let mainWindow = null;
+
+let resourceUpdateService = null;
+let automaticResourceCheckStartupTimer = null;
+let automaticResourceCheckInterval = null;
+
+function getResourceUpdateService() {
+  if (!resourceUpdateService) {
+    resourceUpdateService = new ResourceUpdateService({
+      userDataPath: app.getPath('userData'),
+      appResourcePath: app.getAppPath()
+    });
+  }
+  return resourceUpdateService;
+}
+
+function assertPrimaryWindowSender(event) {
+  if (!mainWindow || event.sender !== mainWindow.webContents) {
+    throw new Error('Resource updates are only available to the primary Sleeve window.');
+  }
+}
+
+// Resource checks download and verify only approved files. Activation happens on startup.
+ipcMain.handle('resources:check-updates', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().checkForUpdates();
+});
+
+ipcMain.handle('resources:update-status', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().getStatus();
+});
+
+function stopAutomaticResourceChecks() {
+  if (automaticResourceCheckStartupTimer) clearTimeout(automaticResourceCheckStartupTimer);
+  if (automaticResourceCheckInterval) clearInterval(automaticResourceCheckInterval);
+  automaticResourceCheckStartupTimer = null;
+  automaticResourceCheckInterval = null;
+}
+
+async function runAutomaticResourceCheck() {
+  try {
+    const result = await getResourceUpdateService().checkForUpdates();
+    console.log('[Sleeve resources] Automatic check:', result.status);
+    return result;
+  } catch (error) {
+    console.warn('[Sleeve resources] Automatic check failed:', error.message || error);
+    return { status: 'error', message: error.message || 'Automatic resource check failed.' };
+  }
+}
+
+function startAutomaticResourceChecks() {
+  stopAutomaticResourceChecks();
+  const preferences = getResourceUpdateService().getPreferences();
+  if (!preferences.automaticChecks) return;
+  // Give startup and the first window load priority; then check once per 24 hours.
+  automaticResourceCheckStartupTimer = setTimeout(() => {
+    automaticResourceCheckStartupTimer = null;
+    runAutomaticResourceCheck();
+    automaticResourceCheckInterval = setInterval(runAutomaticResourceCheck, 24 * 60 * 60 * 1000);
+  }, 12000);
+}
+
+ipcMain.handle('resources:auto-check-preferences', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().getPreferences();
+});
+
+ipcMain.handle('resources:set-auto-checks', async (event, enabled) => {
+  assertPrimaryWindowSender(event);
+  const preferences = getResourceUpdateService().setAutomaticChecks(enabled);
+  if (preferences.automaticChecks) {
+    stopAutomaticResourceChecks();
+    runAutomaticResourceCheck();
+    automaticResourceCheckInterval = setInterval(runAutomaticResourceCheck, 24 * 60 * 60 * 1000);
+  } else {
+    stopAutomaticResourceChecks();
+  }
+  return preferences;
+});
+
+ipcMain.handle('resources:active-stylesheets', async (event) => {
+  assertPrimaryWindowSender(event);
+  const paths = getResourceUpdateService().getActiveStylesheetPaths();
+  return paths.map((filePath) => require('node:url').pathToFileURL(filePath).href);
+});
+
+ipcMain.handle('resources:restart-to-apply', async (event) => {
+  assertPrimaryWindowSender(event);
+  const status = getResourceUpdateService().getStatus();
+  if (status.status !== 'staged') {
+    return { ok: false, error: 'There are no prepared resource updates to apply.' };
+  }
+  app.relaunch();
+  app.exit(0);
+  return { ok: true };
+});
 
 let localNetworkService = null
 function getLocalNetworkService() {
@@ -569,7 +666,14 @@ ipcMain.handle('spotify:login', async (_event, authUrl) => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  try {
+    const activation = getResourceUpdateService().applyPendingUpdates();
+    if (activation.status === 'applied') console.log('[Sleeve resources] Applied staged stylesheet update.');
+  } catch (error) {
+    console.error('[Sleeve resources] Could not apply staged update; keeping bundled stylesheets:', error.message || error);
+  }
   createWindow()
+  startAutomaticResourceChecks()
 
   app.on('activate', function () {
     // On macOS it's common to re-create an app window when its
@@ -582,6 +686,7 @@ app.whenReady().then(() => {
 // for applications and their menu bar to stay in the app when there's
 // no windows open. This behavior is not required on non-macOS platforms.
 app.on('before-quit', () => {
+  stopAutomaticResourceChecks();
   if (localNetworkService) {
     localNetworkService.stopHost().catch(() => {});
     localNetworkService.stopRemoteProxy().catch(() => {});
