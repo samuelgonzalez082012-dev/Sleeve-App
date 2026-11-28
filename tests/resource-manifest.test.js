@@ -24,7 +24,12 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
     const allowed = expected.get(item.path);
     assert.ok(allowed, `Unexpected manifest path: ${item.path}`);
     assert.equal(item.type, allowed.type);
-    assert.equal(path.extname(item.path).toLowerCase(), '.css');
+    assert.equal(item.type, allowed.type);
+    if (item.path === 'Main.css' || item.path === 'Preset-overide.css') {
+      assert.equal(allowed.source, item.path);
+    } else {
+      assert.equal(allowed.source, 'resource-library/' + item.path);
+    }
     assert.equal(path.isAbsolute(item.path), false);
     assert.ok(!item.path.split('/').includes('..'));
 
@@ -37,8 +42,19 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
     const url = new URL(item.url);
     assert.equal(url.protocol, 'https:');
     assert.equal(url.hostname, 'raw.githubusercontent.com');
-    assert.equal(url.pathname.startsWith('/samuelgonzalez082012-dev/Sleeve-App/main/'), true);
+    assert.equal(url.pathname, '/samuelgonzalez082012-dev/Sleeve-App/main/' +
+      allowed.source.split('/').map(encodeURIComponent).join('/'));
     expected.delete(item.path);
   }
   assert.equal(expected.size, 0, 'Every allowlisted file must appear exactly once');
+});
+
+test('resource categories are limited to passive files in the documented directories', () => {
+  const types = new Map(config.files.map((entry) => [entry.target, entry.type]));
+  for (const [target, type] of types) {
+    if (target.startsWith('themes/')) assert.equal(type, 'stylesheet');
+    if (target.startsWith('presets/') || target.startsWith('metadata/')) assert.equal(type, 'json');
+    if (target.startsWith('icons/')) assert.equal(type, 'image');
+    assert.doesNotMatch(target, /\\.(js|mjs|cjs|html?|exe|dll|py|svg)$/i);
+  }
 });
