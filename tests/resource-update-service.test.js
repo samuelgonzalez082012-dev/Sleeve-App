@@ -124,14 +124,20 @@ test('preserves unchanged staged resources when a later check finds another chan
 
 test('resource path allowlist accepts only passive files in the approved folders', () => {
   assert.equal(getAllowedResourceType('themes/soft.css'), 'theme');
+  assert.equal(getAllowedResourceType('themes/nested/soft.css'), 'theme');
   assert.equal(getAllowedResourceType('presets/soft.json'), 'json');
   assert.equal(getAllowedResourceType('metadata/genres.json'), 'json');
   assert.equal(getAllowedResourceType('icons/favorite.webp'), 'image');
+  assert.equal(getAllowedResourceType('assets/fonts/interface.woff2'), 'asset');
+  assert.equal(getAllowedResourceType('assets/audio/notification.ogg'), 'asset');
+  assert.equal(getAllowedResourceType('assets/docs/readme.txt'), 'asset');
   for (const pathValue of [
     'visualizers/custom.js',
-    'themes/nested/extra.css',
+    'themes/../extra.css',
     'presets/unsafe.json.exe',
     'icons/active.svg',
+    'assets/run.js',
+    'assets/page.html',
     'metadata/../outside.json',
     'themes\\\\outside.css',
     '/themes/absolute.css'
