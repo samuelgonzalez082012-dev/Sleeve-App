@@ -69,3 +69,15 @@ The preload script asks the main process for verified active stylesheet file URL
 The Settings drawer includes a manual **Check for Updates** action and a live status message for checking, up-to-date, failed, or staged states. A **Restart to Apply** action is enabled only when the main process reports a verified staged update. Restart requests are restricted to the primary application window and are rejected unless a pending update exists.
 
 The interface describes the current scope accurately: only the two allowlisted stylesheets are updated. A successful check downloads and verifies changes; the next launch activates them using the Phase 3 versioned-resource mechanism. This phase does not enable automatic background checks or application-code updates.
+
+## Phase 5 — optional automatic checks
+
+Automatic checks are **off by default** and are opt-in from Settings. The preference is stored separately at:
+
+```
+app.getPath('userData')/resource-updates/preferences.json
+```
+
+When enabled, Sleeve runs a check shortly after startup and then every 24 hours while the app remains open. Turning the option on also starts a check immediately. Turning it off cancels scheduled checks. Automatic checks use the same main-process validation, allowlist, HTTPS restrictions, size limits, and SHA-256 verification as manual checks.
+
+Automatic checks only download and stage approved stylesheets. They do not restart Sleeve, apply files while the current session is running, update JavaScript/application code, or change the music library, playlists, stems, or settings. A staged update still requires the user to choose **Restart to Apply**.
