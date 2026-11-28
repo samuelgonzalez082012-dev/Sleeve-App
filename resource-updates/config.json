@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Explicit allowlist of safe, non-executable repository resources that Sleeve may install into user-managed storage.",
+  "description": "Explicit baseline files and approved resource directories that Sleeve may publish as safe, user-managed resources.",
   "files": [
     {
       "source": "Main.css",
