@@ -10,18 +10,42 @@ const root = path.resolve(__dirname, '..');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'resource-updates', 'config.json'), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'resource-updates', 'manifest.json'), 'utf8'));
 
+const SAFE_EXTENSIONS = new Set([
+  '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
+  '.woff', '.woff2', '.ttf', '.otf',
+  '.mp3', '.wav', '.ogg', '.flac', '.m4a',
+  '.mp4', '.webm',
+  '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
+]);
+
+function resourceType(target) {
+  if (target === 'Main.css' || target === 'Preset-overide.css') return 'stylesheet';
+  if (/^themes\/.+\.css$/i.test(target)) return 'theme';
+  if (/^(presets|metadata)\/.+\.json$/i.test(target)) return 'json';
+  if (/^icons\/.+\.(png|jpe?g|webp)$/i.test(target)) return 'image';
+  return SAFE_EXTENSIONS.has(path.posix.extname(target).toLowerCase()) ? 'asset' : null;
+}
+
 function getExpectedEntries() {
   const entries = [...config.files];
-  for (const directory of config.resourceDirectories || []) {
-    const sourceDirectory = path.join(root, directory.source);
-    for (const name of fs.readdirSync(sourceDirectory).filter((name) => name !== 'README.md')) {
-      entries.push({
-        source: directory.source + '/' + name,
-        target: directory.target + '/' + name,
-        type: directory.type
-      });
+  function walk(sourceRoot, relativeDirectory = '') {
+    const absoluteDirectory = path.join(root, sourceRoot, relativeDirectory);
+    for (const child of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
+      if (child.name === 'README.md' || child.name.startsWith('.')) continue;
+      const relative = relativeDirectory ? relativeDirectory + '/' + child.name : child.name;
+      if (child.isSymbolicLink()) throw new Error('Unexpected symlink in resource library');
+      if (child.isDirectory()) {
+        walk(sourceRoot, relative);
+      } else if (child.isFile()) {
+        entries.push({
+          source: sourceRoot + '/' + relative,
+          target: relative,
+          type: resourceType(relative)
+        });
+      }
     }
   }
+  for (const directory of config.resourceDirectories || []) walk(directory.source);
   return new Map(entries.map((entry) => [entry.target, entry]));
 }
 
@@ -66,16 +90,11 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
 
 test('resource categories are limited to passive files in the documented directories', () => {
   assert.deepEqual(config.resourceDirectories, [
-    { source: 'resource-library/themes', target: 'themes', type: 'theme' },
-    { source: 'resource-library/presets', target: 'presets', type: 'json' },
-    { source: 'resource-library/metadata', target: 'metadata', type: 'json' },
-    { source: 'resource-library/icons', target: 'icons', type: 'image' }
+    { source: 'resource-library', target: '' }
   ]);
-  const types = new Map(Array.from(getExpectedEntries().values()).map((entry) => [entry.target, entry.type]));
-  for (const [target, type] of types) {
-    if (target.startsWith('themes/')) assert.equal(type, 'theme');
-    if (target.startsWith('presets/') || target.startsWith('metadata/')) assert.equal(type, 'json');
-    if (target.startsWith('icons/')) assert.equal(type, 'image');
-    assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|svg)$/i);
+  for (const [target, entry] of getExpectedEntries()) {
+    assert.ok(entry.type, `Unsupported resource file: ${target}`);
+    assert.equal(entry.type, resourceType(target));
+    assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|ps1|bat|sh|svg)$/i);
   }
 });

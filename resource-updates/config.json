@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Explicit baseline files and approved resource directories that Sleeve may publish as safe, user-managed resources.",
+  "description": "Baseline files plus every supported passive resource file discovered recursively under resource-library.",
   "files": [
     {
       "source": "Main.css",
@@ -15,24 +15,8 @@
   ],
   "resourceDirectories": [
     {
-      "source": "resource-library/themes",
-      "target": "themes",
-      "type": "theme"
-    },
-    {
-      "source": "resource-library/presets",
-      "target": "presets",
-      "type": "json"
-    },
-    {
-      "source": "resource-library/metadata",
-      "target": "metadata",
-      "type": "json"
-    },
-    {
-      "source": "resource-library/icons",
-      "target": "icons",
-      "type": "image"
+      "source": "resource-library",
+      "target": ""
     }
   ]
 }

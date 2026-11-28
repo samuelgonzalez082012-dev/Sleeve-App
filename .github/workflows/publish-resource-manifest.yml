@@ -1,0 +1,41 @@
+name: Publish resource update manifest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Main.css'
+      - 'Preset-overide.css'
+      - 'resource-library/**'
+      - 'resource-updates/config.json'
+      - 'scripts/build-resource-manifest.js'
+      - '.github/workflows/publish-resource-manifest.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate manifest from every supported resource
+        run: node scripts/build-resource-manifest.js
+        env:
+          SLEEVE_RESOURCE_BRANCH: main
+      - name: Publish manifest when it changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add resource-updates/manifest.json
+          if git diff --cached --quiet; then
+            echo "Resource manifest is already current."
+          else
+            git commit -m "chore: refresh resource update manifest"
+            git push
+          fi
