@@ -4,7 +4,7 @@ This directory defines the first version of Sleeve's **resource-only** update fe
 
 ## Current allowlist
 
-`config.json` is the source of truth. The two root stylesheets remain required baseline resources. Phase 6 also permits explicitly allowlisted files in the `resource-library/` categories described below:
+`config.json` is the source of truth. The two root stylesheets remain required baseline resources. Phase 6 also auto-discovers supported files placed directly in four approved `resource-library/` directories:
 
 - `Main.css`
 - `Preset-overide.css`
@@ -25,7 +25,7 @@ The updater must treat the manifest as untrusted input: validate schema, file co
 
 ## Regenerating the manifest
 
-After changing an allowlisted file, run:
+After changing a baseline file or adding/updating a file inside one of the approved resource-library directories, run:
 
 ```bash
 npm run build:resource-manifest
@@ -94,7 +94,7 @@ The updater now supports additional passive resources, with a path-and-extension
 | `resource-library/metadata/*.json` | `metadata/*.json` | JSON data | Installed and integrity-checked; available for future metadata features |
 | `resource-library/icons/*.(png|jpg|jpeg|webp)` | `icons/*` | raster image | Installed and integrity-checked; available for future UI features |
 
-Every distributed resource must be explicitly added to `resource-updates/config.json`. Run `npm run build:resource-manifest` and commit the regenerated manifest with the resource. A new file merely appearing in the repository is not enough to make it installable.
+New files placed directly inside an approved resource-library directory are discovered automatically by `npm run build:resource-manifest`; no per-file config entry is needed. Commit the resource and regenerated manifest together. The directory itself is explicitly allowlisted, unsupported file types cause manifest generation to fail, and a file merely appearing in the repository is not published until the manifest is regenerated and committed.
 
 The updater allows at most 100 resources, 2 MiB per file, and 20 MiB total per manifest. It rejects JavaScript, HTML, executables, Python files, SVG, fonts, archives, and all paths outside the listed categories. In particular, visualizer scripts are executable code and are not included.
 
