@@ -17,7 +17,7 @@
     {
       "source": "resource-library/themes",
       "target": "themes",
-      "type": "stylesheet"
+      "type": "theme"
     },
     {
       "source": "resource-library/presets",
