@@ -107,6 +107,21 @@ verifyStems: (stems) => ipcRenderer.invoke('stems:verify', stems),
 })
 
 window.addEventListener('DOMContentLoaded', () => {
+  // Load only stylesheet file URLs validated by the main process. Bundled CSS remains
+  // in place as the fallback if no active user-managed resource version is available.
+  ipcRenderer.invoke('resources:active-stylesheets').then((urls) => {
+    if (!Array.isArray(urls) || !document.head) return;
+    for (const href of urls) {
+      if (typeof href !== 'string' || !href.startsWith('file:///')) continue;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.dataset.sleeveManagedResource = 'true';
+      document.head.appendChild(link);
+    }
+  }).catch((error) => {
+    console.warn('[Sleeve resources] Using bundled stylesheets:', error && error.message ? error.message : error);
+  });
   const replaceText = (selector, text) => {
     const element = document.getElementById(selector)
     if (element) element.innerText = text
