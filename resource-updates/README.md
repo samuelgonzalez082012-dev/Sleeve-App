@@ -35,19 +35,19 @@ Then commit both the changed resource and the regenerated `resource-updates/mani
 
 ## Install destination
 
-The planned writable destination is:
+The writable managed-resource store is:
 
 ```
 app.getPath('userData')/resources/
 ```
 
-This keeps updates outside the extracted ZIP application directory and outside Sleeve's music library and other user data. Phase 1 defines the feed contract only; later phases will implement the safe downloader/installer and make the app load the managed stylesheet copies.
+Updates are staged under `app.getPath('userData')/resource-updates/staging/` and activated into versioned folders under `app.getPath('userData')/resources/versions/`. This stays outside the extracted ZIP application directory and outside Sleeve's music library and other user data.
 
 ## Phase 2 implementation
 
 The Electron main process owns `services/resource-update-service.js`. The renderer can only call two narrow preload methods:
 
-- `checkResourceUpdates()` — fetches and validates the manifest, compares hashes, downloads changed allowlisted stylesheets, verifies byte counts and SHA-256, then stages them.
+- `checkResourceUpdates()` — fetches and validates the manifest, compares hashes, downloads changed approved resources, verifies byte counts and SHA-256, then stages them.
 - `getResourceUpdateStatus()` — returns a metadata-only status snapshot.
 
 The updater requires the two baseline CSS files and accepts only resource paths matching the Phase 6 category rules. It requires HTTPS URLs on `raw.githubusercontent.com` with the expected repository/branch/path, limits manifest and resource sizes, limits redirects, and rejects path traversal or duplicate entries. Downloaded bytes are staged under:
@@ -56,7 +56,7 @@ The updater requires the two baseline CSS files and accepts only resource paths 
 app.getPath('userData')/resource-updates/staging/
 ```
 
-A small `pending.json` pointer is atomically replaced after all files pass verification. The updater does not overwrite application files or apply the CSS yet. Phase 3 will load/apply the staged user-managed resources. No update UI is exposed yet.
+A small `pending.json` pointer is atomically replaced after all files pass verification. The updater does not overwrite application files. Later phases add verified startup activation and the Settings interface.
 
 ## Phase 3 implementation
 
@@ -68,7 +68,7 @@ The preload script asks the main process for verified active stylesheet file URL
 
 The Settings drawer includes a manual **Check for Updates** action and a live status message for checking, up-to-date, failed, or staged states. A **Restart to Apply** action is enabled only when the main process reports a verified staged update. Restart requests are restricted to the primary application window and are rejected unless a pending update exists.
 
-The interface describes the current scope accurately: only the two allowlisted stylesheets are updated. A successful check downloads and verifies changes; the next launch activates them using the Phase 3 versioned-resource mechanism. This phase does not enable automatic background checks or application-code updates.
+The Settings interface exposes manual checks, update status, and a guarded restart action. Phase 5 subsequently adds optional automatic checks; application-code updates remain out of scope.
 
 ## Phase 5 — optional automatic checks
 
@@ -89,7 +89,7 @@ The updater now supports additional passive resources, with a path-and-extension
 | Repository source | Installed relative path | Type | Runtime behavior |
 | --- | --- | --- | --- |
 | `Main.css`, `Preset-overide.css` | same filename | stylesheet | Loaded after bundled styles |
-| `resource-library/themes/*.css` | `themes/*.css` | stylesheet | Loaded after bundled styles |
+| `resource-library/themes/*.css` | `themes/*.css` | theme | Installed for future theme selection; not loaded automatically |
 | `resource-library/presets/*.json` | `presets/*.json` | JSON data | Installed and integrity-checked; not yet consumed by current preset UI |
 | `resource-library/metadata/*.json` | `metadata/*.json` | JSON data | Installed and integrity-checked; available for future metadata features |
 | `resource-library/icons/*.(png|jpg|jpeg|webp)` | `icons/*` | raster image | Installed and integrity-checked; available for future UI features |
