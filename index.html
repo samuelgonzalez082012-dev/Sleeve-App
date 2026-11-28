@@ -378,6 +378,14 @@
           <button class="drawer-reset-btn" id="resourceUpdatesRestartBtn" type="button" disabled>Restart to Apply</button>
         </div>
         <div class="network-status resource-updates-status" id="resourceUpdatesStatus" role="status" aria-live="polite" style="margin-top:10px;">Checking saved update status…</div>
+        <div class="drawer-toggle-row" style="margin-top:14px;">
+          <span>Check automatically</span>
+          <label class="switch">
+            <input type="checkbox" id="resourceUpdatesAutoCheckToggle" aria-label="Check for resource updates automatically">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <p class="drawer-hint">When enabled, Sleeve checks when it starts and every 24 hours while it is open. Checks download and verify approved resources only; Sleeve will never restart itself to apply an update.</p>
         <div class="drawer-hint">Only the approved Sleeve stylesheets are included. Your music, playlists, stems, and settings are not changed.</div>
       </section>
 
