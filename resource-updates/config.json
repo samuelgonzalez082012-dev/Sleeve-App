@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "description": "Explicit allowlist of repository files that Sleeve may install as user-managed resources.",
+  "files": [
+    {
+      "source": "Main.css",
+      "target": "Main.css",
+      "type": "stylesheet"
+    },
+    {
+      "source": "Preset-overide.css",
+      "target": "Preset-overide.css",
+      "type": "stylesheet"
+    }
+  ]
+}
