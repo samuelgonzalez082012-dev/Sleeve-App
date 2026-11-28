@@ -2944,6 +2944,35 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
   const resourceUpdatesCheckBtn = document.getElementById('resourceUpdatesCheckBtn');
   const resourceUpdatesRestartBtn = document.getElementById('resourceUpdatesRestartBtn');
   const resourceUpdatesStatus = document.getElementById('resourceUpdatesStatus');
+  const resourceUpdatesAutoCheckToggle = document.getElementById('resourceUpdatesAutoCheckToggle');
+
+  async function refreshResourceAutoCheckPreference() {
+    if (!resourceUpdatesAutoCheckToggle || !window.electronAPI?.getResourceAutoCheckPreferences) return;
+    try {
+      const preferences = await window.electronAPI.getResourceAutoCheckPreferences();
+      resourceUpdatesAutoCheckToggle.checked = preferences?.automaticChecks === true;
+    } catch (error) {
+      console.warn('[Sleeve resources] Could not read automatic check preference:', error);
+    }
+  }
+
+  if (resourceUpdatesAutoCheckToggle) {
+    resourceUpdatesAutoCheckToggle.addEventListener('change', async () => {
+      const requestedValue = resourceUpdatesAutoCheckToggle.checked;
+      resourceUpdatesAutoCheckToggle.disabled = true;
+      try {
+        const preferences = await window.electronAPI.setResourceAutoChecks(requestedValue);
+        resourceUpdatesAutoCheckToggle.checked = preferences?.automaticChecks === true;
+      } catch (error) {
+        resourceUpdatesAutoCheckToggle.checked = !requestedValue;
+        if (resourceUpdatesStatus) {
+          resourceUpdatesStatus.textContent = error?.message || 'Could not save the automatic update setting.';
+        }
+      } finally {
+        resourceUpdatesAutoCheckToggle.disabled = false;
+      }
+    });
+  }
 
   function formatResourceUpdateBytes(bytes) {
     const value = Number(bytes) || 0;
@@ -3042,6 +3071,7 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
 
     renderStats();
     refreshResourceUpdateStatus();
+    refreshResourceAutoCheckPreference();
 }
   function applyTopPageNavigation(){
     if (!mainNav || !topPageNav) return;
