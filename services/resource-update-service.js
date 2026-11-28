@@ -20,7 +20,7 @@ function requestBuffer(rawUrl, maxBytes, redirects = 0) {
   return new Promise((resolve, reject) => {
     let url;
     try { url = new URL(rawUrl); } catch { reject(new Error('Invalid update URL.')); return; }
-    if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' || url.username || url.password) {
+    if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' || url.username || url.password || url.port) {
       reject(new Error('Resource updates must use the trusted HTTPS GitHub raw host.'));
       return;
     }
@@ -35,7 +35,7 @@ function requestBuffer(rawUrl, maxBytes, redirects = 0) {
         }
         let next;
         try { next = new URL(location, url); } catch { reject(new Error('Invalid resource update redirect.')); return; }
-        if (next.protocol !== 'https:' || next.hostname !== 'raw.githubusercontent.com') {
+        if (next.protocol !== 'https:' || next.hostname !== 'raw.githubusercontent.com' || next.username || next.password || next.port) {
           reject(new Error('Resource update redirected to an untrusted host.'));
           return;
         }
