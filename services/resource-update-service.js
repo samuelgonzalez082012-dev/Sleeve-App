@@ -342,6 +342,7 @@ module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, sha25
     const versionPath = path.join(versionRoot, versionDirectory);
     fs.mkdirSync(versionPath);
 
+    let committed = false;
     try {
       // Carry forward the previous active resources so partial feed updates are safe.
       const previous = this._readValidatedPointer(this.activePointerPath, 'active');
@@ -379,14 +380,15 @@ module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, sha25
       const pointerTemp = path.join(this.resourceDataPath, 'active-' + crypto.randomUUID() + '.tmp');
       fs.writeFileSync(pointerTemp, JSON.stringify(activePointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
       this._publishPointer(this.activePointerPath, pointerTemp, this.resourceDataPath);
+      committed = true;
 
-      // The active pointer is now committed. Remove only the consumed pending stage.
-      fs.rmSync(stagePath, { recursive: true, force: true });
-      fs.rmSync(this.pendingPointerPath, { force: true });
+      // The active pointer is now committed. Cleanup failure must never roll it back.
+      try { fs.rmSync(stagePath, { recursive: true, force: true }); } catch (_) {}
+      try { fs.rmSync(this.pendingPointerPath, { force: true }); } catch (_) {}
       this.lastStatus = { status: 'applied', fileCount: pending.files.length, bytes: pending.bytes || 0, generatedAt: pending.generatedAt };
       return { ...this.lastStatus };
     } catch (error) {
-      fs.rmSync(versionPath, { recursive: true, force: true });
+      if (!committed) fs.rmSync(versionPath, { recursive: true, force: true });
       throw error;
     }
   }
@@ -412,7 +414,8 @@ module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, sha25
     if (!pointer) return [];
     const versionRoot = ensureSafeDirectory(path.join(this.resourceDataPath, 'versions'));
     const versionPath = path.join(versionRoot, pointer.versionDirectory);
-    const stat = fs.lstatSync(versionPath);
+    let stat;
+    try { stat = fs.lstatSync(versionPath); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
     if (!stat.isDirectory() || stat.isSymbolicLink()) return [];
     const paths = [];
     for (const item of pointer.files) {
