@@ -109,6 +109,8 @@ test('applies verified staged resources through an atomic active-version pointer
   assert.deepEqual(fs.readFileSync(activePaths.find((p) => p.endsWith('Preset-overide.css'))), files['Preset-overide.css']);
   assert.equal(fs.existsSync(path.join(userDataPath, 'resource-updates', 'pending.json')), false);
   assert.equal(service.applyPendingUpdates().status, 'none');
+  const noChange = await service.checkForUpdates();
+  assert.equal(noChange.status, 'up-to-date');
 });
 
 test('does not activate a staged file if its bytes have changed after download', async (t) => {
