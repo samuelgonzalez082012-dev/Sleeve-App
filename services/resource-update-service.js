@@ -12,7 +12,26 @@ const ALLOWED_RESOURCES = new Map([
   ['Preset-overide.css', 'stylesheet']
 ]);
 const MAX_MANIFEST_BYTES = 128 * 1024;
-const MAX_RESOURCE_BYTES = 1024 * 1024;
+const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
+const MAX_RESOURCE_COUNT = 100;
+const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
+
+function getAllowedResourceType(resourcePath) {
+  if (ALLOWED_RESOURCES.has(resourcePath)) return ALLOWED_RESOURCES.get(resourcePath);
+  if (typeof resourcePath !== 'string' || resourcePath.length > 180 ||
+      resourcePath.includes('\\\\') || resourcePath.startsWith('/') ||
+      resourcePath.split('/').some((part) => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part) || part === '.' || part === '..')) {
+    return null;
+  }
+  if (/^themes\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.css$/i.test(resourcePath)) return 'stylesheet';
+  if (/^(presets|metadata)\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.json$/i.test(resourcePath)) return 'json';
+  if (/^icons\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
+  return null;
+}
+
+function getRepositorySourcePath(resourcePath) {
+  return ALLOWED_RESOURCES.has(resourcePath) ? resourcePath : 'resource-library/' + resourcePath;
+}
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_REDIRECTS = 3;
 
@@ -288,7 +307,9 @@ class ResourceUpdateService {
           if (!bytes || bytes.length !== entry.size || sha256(bytes) !== entry.sha256) {
             throw new Error('A previously staged resource failed integrity verification: ' + entry.path + '.');
           }
-          fs.writeFileSync(path.join(stagePath, entry.path), bytes, { flag: 'wx', mode: 0o600 });
+          const destination = path.join(stagePath, entry.path);
+        ensureSafeDirectory(path.dirname(destination));
+        fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
           totalBytes += bytes.length;
           stagedFiles.push({ path: entry.path, type: entry.type, size: bytes.length, sha256: entry.sha256 });
         }
@@ -302,6 +323,7 @@ class ResourceUpdateService {
             throw new Error('SHA-256 verification failed for ' + entry.path + '.');
           }
           const destination = path.join(stagePath, entry.path);
+          ensureSafeDirectory(path.dirname(destination));
           fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
           totalBytes += bytes.length;
           stagedFiles.push({ path: entry.path, type: entry.type, size: bytes.length, sha256: digest });
@@ -374,7 +396,7 @@ class ResourceUpdateService {
         !Array.isArray(pointer.files) || !pointer.files.length || pointer.files.length > ALLOWED_RESOURCES.size) return null;
     const seen = new Set();
     for (const item of pointer.files) {
-      if (!item || ALLOWED_RESOURCES.get(item.path) !== item.type || seen.has(item.path) ||
+      if (!item || getAllowedResourceType(item.path) !== item.type || seen.has(item.path) ||
           !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_RESOURCE_BYTES ||
           typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(item.sha256)) return null;
       seen.add(item.path);
@@ -410,7 +432,9 @@ class ResourceUpdateService {
           if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
             throw new Error('An active resource failed integrity verification: ' + item.path);
           }
-          fs.writeFileSync(path.join(versionPath, item.path), bytes, { flag: 'wx', mode: 0o600 });
+          const destination = path.join(versionPath, item.path);
+          ensureSafeDirectory(path.dirname(destination));
+          fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
         }
       }
 
@@ -420,7 +444,9 @@ class ResourceUpdateService {
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
           throw new Error('A staged resource failed integrity verification: ' + item.path);
         }
-        fs.writeFileSync(path.join(versionPath, item.path), bytes, { flag: 'w', mode: 0o600 });
+        const destination = path.join(versionPath, item.path);
+        ensureSafeDirectory(path.dirname(destination));
+        fs.writeFileSync(destination, bytes, { flag: 'w', mode: 0o600 });
         merged.set(item.path, item);
       }
 
@@ -474,6 +500,7 @@ class ResourceUpdateService {
 
     const paths = [];
     for (const item of pointer.files) {
+      if (item.type !== 'stylesheet') continue;
       const filePath = path.join(versionPath, item.path);
       const bytes = readRegularFile(filePath);
       if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) paths.push(filePath);
@@ -493,28 +520,35 @@ class ResourceUpdateService {
   _validateManifest(manifest) {
     if (!manifest || manifest.schemaVersion !== 1 || typeof manifest.generatedAt !== 'string' ||
         !Number.isFinite(Date.parse(manifest.generatedAt)) || !Array.isArray(manifest.files) ||
-        manifest.files.length !== ALLOWED_RESOURCES.size) {
+        manifest.files.length < ALLOWED_RESOURCES.size || manifest.files.length > MAX_RESOURCE_COUNT) {
       throw new Error('Resource manifest has an unsupported or invalid schema.');
     }
     const seen = new Set();
+    let totalBytes = 0;
     for (const entry of manifest.files) {
-      if (!entry || typeof entry.path !== 'string' || ALLOWED_RESOURCES.get(entry.path) !== entry.type ||
+      const allowedType = entry && getAllowedResourceType(entry.path);
+      if (!entry || typeof entry.path !== 'string' || !allowedType || allowedType !== entry.type ||
           seen.has(entry.path) || !Number.isSafeInteger(entry.size) || entry.size < 1 ||
           entry.size > MAX_RESOURCE_BYTES || typeof entry.sha256 !== 'string' ||
           !/^[a-f0-9]{64}$/i.test(entry.sha256)) {
         throw new Error('Resource manifest contains an invalid or unapproved file entry.');
       }
+      totalBytes += entry.size;
+      if (totalBytes > MAX_TOTAL_RESOURCE_BYTES) throw new Error('Resource manifest exceeds the total download limit.');
       seen.add(entry.path);
       let url;
       try { url = new URL(entry.url); } catch { throw new Error('Resource manifest contains an invalid download URL.'); }
-      const expectedPath = '/' + REPOSITORY + '/main/' + entry.path;
+      const expectedPath = '/' + REPOSITORY + '/main/' +
+        getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
       if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' ||
           url.username || url.password || url.port || url.search || url.hash || url.pathname !== expectedPath) {
         throw new Error('Resource manifest contains an untrusted download URL.');
       }
     }
-    if (seen.size !== ALLOWED_RESOURCES.size) throw new Error('Resource manifest is missing an approved resource.');
+    for (const requiredPath of ALLOWED_RESOURCES.keys()) {
+      if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required bundled stylesheet.');
+    }
   }
 }
 
-module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, sha256, requestBuffer };
+module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, getAllowedResourceType, getRepositorySourcePath, sha256, requestBuffer };
