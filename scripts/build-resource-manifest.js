@@ -29,9 +29,9 @@ const SAFE_RESOURCE_EXTENSIONS = new Set([
 
 function getResourceType(target) {
   if (target === 'Main.css' || target === 'Preset-overide.css') return 'stylesheet';
-  if (/^themes\\/.+\\.css$/i.test(target)) return 'theme';
-  if (/^(presets|metadata)\\/.+\\.json$/i.test(target)) return 'json';
-  if (/^icons\\/.+\\.(png|jpe?g|webp)$/i.test(target)) return 'image';
+  if (/^themes\/.+\.css$/i.test(target)) return 'theme';
+  if (/^(presets|metadata)\/.+\.json$/i.test(target)) return 'json';
+  if (/^icons\/.+\.(png|jpe?g|webp)$/i.test(target)) return 'image';
   const extension = path.posix.extname(target).toLowerCase();
   return SAFE_RESOURCE_EXTENSIONS.has(extension) ? 'asset' : null;
 }
