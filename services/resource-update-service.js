@@ -137,7 +137,18 @@ class ResourceUpdateService {
 
   getStatus() {
     const pointerBytes = readRegularFile(this.pendingPointerPath);
-    if (!pointerBytes) return { ...this.lastStatus };
+    if (!pointerBytes) {
+      if (this.lastStatus.status === 'applied') return { ...this.lastStatus };
+      const active = this._readValidatedPointer(this.activePointerPath, 'active');
+      if (active) {
+        return {
+          status: 'active',
+          generatedAt: active.generatedAt,
+          fileCount: active.files.length
+        };
+      }
+      return { ...this.lastStatus };
+    }
     let pointer;
     try { pointer = JSON.parse(pointerBytes.toString('utf8')); } catch { return { status: 'error', message: 'Pending resource update metadata is invalid.' }; }
     if (pointer.schemaVersion !== 1 || typeof pointer.stageDirectory !== 'string' ||
