@@ -272,8 +272,9 @@ class ResourceUpdateService {
         // redirect even read-only baseline checks outside Sleeve's userData area.
         ensureSafeDirectory(this.resourceDataPath);
         const installedPath = path.join(this.resourceDataPath, entry.path);
+        ensureSafeDirectory(path.dirname(installedPath));
         const bundledPath = path.join(this.appResourcePath, entry.path);
-        const localBytes = readRegularFile(installedPath) || activeByPath.get(entry.path) && readRegularFile(activeByPath.get(entry.path)) || readRegularFile(bundledPath);
+        const localBytes = readRegularFile(installedPath) || (activeByPath.has(entry.path) && readRegularFile(activeByPath.get(entry.path))) || readRegularFile(bundledPath);
         if (localBytes && sha256(localBytes) === entry.sha256) continue;
         changed.push(entry);
       }
@@ -303,13 +304,15 @@ class ResourceUpdateService {
         // Carry forward still-current files from the previous staged version so
         // checking again cannot silently discard an update the user has not applied.
         for (const entry of carryForward) {
-          const bytes = readRegularFile(path.join(pendingStagePath, entry.path));
+          const pendingFilePath = path.join(pendingStagePath, entry.path);
+          ensureSafeDirectory(path.dirname(pendingFilePath));
+          const bytes = readRegularFile(pendingFilePath);
           if (!bytes || bytes.length !== entry.size || sha256(bytes) !== entry.sha256) {
             throw new Error('A previously staged resource failed integrity verification: ' + entry.path + '.');
           }
           const destination = path.join(stagePath, entry.path);
-        ensureSafeDirectory(path.dirname(destination));
-        fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
+          ensureSafeDirectory(path.dirname(destination));
+          fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
           totalBytes += bytes.length;
           stagedFiles.push({ path: entry.path, type: entry.type, size: bytes.length, sha256: entry.sha256 });
         }
@@ -394,12 +397,19 @@ class ResourceUpdateService {
         typeof pointer[directoryKey] !== 'string' ||
         !(new RegExp('^' + expectedPrefix + '[a-f0-9-]{36}$')).test(pointer[directoryKey]) ||
         !Array.isArray(pointer.files) || !pointer.files.length || pointer.files.length > ALLOWED_RESOURCES.size) return null;
+    if (pointer.files.length < ALLOWED_RESOURCES.size) return null;
     const seen = new Set();
+    let totalBytes = 0;
     for (const item of pointer.files) {
       if (!item || getAllowedResourceType(item.path) !== item.type || seen.has(item.path) ||
           !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_RESOURCE_BYTES ||
           typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(item.sha256)) return null;
+      totalBytes += item.size;
+      if (totalBytes > MAX_TOTAL_RESOURCE_BYTES) return null;
       seen.add(item.path);
+    }
+    for (const requiredPath of ALLOWED_RESOURCES.keys()) {
+      if (!seen.has(requiredPath)) return null;
     }
     return pointer;
   }
@@ -428,7 +438,9 @@ class ResourceUpdateService {
         const previousStat = fs.lstatSync(previousRoot);
         if (!previousStat.isDirectory() || previousStat.isSymbolicLink()) throw new Error('Active resource directory is unsafe.');
         for (const item of previous.files) {
-          const bytes = readRegularFile(path.join(previousRoot, item.path));
+          const previousFilePath = path.join(previousRoot, item.path);
+          ensureSafeDirectory(path.dirname(previousFilePath));
+          const bytes = readRegularFile(previousFilePath);
           if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
             throw new Error('An active resource failed integrity verification: ' + item.path);
           }
@@ -440,7 +452,9 @@ class ResourceUpdateService {
 
       const merged = new Map(previous ? previous.files.map((item) => [item.path, item]) : []);
       for (const item of pending.files) {
-        const bytes = readRegularFile(path.join(stagePath, item.path));
+        const stagedFilePath = path.join(stagePath, item.path);
+        ensureSafeDirectory(path.dirname(stagedFilePath));
+        const bytes = readRegularFile(stagedFilePath);
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
           throw new Error('A staged resource failed integrity verification: ' + item.path);
         }
@@ -501,6 +515,7 @@ class ResourceUpdateService {
     const paths = new Map();
     for (const item of pointer.files) {
       const filePath = path.join(versionPath, item.path);
+      ensureSafeDirectory(path.dirname(filePath));
       const bytes = readRegularFile(filePath);
       if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) paths.set(item.path, filePath);
     }
