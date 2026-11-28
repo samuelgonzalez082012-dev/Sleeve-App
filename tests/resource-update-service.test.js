@@ -123,7 +123,7 @@ test('preserves unchanged staged resources when a later check finds another chan
 });
 
 test('resource path allowlist accepts only passive files in the approved folders', () => {
-  assert.equal(getAllowedResourceType('themes/soft.css'), 'stylesheet');
+  assert.equal(getAllowedResourceType('themes/soft.css'), 'theme');
   assert.equal(getAllowedResourceType('presets/soft.json'), 'json');
   assert.equal(getAllowedResourceType('metadata/genres.json'), 'json');
   assert.equal(getAllowedResourceType('icons/favorite.webp'), 'image');
@@ -149,7 +149,7 @@ test('stages and activates allowlisted theme, JSON, metadata, and image resource
   };
   const extraEntries = Object.entries(extra).map(([resourcePath, bytes]) => ({
     path: resourcePath,
-    type: resourcePath.endsWith('.css') ? 'stylesheet' : resourcePath.endsWith('.json') ? 'json' : 'image',
+    type: resourcePath.startsWith('themes/') ? 'theme' : resourcePath.endsWith('.json') ? 'json' : 'image',
     size: bytes.length,
     sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
     url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/resource-library/' + resourcePath
@@ -176,8 +176,8 @@ test('stages and activates allowlisted theme, JSON, metadata, and image resource
     assert.deepEqual(fs.readFileSync(path.join(versionRoot, resourcePath)), bytes);
   }
   const activeStylesheets = service.getActiveStylesheetPaths();
-  assert.equal(activeStylesheets.length, 3);
-  assert.ok(activeStylesheets.some((filePath) => filePath.endsWith(path.join('themes', 'soft-theme.css'))));
+  assert.equal(activeStylesheets.length, 2);
+  assert.equal(activeStylesheets.some((filePath) => filePath.endsWith(path.join('themes', 'soft-theme.css'))), false);
   assert.equal(activeStylesheets.some((filePath) => filePath.endsWith('genres.json')), false);
 });
 
