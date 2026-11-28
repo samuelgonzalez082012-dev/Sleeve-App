@@ -366,7 +366,7 @@ module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, sha25
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
           throw new Error('A staged resource failed integrity verification: ' + item.path);
         }
-        fs.writeFileSync(path.join(versionPath, item.path), bytes, { flag: 'wx', mode: 0o600 });
+        fs.writeFileSync(path.join(versionPath, item.path), bytes, { flag: 'w', mode: 0o600 });
         merged.set(item.path, item);
       }
 
