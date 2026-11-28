@@ -396,8 +396,7 @@ class ResourceUpdateService {
     if (!pointer || pointer.schemaVersion !== 1 ||
         typeof pointer[directoryKey] !== 'string' ||
         !(new RegExp('^' + expectedPrefix + '[a-f0-9-]{36}$')).test(pointer[directoryKey]) ||
-        !Array.isArray(pointer.files) || !pointer.files.length || pointer.files.length > ALLOWED_RESOURCES.size) return null;
-    if (pointer.files.length < ALLOWED_RESOURCES.size) return null;
+        !Array.isArray(pointer.files) || !pointer.files.length || pointer.files.length > MAX_RESOURCE_COUNT) return null;
     const seen = new Set();
     let totalBytes = 0;
     for (const item of pointer.files) {
