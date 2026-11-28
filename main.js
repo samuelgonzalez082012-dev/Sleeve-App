@@ -45,6 +45,12 @@ ipcMain.handle('resources:update-status', async (event) => {
   return getResourceUpdateService().getStatus();
 });
 
+ipcMain.handle('resources:active-stylesheets', async (event) => {
+  assertPrimaryWindowSender(event);
+  const paths = getResourceUpdateService().getActiveStylesheetPaths();
+  return paths.map((filePath) => require('node:url').pathToFileURL(filePath).href);
+});
+
 let localNetworkService = null
 function getLocalNetworkService() {
   if (!localNetworkService) {
@@ -600,6 +606,12 @@ ipcMain.handle('spotify:login', async (_event, authUrl) => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  try {
+    const activation = getResourceUpdateService().applyPendingUpdates();
+    if (activation.status === 'applied') console.log('[Sleeve resources] Applied staged stylesheet update.');
+  } catch (error) {
+    console.error('[Sleeve resources] Could not apply staged update; keeping bundled stylesheets:', error.message || error);
+  }
   createWindow()
 
   app.on('activate', function () {
