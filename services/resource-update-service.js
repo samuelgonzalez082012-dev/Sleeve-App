@@ -551,7 +551,7 @@ class ResourceUpdateService {
       try { url = new URL(entry.url); } catch { throw new Error('Resource manifest contains an invalid download URL.'); }
       const sourcePath = getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
       const expectedMainPath = '/' + REPOSITORY + '/main/' + sourcePath;
-      const expectedCommitPath = url.pathname.match(/^\\/samuelgonzalez082012-dev\\/Sleeve-App\\/([a-f0-9]{40})\\//);
+      const expectedCommitPath = url.pathname.match(/^\/samuelgonzalez082012-dev\/Sleeve-App\/([a-f0-9]{40})\//);
       const isTrustedPath = url.pathname === expectedMainPath ||
         (expectedCommitPath && url.pathname === '/' + REPOSITORY + '/' + expectedCommitPath[1] + '/' + sourcePath);
       if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' ||
