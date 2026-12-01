@@ -5,26 +5,12 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { getResourceType, isSafeRelativePath } = require('../services/resource-resource-rules');
 
 const root = path.resolve(__dirname, '..');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'resource-updates', 'config.json'), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'resource-updates', 'manifest.json'), 'utf8'));
 
-const SAFE_EXTENSIONS = new Set([
-  '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
-  '.woff', '.woff2', '.ttf', '.otf',
-  '.mp3', '.wav', '.ogg', '.flac', '.m4a',
-  '.mp4', '.webm',
-  '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
-]);
-
-function resourceType(target) {
-  if (target === 'Main.css' || target === 'Preset-overide.css') return 'stylesheet';
-  if (/^themes\/.+\.css$/i.test(target)) return 'theme';
-  if (/^(presets|metadata)\/.+\.json$/i.test(target)) return 'json';
-  if (/^icons\/.+\.(png|jpe?g|webp)$/i.test(target)) return 'image';
-  return SAFE_EXTENSIONS.has(path.posix.extname(target).toLowerCase()) ? 'asset' : null;
-}
 
 function getExpectedEntries() {
   const entries = [...config.files];
@@ -40,7 +26,7 @@ function getExpectedEntries() {
         entries.push({
           source: sourceRoot + '/' + relative,
           target: relative,
-          type: resourceType(relative)
+          type: getResourceType(relative)
         });
       }
     }
@@ -69,6 +55,7 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
     } else {
       assert.equal(allowed.source, 'resource-library/' + item.path);
     }
+    assert.equal(isSafeRelativePath(item.path), true);
     assert.equal(path.isAbsolute(item.path), false);
     assert.ok(!item.path.split('/').includes('..'));
 
@@ -94,7 +81,25 @@ test('resource categories are limited to passive files in the documented directo
   ]);
   for (const [target, entry] of getExpectedEntries()) {
     assert.ok(entry.type, `Unsupported resource file: ${target}`);
-    assert.equal(entry.type, resourceType(target));
+    assert.equal(entry.type, getResourceType(target));
     assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|ps1|bat|sh|svg)$/i);
+  }
+});
+
+test('shared resource rules recognize CSS as stylesheets and safely support spaces', () => {
+  assert.equal(getResourceType('Updater Test File.css'), 'stylesheet');
+  assert.equal(getResourceType('styles/nested/Custom Theme.css'), 'stylesheet');
+  assert.equal(getResourceType('themes/Soft Theme.css'), 'theme');
+  assert.equal(isSafeRelativePath('Updater Test File.css'), true);
+  assert.equal(isSafeRelativePath('styles/nested/Custom Theme.css'), true);
+  for (const unsafePath of [
+    '../outside.css',
+    'styles/../outside.css',
+    'styles\\\\outside.css',
+    '/absolute.css',
+    'styles/trailing-space .css ',
+    'styles/trailing-dot.css.'
+  ]) {
+    assert.equal(isSafeRelativePath(unsafePath), false, unsafePath);
   }
 });

@@ -146,6 +146,42 @@ test('resource path allowlist accepts only passive files in the approved folders
   }
 });
 
+test('accepts stylesheet resources with spaces and nested CSS paths', (t) => {
+  assert.equal(getAllowedResourceType('Updater Test File.css'), 'stylesheet');
+  assert.equal(getAllowedResourceType('styles/nested/Custom Theme.css'), 'stylesheet');
+  assert.equal(getAllowedResourceType('themes/Soft Theme.css'), 'theme');
+  assert.equal(getAllowedResourceType('assets/Updater Test File.txt'), 'asset');
+});
+
+test('downloads and activates a CSS file with spaces in its resource-library path', async (t) => {
+  const cssPath = 'Updater Test File.css';
+  const cssBytes = Buffer.from('/* updater CSS fixture */\\n.updater-fixture { --loaded: yes; }\\n');
+  const entry = {
+    path: cssPath,
+    type: 'stylesheet',
+    size: cssBytes.length,
+    sha256: crypto.createHash('sha256').update(cssBytes).digest('hex'),
+    url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/resource-library/Updater%20Test%20File.css'
+  };
+  const expandedManifest = { ...manifest, files: [...manifest.files, entry] };
+  const { service, downloads } = setup(t, {
+    fetchManifest: async () => JSON.stringify(expandedManifest),
+    fetchResource: async (url) => {
+      downloads.push(url);
+      return url.endsWith('/Updater%20Test%20File.css') ? cssBytes : files[new URL(url).pathname.split('/').pop()];
+    }
+  });
+
+  const staged = await service.checkForUpdates();
+  assert.equal(staged.status, 'staged');
+  assert.equal(staged.fileCount, 3);
+  assert.ok(downloads.some((url) => url.endsWith('/Updater%20Test%20File.css')));
+  assert.equal(service.applyPendingUpdates().status, 'applied');
+  const activeStylesheets = service.getActiveStylesheetPaths();
+  assert.equal(activeStylesheets.length, 3);
+  assert.ok(activeStylesheets.some((filePath) => filePath.endsWith(cssPath)));
+});
+
 test('stages and activates allowlisted theme, JSON, metadata, and image resources', async (t) => {
   const extra = {
     'themes/soft-theme.css': Buffer.from(':root { --accent: #789; }'),
