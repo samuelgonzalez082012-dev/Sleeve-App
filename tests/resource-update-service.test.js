@@ -122,6 +122,16 @@ test('preserves unchanged staged resources when a later check finds another chan
   assert.deepEqual(fs.readFileSync(path.join(stage, 'Preset-overide.css')), files['Preset-overide.css']);
 });
 
+test('accepts immutable commit-pinned resource URLs', (t) => {
+  const commitSha = 'a'.repeat(40);
+  const pinnedManifest = structuredClone(manifest);
+  for (const entry of pinnedManifest.files) {
+    entry.url = entry.url.replace('/main/', '/' + commitSha + '/');
+  }
+  const { service } = setup(t, { fetchManifest: async () => JSON.stringify(pinnedManifest) });
+  assert.doesNotThrow(() => service._validateManifest(pinnedManifest));
+});
+
 test('resource path allowlist accepts only passive files in the approved folders', () => {
   assert.equal(getAllowedResourceType('themes/soft.css'), 'theme');
   assert.equal(getAllowedResourceType('themes/nested/soft.css'), 'theme');
@@ -303,4 +313,83 @@ test('activates a partial update while retaining the other bundled stylesheet as
   const active = service.getActiveStylesheetPaths();
   assert.equal(active.length, 1);
   assert.ok(active[0].endsWith('Preset-overide.css'));
+});
+
+
+test('stages the complete HTML, renderer, and stylesheet shell as one version', async (t) => {
+  const shellFiles = {
+    'find-music.css': Buffer.from('.find-music { display: block; }\\n'),
+    'spotdl-integration.css': Buffer.from('.spotdl { display: block; }\\n'),
+    'index.html': Buffer.from('<!doctype html><script src="./app-renderer.js"></script>'),
+    'app-renderer.js': Buffer.from('window.__SLEEVE_RENDERER_READY__ = true;')
+  };
+  const shellEntries = Object.entries(shellFiles).map(([name, bytes]) => ({
+    path: name,
+    type: name === 'index.html' ? 'document' : name === 'app-renderer.js' ? 'script' : 'stylesheet',
+    size: bytes.length,
+    sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+    url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/' + name
+  }));
+  const completeManifest = { ...manifest, files: [...manifest.files, ...shellEntries] };
+  const { service } = setup(t, {
+    fetchManifest: async () => JSON.stringify(completeManifest),
+    fetchResource: async (url) => {
+      const name = decodeURIComponent(new URL(url).pathname.split('/').pop());
+      return shellFiles[name] || files[name];
+    }
+  });
+
+  const staged = await service.checkForUpdates();
+  assert.equal(staged.status, 'staged');
+  assert.equal(staged.fileCount, 6);
+  assert.equal(service.applyPendingUpdates().status, 'applied');
+
+  const entryPath = service.getActiveAppEntryPath();
+  assert.ok(entryPath);
+  assert.deepEqual(fs.readFileSync(entryPath), shellFiles['index.html']);
+  const active = service.getActiveResourcePaths();
+  assert.deepEqual(fs.readFileSync(active.get('app-renderer.js')), shellFiles['app-renderer.js']);
+  assert.equal(service.getActiveStylesheetPaths().length, 4);
+});
+
+test('rolls back a newly activated app shell to the previous verified version', async (t) => {
+  const shellFiles = {
+    'find-music.css': Buffer.from('.find-music { display: block; }'),
+    'spotdl-integration.css': Buffer.from('.spotdl { display: block; }'),
+    'index.html': Buffer.from('<!doctype html><script src="./app-renderer.js"></script>'),
+    'app-renderer.js': Buffer.from('window.__SLEEVE_RENDERER_READY__ = true;')
+  };
+  const makeManifest = (htmlBytes) => {
+    const entries = Object.entries(shellFiles).map(([name, bytes]) => {
+      const content = name === 'index.html' ? htmlBytes : bytes;
+      return {
+        path: name,
+        type: name === 'index.html' ? 'document' : name === 'app-renderer.js' ? 'script' : 'stylesheet',
+        size: content.length,
+        sha256: crypto.createHash('sha256').update(content).digest('hex'),
+        url: 'https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/' + name
+      };
+    });
+    return { ...manifest, files: [...manifest.files, ...entries] };
+  };
+  let htmlBytes = shellFiles['index.html'];
+  const { service } = setup(t, {
+    fetchManifest: async () => JSON.stringify(makeManifest(htmlBytes)),
+    fetchResource: async (url) => {
+      const name = decodeURIComponent(new URL(url).pathname.split('/').pop());
+      return name === 'index.html' ? htmlBytes : shellFiles[name] || files[name];
+    }
+  });
+  await service.checkForUpdates();
+  service.applyPendingUpdates();
+  const firstEntry = service.getActiveAppEntryPath();
+  assert.ok(firstEntry);
+
+  htmlBytes = Buffer.from('<!doctype html><title>next version</title><script src="./app-renderer.js"></script>');
+  await service.checkForUpdates();
+  service.applyPendingUpdates();
+  assert.notEqual(service.getActiveAppEntryPath(), firstEntry);
+  assert.deepEqual(service.rollbackActiveUpdate(), { status: 'rolled-back' });
+  assert.ok(service.getActiveAppEntryPath());
+  assert.deepEqual(fs.readFileSync(service.getActiveAppEntryPath()), shellFiles['index.html']);
 });

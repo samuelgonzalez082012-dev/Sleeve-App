@@ -26,6 +26,8 @@ on:
       - 'renderer.js'
       - 'index.html'
       - 'services/resource-update-service.js'
+      - 'services/resource-resource-rules.js'
+      - 'scripts/build-runtime.js'
       - 'resource-updates/**'
       - 'resource-library/**'
       - 'tests/**'
@@ -50,9 +52,7 @@ jobs:
       - run: npm ci
       - name: Check updater JavaScript syntax
         run: node --check main.js && node --check preload.js && node --check renderer.js && node --check services/resource-update-service.js && node --check services/resource-resource-rules.js && node --check scripts/build-resource-manifest.js && node --check tests/resource-update-service.test.js && node --check tests/resource-update-ui.test.js
-      - name: Verify resource manifest generation
+      - name: Build renderer and verify resource manifest
         run: npm run build:resource-manifest
       - name: Run resource updater tests
-        run: node --test tests/resource-manifest.test.js tests/resource-update-service.test.js tests/resource-update-ui.test.js
-      - name: Verify runtime bundles build
-        run: npm run build:runtime
+        run: node --check app-renderer.js && node --test tests/resource-manifest.test.js tests/resource-update-service.test.js tests/resource-update-ui.test.js

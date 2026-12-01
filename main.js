@@ -96,7 +96,10 @@ ipcMain.handle('resources:set-auto-checks', async (event, enabled) => {
 
 ipcMain.handle('resources:active-stylesheets', async (event) => {
   assertPrimaryWindowSender(event);
-  const paths = getResourceUpdateService().getActiveStylesheetPaths();
+  const service = getResourceUpdateService();
+  // A managed HTML page resolves its CSS beside itself from the same version.
+  if (service.getActiveAppEntryPath()) return [];
+  const paths = service.getActiveStylesheetPaths();
   return paths.map((filePath) => require('node:url').pathToFileURL(filePath).href);
 });
 
@@ -598,8 +601,39 @@ function createWindow () {
     }
   })
 
-  // and load the index.html of the app.
-  mainWindow.loadFile('index.html')
+  // Prefer a complete, hash-verified managed page. The bundled page remains
+  // the recovery target if the updated renderer fails its startup check.
+  const bundledEntry = path.join(__dirname, 'index.html');
+  const managedEntry = getResourceUpdateService().getActiveAppEntryPath();
+  let fallbackStarted = false;
+  const fallbackToBundled = () => {
+    if (!managedEntry || fallbackStarted || !mainWindow) return;
+    fallbackStarted = true;
+    try {
+      const rollback = getResourceUpdateService().rollbackActiveUpdate();
+      console.warn('[Sleeve resources] Managed page did not start; using bundled page:', rollback.status);
+    } catch (error) {
+      console.error('[Sleeve resources] Could not roll back managed page:', error.message || error);
+    }
+    mainWindow.loadFile(bundledEntry).catch((error) => {
+      console.error('[Sleeve] Bundled page failed to load:', error.message || error);
+    });
+  };
+
+  if (managedEntry) {
+    mainWindow.webContents.once('did-finish-load', async () => {
+      if (!mainWindow || fallbackStarted) return;
+      const ready = await mainWindow.webContents
+        .executeJavaScript('window.__SLEEVE_RENDERER_READY__ === true')
+        .catch(() => false);
+      if (!ready) fallbackToBundled();
+    });
+  }
+
+  mainWindow.loadFile(managedEntry || bundledEntry).catch((error) => {
+    if (managedEntry) fallbackToBundled();
+    else console.error('[Sleeve] Bundled page failed to load:', error.message || error);
+  });
   mainWindow.on('closed', () => { mainWindow = null; })
 
   // Open the DevTools.

@@ -50,11 +50,8 @@ test('every manifest entry matches an allowlisted repository file and its SHA-25
     const allowed = expected.get(item.path);
     assert.ok(allowed, `Unexpected manifest path: ${item.path}`);
     assert.equal(item.type, allowed.type);
-    if (item.path === 'Main.css' || item.path === 'Preset-overide.css') {
-      assert.equal(allowed.source, item.path);
-    } else {
-      assert.equal(allowed.source, 'resource-library/' + item.path);
-    }
+    assert.equal(allowed.source, config.files.find((entry) => entry.target === item.path)?.source ||
+      'resource-library/' + item.path);
     assert.equal(isSafeRelativePath(item.path), true);
     assert.equal(path.isAbsolute(item.path), false);
     assert.ok(!item.path.split('/').includes('..'));
@@ -82,12 +79,20 @@ test('resource categories are limited to passive files in the documented directo
   for (const [target, entry] of getExpectedEntries()) {
     assert.ok(entry.type, `Unsupported resource file: ${target}`);
     assert.equal(entry.type, getResourceType(target));
-    assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|ps1|bat|sh|svg)$/i);
+    if (target === 'index.html' || target === 'app-renderer.js') {
+      assert.equal(entry.type, target === 'index.html' ? 'document' : 'script');
+    } else {
+      assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|ps1|bat|sh|svg)$/i);
+    }
   }
 });
 
 test('shared resource rules recognize CSS as stylesheets and safely support spaces', () => {
   assert.equal(getResourceType('Updater Test File.css'), 'stylesheet');
+  assert.equal(getResourceType('index.html'), 'document');
+  assert.equal(getResourceType('app-renderer.js'), 'script');
+  assert.equal(getResourceType('unapproved.js'), null);
+  assert.equal(getResourceType('unapproved.html'), null);
   assert.equal(getResourceType('styles/nested/Custom Theme.css'), 'stylesheet');
   assert.equal(getResourceType('themes/Soft Theme.css'), 'theme');
   assert.equal(isSafeRelativePath('Updater Test File.css'), true);

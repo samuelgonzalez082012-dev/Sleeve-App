@@ -10,12 +10,20 @@ const REPOSITORY = 'samuelgonzalez082012-dev/Sleeve-App';
 const MANIFEST_URL = 'https://raw.githubusercontent.com/' + REPOSITORY + '/main/resource-updates/manifest.json';
 const ALLOWED_RESOURCES = new Map([
   ['Main.css', 'stylesheet'],
-  ['Preset-overide.css', 'stylesheet']
+  ['Preset-overide.css', 'stylesheet'],
+  ['find-music.css', 'stylesheet'],
+  ['spotdl-integration.css', 'stylesheet'],
+  ['index.html', 'document'],
+  ['app-renderer.js', 'script']
 ]);
+const REQUIRED_STYLESHEETS = new Set([
+  'Main.css', 'Preset-overide.css'
+]);
+const APP_SHELL_RESOURCES = new Set(ALLOWED_RESOURCES.keys());
 const MAX_MANIFEST_BYTES = 128 * 1024;
-const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
+const MAX_RESOURCE_BYTES = 8 * 1024 * 1024;
 const MAX_RESOURCE_COUNT = 100;
-const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
+const MAX_TOTAL_RESOURCE_BYTES = 40 * 1024 * 1024;
 
 function getAllowedResourceType(resourcePath) {
   if (ALLOWED_RESOURCES.has(resourcePath)) return ALLOWED_RESOURCES.get(resourcePath);
@@ -128,7 +136,8 @@ class ResourceUpdateService {
     this.userDataPath = path.resolve(options.userDataPath);
     this.appResourcePath = path.resolve(options.appResourcePath);
     this.fetchManifest = options.fetchManifest || (async () => {
-      const bytes = await requestBuffer(MANIFEST_URL, MAX_MANIFEST_BYTES);
+      // The manifest is mutable at /main; bypass raw-CDN caches on every check.
+      const bytes = await requestBuffer(MANIFEST_URL + '?cacheBust=' + Date.now(), MAX_MANIFEST_BYTES);
       return bytes.toString('utf8');
     });
     this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_RESOURCE_BYTES));
@@ -273,6 +282,19 @@ class ResourceUpdateService {
         changed.push(entry);
       }
 
+      // A page update is one coherent shell: stage every shell member together,
+      // even when some hashes are unchanged, so relative HTML references resolve
+      // from the same immutable version directory after restart.
+      if (changed.some((entry) => APP_SHELL_RESOURCES.has(entry.path))) {
+        for (const entry of manifest.files) {
+          if (APP_SHELL_RESOURCES.has(entry.path) &&
+              !changed.some((item) => item.path === entry.path) &&
+              !carryForward.some((item) => item.path === entry.path)) {
+            changed.push(entry);
+          }
+        }
+      }
+
       if (!changed.length) {
         if (pendingPointer && carryForward.length) {
           this.lastStatus = this.getStatus();
@@ -313,7 +335,8 @@ class ResourceUpdateService {
         for (const entry of changed) {
           const bytes = Buffer.from(await this.fetchResource(entry.url));
           if (bytes.length !== entry.size || bytes.length > MAX_RESOURCE_BYTES) {
-            throw new Error('Downloaded size did not match the manifest for ' + entry.path + '.');
+            throw new Error('Downloaded size did not match the manifest for ' + entry.path +
+              ' (expected ' + entry.size + ' bytes, received ' + bytes.length + ').');
           }
           const digest = sha256(bytes);
           if (digest !== entry.sha256) {
@@ -378,6 +401,29 @@ class ResourceUpdateService {
 
   get activePointerPath() {
     return path.join(this.resourceDataPath, 'active.json');
+  }
+
+  get previousPointerPath() {
+    return path.join(this.resourceDataPath, 'previous.json');
+  }
+
+  getActiveAppEntryPath() {
+    const active = this.getActiveResourcePaths();
+    if (!Array.from(APP_SHELL_RESOURCES).every((resourcePath) => active.has(resourcePath))) return null;
+    return active.get('index.html') || null;
+  }
+
+  rollbackActiveUpdate() {
+    const previous = this._readValidatedPointer(this.previousPointerPath, 'active');
+    if (previous) {
+      const temporary = path.join(this.resourceDataPath, 'rollback-' + crypto.randomUUID() + '.tmp');
+      fs.writeFileSync(temporary, JSON.stringify(previous, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
+      this._publishPointer(this.activePointerPath, temporary, this.resourceDataPath);
+      fs.rmSync(this.previousPointerPath, { force: true });
+      return { status: 'rolled-back' };
+    }
+    fs.rmSync(this.activePointerPath, { force: true });
+    return { status: 'bundled-fallback' };
   }
 
   _readValidatedPointer(pointerPath, kind) {
@@ -460,6 +506,15 @@ class ResourceUpdateService {
         generatedAt: pending.generatedAt,
         files: Array.from(merged.values())
       };
+      // Keep the last known-good pointer until the newly loaded page proves
+      // it can start. The version directory itself is retained for rollback.
+      if (previous) {
+        const previousTemp = path.join(this.resourceDataPath, 'previous-' + crypto.randomUUID() + '.tmp');
+        fs.writeFileSync(previousTemp, JSON.stringify(previous, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
+        this._publishPointer(this.previousPointerPath, previousTemp, this.resourceDataPath);
+      } else {
+        fs.rmSync(this.previousPointerPath, { force: true });
+      }
       const pointerTemp = path.join(this.resourceDataPath, 'active-' + crypto.randomUUID() + '.tmp');
       fs.writeFileSync(pointerTemp, JSON.stringify(activePointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
       this._publishPointer(this.activePointerPath, pointerTemp, this.resourceDataPath);
@@ -530,7 +585,7 @@ class ResourceUpdateService {
   _validateManifest(manifest) {
     if (!manifest || manifest.schemaVersion !== 1 || typeof manifest.generatedAt !== 'string' ||
         !Number.isFinite(Date.parse(manifest.generatedAt)) || !Array.isArray(manifest.files) ||
-        manifest.files.length < ALLOWED_RESOURCES.size || manifest.files.length > MAX_RESOURCE_COUNT) {
+        manifest.files.length < REQUIRED_STYLESHEETS.size || manifest.files.length > MAX_RESOURCE_COUNT) {
       throw new Error('Resource manifest has an unsupported or invalid schema.');
     }
     const seen = new Set();
@@ -548,17 +603,20 @@ class ResourceUpdateService {
       seen.add(entry.path);
       let url;
       try { url = new URL(entry.url); } catch { throw new Error('Resource manifest contains an invalid download URL.'); }
-      const expectedPath = '/' + REPOSITORY + '/main/' +
-        getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
+      const sourcePath = getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
+      const expectedMainPath = '/' + REPOSITORY + '/main/' + sourcePath;
+      const expectedCommitPath = url.pathname.match(/^\/samuelgonzalez082012-dev\/Sleeve-App\/([a-f0-9]{40})\//);
+      const isTrustedPath = url.pathname === expectedMainPath ||
+        (expectedCommitPath && url.pathname === '/' + REPOSITORY + '/' + expectedCommitPath[1] + '/' + sourcePath);
       if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' ||
-          url.username || url.password || url.port || url.search || url.hash || url.pathname !== expectedPath) {
+          url.username || url.password || url.port || url.search || url.hash || !isTrustedPath) {
         throw new Error('Resource manifest contains an untrusted download URL.');
       }
     }
-    for (const requiredPath of ALLOWED_RESOURCES.keys()) {
+    for (const requiredPath of REQUIRED_STYLESHEETS) {
       if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required bundled stylesheet.');
     }
   }
 }
 
-module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, getAllowedResourceType, getRepositorySourcePath, sha256, requestBuffer };
+module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, REQUIRED_STYLESHEETS, APP_SHELL_RESOURCES, getAllowedResourceType, getRepositorySourcePath, sha256, requestBuffer };
