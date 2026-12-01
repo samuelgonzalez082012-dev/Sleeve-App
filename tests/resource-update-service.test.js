@@ -122,6 +122,16 @@ test('preserves unchanged staged resources when a later check finds another chan
   assert.deepEqual(fs.readFileSync(path.join(stage, 'Preset-overide.css')), files['Preset-overide.css']);
 });
 
+test('accepts immutable commit-pinned resource URLs', (t) => {
+  const commitSha = 'a'.repeat(40);
+  const pinnedManifest = structuredClone(manifest);
+  for (const entry of pinnedManifest.files) {
+    entry.url = entry.url.replace('/main/', '/' + commitSha + '/');
+  }
+  const { service } = setup(t, { fetchManifest: async () => JSON.stringify(pinnedManifest) });
+  assert.doesNotThrow(() => service._validateManifest(pinnedManifest));
+});
+
 test('resource path allowlist accepts only passive files in the approved folders', () => {
   assert.equal(getAllowedResourceType('themes/soft.css'), 'theme');
   assert.equal(getAllowedResourceType('themes/nested/soft.css'), 'theme');

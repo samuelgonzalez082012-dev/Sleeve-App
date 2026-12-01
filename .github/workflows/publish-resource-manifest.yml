@@ -24,10 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Pin resources to the checked-out commit
+        run: echo "SLEEVE_RESOURCE_REF=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Generate manifest from every supported resource
         run: node scripts/build-resource-manifest.js
-        env:
-          SLEEVE_RESOURCE_BRANCH: main
       - name: Publish manifest when it changes
         run: |
           git config user.name "github-actions[bot]"
