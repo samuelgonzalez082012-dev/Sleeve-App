@@ -128,7 +128,8 @@ class ResourceUpdateService {
     this.userDataPath = path.resolve(options.userDataPath);
     this.appResourcePath = path.resolve(options.appResourcePath);
     this.fetchManifest = options.fetchManifest || (async () => {
-      const bytes = await requestBuffer(MANIFEST_URL, MAX_MANIFEST_BYTES);
+      // The manifest is mutable at /main; bypass raw-CDN caches on every check.
+      const bytes = await requestBuffer(MANIFEST_URL + '?cacheBust=' + Date.now(), MAX_MANIFEST_BYTES);
       return bytes.toString('utf8');
     });
     this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_RESOURCE_BYTES));
