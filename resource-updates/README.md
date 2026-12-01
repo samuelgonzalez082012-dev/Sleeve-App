@@ -122,3 +122,5 @@ Run `npm run build:resource-manifest`; its npm prebuild hook runs `npm run build
 When any application-shell member changes, the updater stages the entire shell as one verified version. At startup, Electron loads the active version's `index.html`; relative renderer and stylesheet references resolve inside that same version directory. The installed main process and preload remain bundled with the app and are not replaceable through this feed.
 
 The generated renderer bundle sets a startup-ready marker only after its full script has executed. If the managed page cannot load or the marker is absent, Sleeve restores the previous verified active-version pointer (or falls back to the bundled page on first activation) and opens the bundled page. Previous version directories are retained as rollback material.
+
+On `main`, the manifest publishing workflow now runs when the app HTML, renderer JavaScript sources, generated-runtime builder, or any of the four shell stylesheets change. It installs build dependencies, rebuilds `app-renderer.js`, pins resource URLs to the source commit, regenerates the manifest, and commits the updated manifest automatically.
