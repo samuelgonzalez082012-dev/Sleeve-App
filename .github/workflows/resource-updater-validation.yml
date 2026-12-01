@@ -26,6 +26,8 @@ on:
       - 'renderer.js'
       - 'index.html'
       - 'services/resource-update-service.js'
+      - 'services/resource-resource-rules.js'
+      - 'scripts/build-runtime.js'
       - 'resource-updates/**'
       - 'resource-library/**'
       - 'tests/**'
@@ -55,4 +57,4 @@ jobs:
       - name: Verify resource manifest generation
         run: npm run build:resource-manifest
       - name: Run resource updater tests
-        run: node --test tests/resource-manifest.test.js tests/resource-update-service.test.js tests/resource-update-ui.test.js
+        run: node --check app-renderer.js && node --test tests/resource-manifest.test.js tests/resource-update-service.test.js tests/resource-update-ui.test.js
