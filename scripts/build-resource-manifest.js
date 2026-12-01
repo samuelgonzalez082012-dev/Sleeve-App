@@ -13,10 +13,7 @@ const root = path.resolve(__dirname, '..');
 const configPath = path.join(root, 'resource-updates', 'config.json');
 const manifestPath = path.join(root, 'resource-updates', 'manifest.json');
 const repository = 'samuelgonzalez082012-dev/Sleeve-App';
-const resourceRef = process.env.SLEEVE_RESOURCE_REF || process.env.SLEEVE_RESOURCE_BRANCH || 'main';
-if (resourceRef !== 'main' && !/^[a-f0-9]{40}$/.test(resourceRef)) {
-  throw new Error('Resource URLs must use main or a full Git commit SHA.');
-}
+const branch = process.env.SLEEVE_RESOURCE_BRANCH || 'main';
 const MAX_RESOURCE_COUNT = 100;
 const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
@@ -99,7 +96,7 @@ const files = allEntries.map((entry) => {
     type: entry.type,
     size: content.length,
     sha256: crypto.createHash('sha256').update(content).digest('hex'),
-    url: `https://raw.githubusercontent.com/${repository}/${resourceRef}/${entry.source.split('/').map(encodeURIComponent).join('/')}`
+    url: `https://raw.githubusercontent.com/${repository}/${branch}/${entry.source.split('/').map(encodeURIComponent).join('/')}`
   };
 });
 
