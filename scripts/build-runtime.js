@@ -60,6 +60,9 @@ async function buildRuntime() {
   }
 
   await Promise.all(outputs);
+  // Main process uses this marker to detect a renderer bundle that failed
+  // before its final statement, allowing a managed update to roll back.
+  rendererParts.push('\\n;window.__SLEEVE_RENDERER_READY__ = true;\\n');
   fs.writeFileSync(path.join(root, 'app-renderer.js'), rendererParts.join(''), 'utf8');
 
   return {
