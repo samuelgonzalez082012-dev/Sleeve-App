@@ -1,7 +1,7 @@
 module.exports = {
   packagerConfig: {
     asar: true,
-    icon: './Icon.ico',
+    icon: './assets/Icon.ico',
     prune: true,
     extraResource: ['./python/embedded']
   },

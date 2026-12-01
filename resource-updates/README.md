@@ -6,16 +6,16 @@ This directory defines the first version of Sleeve's **resource-only** update fe
 
 `config.json` is the source of truth. The current application-shell set is published together:
 
-- `index.html`
-- `app-renderer.js`
-- `Main.css`
-- `Preset-overide.css`
-- `find-music.css`
-- `spotdl-integration.css`
+- `html/index.html`
+- `build/app-renderer.js`
+- `css/Main.css`
+- `css/Preset-overide.css`
+- `css/find-music.css`
+- `css/spotdl-integration.css`
 
 The manifest builder also auto-discovers supported passive files under the explicitly approved `resource-library/` directory.
 
-These names are the files that `index.html` currently loads. The similarly named files under `assets/` are not included because the current page does not reference them. JavaScript, HTML, executables, Python runtimes, and arbitrary repository files are not eligible for resource updates.
+These names are the files that `html/index.html` currently loads. JavaScript, HTML, executables, Python runtimes, and arbitrary repository files are not eligible for resource updates.
 
 ## Manifest
 
@@ -51,7 +51,7 @@ Updates are staged under `app.getPath('userData')/resource-updates/staging/` and
 
 ## Phase 2 implementation
 
-The Electron main process owns `services/resource-update-service.js`. The renderer can only call two narrow preload methods:
+The Electron main process owns `js/main/updates.js`. The renderer can only call two narrow preload methods:
 
 - `checkResourceUpdates()` — fetches and validates the manifest, compares hashes, downloads changed approved resources, verifies byte counts and SHA-256, then stages them.
 - `getResourceUpdateStatus()` — returns a metadata-only status snapshot.
@@ -94,7 +94,7 @@ The updater now supports additional passive resources, with a path-and-extension
 
 | Repository source | Installed relative path | Type | Runtime behavior |
 | --- | --- | --- | --- |
-| `Main.css`, `Preset-overide.css` | same filename | stylesheet | Loaded after bundled styles |
+| `css/Main.css`, `css/Preset-overide.css` | same filename | stylesheet | Loaded after bundled styles |
 | `resource-library/themes/*.css` | `themes/*.css` | theme | Installed for future theme selection; not loaded automatically |
 | `resource-library/presets/*.json` | `presets/*.json` | JSON data | Installed and integrity-checked; not yet consumed by current preset UI |
 | `resource-library/metadata/*.json` | `metadata/*.json` | JSON data | Installed and integrity-checked; available for future metadata features |
@@ -113,14 +113,14 @@ There is intentionally no automatic deletion when a file disappears from a futur
 
 The update feed now includes a complete, matching application shell:
 
-- `index.html` — the replaceable main page
-- `app-renderer.js` — the generated renderer bundle built from the approved `rendererFiles` list in `scripts/build-runtime.js`
-- `Main.css`, `Preset-overide.css`, `find-music.css`, and `spotdl-integration.css` — all local stylesheets referenced by the page
+- `html/index.html` — the replaceable main page
+- `build/app-renderer.js` — the generated renderer bundle built from the approved `rendererFiles` list in `scripts/build.js`
+- `css/Main.css`, `css/Preset-overide.css`, `css/find-music.css`, and `css/spotdl-integration.css` — all local stylesheets referenced by the page
 
-Run `npm run build:resource-manifest`; its npm prebuild hook runs `npm run build:runtime` first. The validation workflow uses the same command. Adding a renderer source file requires adding it to the explicit `rendererFiles` list; arbitrary JavaScript and HTML elsewhere in the repository are not executable update targets. Additional passive CSS under the approved resource library remains manifest-discovered and is available to a page when referenced.
+Run `npm run build:resource-manifest`; its npm prebuild hook runs `npm run build:runtime` first. Adding a renderer source file requires adding it to the explicit `rendererFiles` list; arbitrary JavaScript and HTML elsewhere in the repository are not executable update targets. Additional passive CSS under the approved resource library remains manifest-discovered and is available to a page when referenced.
 
-When any application-shell member changes, the updater stages the entire shell as one verified version. At startup, Electron loads the active version's `index.html`; relative renderer and stylesheet references resolve inside that same version directory. The installed main process and preload remain bundled with the app and are not replaceable through this feed.
+When any application-shell member changes, the updater stages the entire shell as one verified version. At startup, Electron loads the active version's `html/index.html`; relative renderer and stylesheet references resolve inside that same version directory. The installed main process and preload remain bundled with the app and are not replaceable through this feed.
 
 The generated renderer bundle sets a startup-ready marker only after its full script has executed. If the managed page cannot load or the marker is absent, Sleeve restores the previous verified active-version pointer (or falls back to the bundled page on first activation) and opens the bundled page. Previous version directories are retained as rollback material.
 
-On `main`, the manifest publishing workflow now runs when the app HTML, renderer JavaScript sources, generated-runtime builder, or any of the four shell stylesheets change. It installs build dependencies, rebuilds `app-renderer.js`, pins resource URLs to the source commit, regenerates the manifest, and commits the updated manifest automatically.
+On `main`, the manifest publishing workflow now runs when the app HTML, renderer JavaScript sources, generated-runtime builder, or any of the four shell stylesheets change. It installs build dependencies, rebuilds `build/app-renderer.js`, pins resource URLs to the source commit, regenerates the manifest, and commits the updated manifest automatically.

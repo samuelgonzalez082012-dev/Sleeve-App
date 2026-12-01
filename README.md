@@ -252,21 +252,7 @@ Clone the Sleeve repository to your computer.
 
 Then open a terminal in the Sleeve project directory.
 
-The project should look approximately like this:
-
-```text
-Sleeve-App/
-├── index.html
-├── main.js
-├── preload.js
-├── renderer.js
-├── package.json
-├── package-lock.json
-├── forge.config.js
-├── Icon.ico
-├── .gitignore
-└── README.md
-```
+The folder layout is described in [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md).
 
 ---
 
@@ -304,9 +290,9 @@ The development Python executable is expected at:
 python/venv/Scripts/python.exe
 ```
 
-The exact Python executable used by Sleeve is determined by the Python path logic in `main.js`.
+The exact Python executable used by Sleeve is determined by the Python path logic in `js/main/app.js`.
 
-If you are setting up the development environment manually, make sure the Python environment is configured according to the project's current `main.js` configuration.
+If you are setting up the development environment manually, make sure the Python environment is configured according to the project's current `js/main/app.js` configuration.
 
 ---
 
@@ -335,14 +321,14 @@ The build process creates the distributable files configured in the Electron For
 Sleeve's application icon is stored in:
 
 ```text
-Icon.ico
+assets/Icon.ico
 ```
 
 The Electron Forge configuration uses this icon when packaging the application.
 
 To change the application icon:
 
-1. Replace `Icon.ico`.
+1. Replace `assets/Icon.ico`.
 2. Keep the new file named `Icon.ico`.
 3. Rebuild Sleeve.
 
@@ -352,18 +338,7 @@ The packaged application will then use the new icon.
 
 # Project Structure
 
-| File                | Purpose                                         |
-| ------------------- | ----------------------------------------------- |
-| `index.html`        | Main application interface                      |
-| `renderer.js`       | Renderer-side application logic                 |
-| `main.js`           | Electron main process and system functionality  |
-| `preload.js`        | Secure bridge between Electron and the renderer |
-| `package.json`      | Project configuration and dependencies          |
-| `package-lock.json` | Locked npm dependency versions                  |
-| `forge.config.js`   | Electron Forge packaging configuration          |
-| `Icon.ico`          | Sleeve application icon                         |
-| `.gitignore`        | Files excluded from Git                         |
-| `README.md`         | Project documentation                           |
+See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md) for what each folder and file does.
 
 ---
 
@@ -380,6 +355,7 @@ dist/
 python/venv/
 python/embedded/
 test-output/
+build/
 ```
 
 These folders may contain:

@@ -2,14 +2,41 @@
   "schemaVersion": 1,
   "description": "Complete application shell plus supported passive resources discovered under resource-library.",
   "files": [
-    { "source": "Main.css", "target": "Main.css", "type": "stylesheet" },
-    { "source": "Preset-overide.css", "target": "Preset-overide.css", "type": "stylesheet" },
-    { "source": "find-music.css", "target": "find-music.css", "type": "stylesheet" },
-    { "source": "spotdl-integration.css", "target": "spotdl-integration.css", "type": "stylesheet" },
-    { "source": "index.html", "target": "index.html", "type": "document" },
-    { "source": "app-renderer.js", "target": "app-renderer.js", "type": "script" }
+    {
+      "source": "css/Main.css",
+      "target": "css/Main.css",
+      "type": "stylesheet"
+    },
+    {
+      "source": "css/Preset-overide.css",
+      "target": "css/Preset-overide.css",
+      "type": "stylesheet"
+    },
+    {
+      "source": "css/find-music.css",
+      "target": "css/find-music.css",
+      "type": "stylesheet"
+    },
+    {
+      "source": "css/spotdl-integration.css",
+      "target": "css/spotdl-integration.css",
+      "type": "stylesheet"
+    },
+    {
+      "source": "html/index.html",
+      "target": "html/index.html",
+      "type": "document"
+    },
+    {
+      "source": "build/app-renderer.js",
+      "target": "build/app-renderer.js",
+      "type": "script"
+    }
   ],
   "resourceDirectories": [
-    { "source": "resource-library", "target": "" }
+    {
+      "source": "resource-library",
+      "target": ""
+    }
   ]
 }
