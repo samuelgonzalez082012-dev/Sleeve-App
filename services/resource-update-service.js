@@ -616,9 +616,6 @@ class ResourceUpdateService {
     for (const requiredPath of REQUIRED_STYLESHEETS) {
       if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required bundled stylesheet.');
     }
-    for (const requiredPath of ['index.html', 'app-renderer.js']) {
-      if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required application-shell file.');
-    }
   }
 }
 
