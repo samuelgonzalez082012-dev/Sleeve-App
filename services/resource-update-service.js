@@ -313,7 +313,8 @@ class ResourceUpdateService {
         for (const entry of changed) {
           const bytes = Buffer.from(await this.fetchResource(entry.url));
           if (bytes.length !== entry.size || bytes.length > MAX_RESOURCE_BYTES) {
-            throw new Error('Downloaded size did not match the manifest for ' + entry.path + '.');
+            throw new Error('Downloaded size did not match the manifest for ' + entry.path +
+              ' (expected ' + entry.size + ' bytes, received ' + bytes.length + ').');
           }
           const digest = sha256(bytes);
           if (digest !== entry.sha256) {
@@ -548,10 +549,13 @@ class ResourceUpdateService {
       seen.add(entry.path);
       let url;
       try { url = new URL(entry.url); } catch { throw new Error('Resource manifest contains an invalid download URL.'); }
-      const expectedPath = '/' + REPOSITORY + '/main/' +
-        getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
+      const sourcePath = getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
+      const expectedMainPath = '/' + REPOSITORY + '/main/' + sourcePath;
+      const expectedCommitPath = url.pathname.match(/^\\/samuelgonzalez082012-dev\\/Sleeve-App\\/([a-f0-9]{40})\\//);
+      const isTrustedPath = url.pathname === expectedMainPath ||
+        (expectedCommitPath && url.pathname === '/' + REPOSITORY + '/' + expectedCommitPath[1] + '/' + sourcePath);
       if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' ||
-          url.username || url.password || url.port || url.search || url.hash || url.pathname !== expectedPath) {
+          url.username || url.password || url.port || url.search || url.hash || !isTrustedPath) {
         throw new Error('Resource manifest contains an untrusted download URL.');
       }
     }
