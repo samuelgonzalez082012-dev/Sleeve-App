@@ -14,6 +14,8 @@ on:
       - 'resource-library/**'
       - 'resource-updates/config.json'
       - 'scripts/build-resource-manifest.js'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/publish-resource-manifest.yml'
 
 permissions:
