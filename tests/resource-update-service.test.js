@@ -155,7 +155,7 @@ test('accepts stylesheet resources with spaces and nested CSS paths', (t) => {
 
 test('downloads and activates a CSS file with spaces in its resource-library path', async (t) => {
   const cssPath = 'Updater Test File.css';
-  const cssBytes = Buffer.from('/* updater CSS fixture */\n.updater-fixture { --loaded: yes; }\n');
+  const cssBytes = Buffer.from('/* updater CSS fixture */\\n.updater-fixture { --loaded: yes; }\\n');
   const entry = {
     path: cssPath,
     type: 'stylesheet',
