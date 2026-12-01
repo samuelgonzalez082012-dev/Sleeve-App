@@ -7,6 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { isSafeRelativePath, getResourceType } = require('../services/resource-resource-rules');
 
 const root = path.resolve(__dirname, '..');
 const configPath = path.join(root, 'resource-updates', 'config.json');
@@ -17,31 +18,12 @@ const MAX_RESOURCE_COUNT = 100;
 const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
 
-// Deliberately exclude executable/active-content formats. New passive file
-// formats can be added here without changing the discovery algorithm.
-const SAFE_RESOURCE_EXTENSIONS = new Set([
-  '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
-  '.woff', '.woff2', '.ttf', '.otf',
-  '.mp3', '.wav', '.ogg', '.flac', '.m4a',
-  '.mp4', '.webm',
-  '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
-]);
-
-function getResourceType(target) {
-  if (target === 'Main.css' || target === 'Preset-overide.css') return 'stylesheet';
-  if (/^themes\/.+\.css$/i.test(target)) return 'theme';
-  if (/^(presets|metadata)\/.+\.json$/i.test(target)) return 'json';
-  if (/^icons\/.+\.(png|jpe?g|webp)$/i.test(target)) return 'image';
-  const extension = path.posix.extname(target).toLowerCase();
-  return SAFE_RESOURCE_EXTENSIONS.has(extension) ? 'asset' : null;
-}
 
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const EXPECTED_DIRECTORIES = [{ source: 'resource-library', target: '' }];
 
 function assertSafeRelativePath(value, label) {
-  if (typeof value !== 'string' || !value || path.isAbsolute(value) ||
-      value.includes('\\') || value.split('/').some((part) => !part || part === '.' || part === '..')) {
+  if (!isSafeRelativePath(value)) {
     throw new Error(`Unsafe ${label} path: ${value}`);
   }
 }

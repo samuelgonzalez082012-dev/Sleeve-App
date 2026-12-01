@@ -146,6 +146,13 @@ test('resource path allowlist accepts only passive files in the approved folders
   }
 });
 
+test('accepts stylesheet resources with spaces and nested CSS paths', (t) => {
+  assert.equal(getAllowedResourceType('Updater Test File.css'), 'stylesheet');
+  assert.equal(getAllowedResourceType('styles/nested/Custom Theme.css'), 'stylesheet');
+  assert.equal(getAllowedResourceType('themes/Soft Theme.css'), 'theme');
+  assert.equal(getAllowedResourceType('assets/Updater Test File.txt'), 'asset');
+});
+
 test('stages and activates allowlisted theme, JSON, metadata, and image resources', async (t) => {
   const extra = {
     'themes/soft-theme.css': Buffer.from(':root { --accent: #789; }'),

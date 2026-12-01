@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
+const { isSafeRelativePath, getResourceType } = require('./resource-resource-rules');
 
 const REPOSITORY = 'samuelgonzalez082012-dev/Sleeve-App';
 const MANIFEST_URL = 'https://raw.githubusercontent.com/' + REPOSITORY + '/main/resource-updates/manifest.json';
@@ -18,23 +19,8 @@ const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
 
 function getAllowedResourceType(resourcePath) {
   if (ALLOWED_RESOURCES.has(resourcePath)) return ALLOWED_RESOURCES.get(resourcePath);
-  if (typeof resourcePath !== 'string' || resourcePath.length > 180 ||
-      resourcePath.includes('\\') || resourcePath.startsWith('/') ||
-      resourcePath.split('/').some((part) => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part) || part === '.' || part === '..')) {
-    return null;
-  }
-  if (/^themes\/[A-Za-z0-9][A-Za-z0-9._/-]*\.css$/i.test(resourcePath)) return 'theme';
-  if (/^(presets|metadata)\/[A-Za-z0-9][A-Za-z0-9._/-]*\.json$/i.test(resourcePath)) return 'json';
-  if (/^icons\/[A-Za-z0-9][A-Za-z0-9._/-]*\.(png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
-  const extension = path.posix.extname(resourcePath).toLowerCase();
-  const safeExtensions = new Set([
-    '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
-    '.woff', '.woff2', '.ttf', '.otf',
-    '.mp3', '.wav', '.ogg', '.flac', '.m4a',
-    '.mp4', '.webm',
-    '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
-  ]);
-  return safeExtensions.has(extension) ? 'asset' : null;
+  if (!isSafeRelativePath(resourcePath)) return null;
+  return getResourceType(resourcePath);
 }
 
 function getRepositorySourcePath(resourcePath) {
