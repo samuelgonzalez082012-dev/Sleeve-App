@@ -111,7 +111,7 @@ The update feed now includes a complete, matching application shell:
 - `app-renderer.js` — the generated renderer bundle built from the approved `rendererFiles` list in `scripts/build-runtime.js`
 - `Main.css`, `Preset-overide.css`, `find-music.css`, and `spotdl-integration.css` — all local stylesheets referenced by the page
 
-Run `npm run build:runtime` before `npm run build:resource-manifest`. The validation workflow follows that order. Adding a renderer source file requires adding it to the explicit `rendererFiles` list; arbitrary JavaScript and HTML elsewhere in the repository are not executable update targets. Additional passive CSS under the approved resource library remains manifest-discovered and is available to a page when referenced.
+Run `npm run build:resource-manifest`; its npm prebuild hook runs `npm run build:runtime` first. The validation workflow uses the same command. Adding a renderer source file requires adding it to the explicit `rendererFiles` list; arbitrary JavaScript and HTML elsewhere in the repository are not executable update targets. Additional passive CSS under the approved resource library remains manifest-discovered and is available to a page when referenced.
 
 When any application-shell member changes, the updater stages the entire shell as one verified version. At startup, Electron loads the active version's `index.html`; relative renderer and stylesheet references resolve inside that same version directory. The installed main process and preload remain bundled with the app and are not replaceable through this feed.
 
