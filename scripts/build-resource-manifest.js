@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// Generates the public resource manifest from the baseline stylesheets and every
-// supported passive resource file found recursively under resource-library.
+// Generates the public manifest from the complete application shell and every
+// supported passive resource found recursively under resource-library.
 // Run with: npm run build:resource-manifest
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,8 +18,8 @@ if (resourceRef !== 'main' && !/^[a-f0-9]{40}$/.test(resourceRef)) {
   throw new Error('Resource URLs must use main or a full Git commit SHA.');
 }
 const MAX_RESOURCE_COUNT = 100;
-const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
-const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
+const MAX_RESOURCE_BYTES = 8 * 1024 * 1024;
+const MAX_TOTAL_RESOURCE_BYTES = 40 * 1024 * 1024;
 
 
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
@@ -32,7 +32,7 @@ function assertSafeRelativePath(value, label) {
 }
 
 if (config.schemaVersion !== 1 || !Array.isArray(config.files) ||
-    config.files.length !== 2 || !Array.isArray(config.resourceDirectories) ||
+    config.files.length !== 6 || !Array.isArray(config.resourceDirectories) ||
     JSON.stringify(config.resourceDirectories) !== JSON.stringify(EXPECTED_DIRECTORIES)) {
   throw new Error('Unsupported or oversized resource updater config.');
 }
@@ -80,8 +80,8 @@ const files = allEntries.map((entry) => {
   if (seenTargets.has(entry.target)) throw new Error(`Duplicate resource target: ${entry.target}`);
   seenTargets.add(entry.target);
   const expectedType = getResourceType(entry.target);
-  const expectedSource = entry.target === 'Main.css' || entry.target === 'Preset-overide.css'
-    ? entry.target : 'resource-library/' + entry.target;
+  const configured = config.files.find((item) => item.target === entry.target);
+  const expectedSource = configured ? configured.source : 'resource-library/' + entry.target;
   if (!expectedType || entry.type !== expectedType || entry.source !== expectedSource) {
     throw new Error(`Resource type or source is not permitted for ${entry.target}`);
   }
@@ -103,8 +103,8 @@ const files = allEntries.map((entry) => {
   };
 });
 
-for (const required of ['Main.css', 'Preset-overide.css']) {
-  if (!seenTargets.has(required)) throw new Error(`Required stylesheet is missing: ${required}`);
+for (const required of ['Main.css', 'Preset-overide.css', 'find-music.css', 'spotdl-integration.css', 'index.html', 'app-renderer.js']) {
+  if (!seenTargets.has(required)) throw new Error(`Required application-shell resource is missing: ${required}`);
 }
 
 const manifest = { schemaVersion: 1, generatedAt: new Date().toISOString(), files };
