@@ -1,27 +1,55 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T17:16:51.507Z",
+  "generatedAt": "2026-12-01T18:00:38.764Z",
   "files": [
     {
       "path": "Main.css",
       "type": "stylesheet",
       "size": 134688,
       "sha256": "4826eb508ed58f04a067f180ed01b3b8480bfefd2a0923ba36e58fed457cd989",
-      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/Main.css"
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/Main.css"
     },
     {
       "path": "Preset-overide.css",
       "type": "stylesheet",
       "size": 46006,
       "sha256": "02b65037e4ace5ad0aa87fcbbc3550fa6ac08ba734cec983d8371e8e25e0bf08",
-      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/Preset-overide.css"
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/Preset-overide.css"
+    },
+    {
+      "path": "find-music.css",
+      "type": "stylesheet",
+      "size": 34852,
+      "sha256": "d56976c2b99008b9d2a405195fad55f56978d3f4585574fe15b6603672412fca",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/find-music.css"
+    },
+    {
+      "path": "spotdl-integration.css",
+      "type": "stylesheet",
+      "size": 4216,
+      "sha256": "24f284ab048cf052728e684d7b1075bf926135639d68c85e01ccbd7107233300",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/spotdl-integration.css"
+    },
+    {
+      "path": "index.html",
+      "type": "document",
+      "size": 60166,
+      "sha256": "bdfb450e4be32c996adfae3c7f3049fd36c80f0bd7eebae45296053f78820b49",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/index.html"
+    },
+    {
+      "path": "app-renderer.js",
+      "type": "script",
+      "size": 617362,
+      "sha256": "7ceaf6fb7bae119234bbed207bec570c3ccd71c07a6af21763afd317efed2a1e",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/app-renderer.js"
     },
     {
       "path": "themes/Updater Test File.css",
       "type": "theme",
-      "size": 1619,
-      "sha256": "1ca6d076e518466e3f1071b95a305cf91605eb89e7cd43af6a286d7c0a7f6989",
-      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/resource-library/themes/Updater%20Test%20File.css"
+      "size": 1659,
+      "sha256": "450a6a502249bdd6da37ab25af1695130a7ab3c58f542541a8ca064146feff72",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/2cdc1cee47d4b02b5f1909ab4614836e0e295add/resource-library/themes/Updater%20Test%20File.css"
     }
   ]
 }
