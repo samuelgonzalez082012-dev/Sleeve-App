@@ -10,12 +10,20 @@ const REPOSITORY = 'samuelgonzalez082012-dev/Sleeve-App';
 const MANIFEST_URL = 'https://raw.githubusercontent.com/' + REPOSITORY + '/main/resource-updates/manifest.json';
 const ALLOWED_RESOURCES = new Map([
   ['Main.css', 'stylesheet'],
-  ['Preset-overide.css', 'stylesheet']
+  ['Preset-overide.css', 'stylesheet'],
+  ['find-music.css', 'stylesheet'],
+  ['spotdl-integration.css', 'stylesheet'],
+  ['index.html', 'document'],
+  ['app-renderer.js', 'script']
 ]);
+const REQUIRED_STYLESHEETS = new Set([
+  'Main.css', 'Preset-overide.css', 'find-music.css', 'spotdl-integration.css'
+]);
+const APP_SHELL_RESOURCES = new Set(ALLOWED_RESOURCES.keys());
 const MAX_MANIFEST_BYTES = 128 * 1024;
-const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
+const MAX_RESOURCE_BYTES = 8 * 1024 * 1024;
 const MAX_RESOURCE_COUNT = 100;
-const MAX_TOTAL_RESOURCE_BYTES = 20 * 1024 * 1024;
+const MAX_TOTAL_RESOURCE_BYTES = 40 * 1024 * 1024;
 
 function getAllowedResourceType(resourcePath) {
   if (ALLOWED_RESOURCES.has(resourcePath)) return ALLOWED_RESOURCES.get(resourcePath);
@@ -274,6 +282,19 @@ class ResourceUpdateService {
         changed.push(entry);
       }
 
+      // A page update is one coherent shell: stage every shell member together,
+      // even when some hashes are unchanged, so relative HTML references resolve
+      // from the same immutable version directory after restart.
+      if (changed.some((entry) => APP_SHELL_RESOURCES.has(entry.path))) {
+        for (const entry of manifest.files) {
+          if (APP_SHELL_RESOURCES.has(entry.path) &&
+              !changed.some((item) => item.path === entry.path) &&
+              !carryForward.some((item) => item.path === entry.path)) {
+            changed.push(entry);
+          }
+        }
+      }
+
       if (!changed.length) {
         if (pendingPointer && carryForward.length) {
           this.lastStatus = this.getStatus();
@@ -382,6 +403,29 @@ class ResourceUpdateService {
     return path.join(this.resourceDataPath, 'active.json');
   }
 
+  get previousPointerPath() {
+    return path.join(this.resourceDataPath, 'previous.json');
+  }
+
+  getActiveAppEntryPath() {
+    const active = this.getActiveResourcePaths();
+    if (!Array.from(APP_SHELL_RESOURCES).every((resourcePath) => active.has(resourcePath))) return null;
+    return active.get('index.html') || null;
+  }
+
+  rollbackActiveUpdate() {
+    const previous = this._readValidatedPointer(this.previousPointerPath, 'active');
+    if (previous) {
+      const temporary = path.join(this.resourceDataPath, 'rollback-' + crypto.randomUUID() + '.tmp');
+      fs.writeFileSync(temporary, JSON.stringify(previous, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
+      this._publishPointer(this.activePointerPath, temporary, this.resourceDataPath);
+      fs.rmSync(this.previousPointerPath, { force: true });
+      return { status: 'rolled-back' };
+    }
+    fs.rmSync(this.activePointerPath, { force: true });
+    return { status: 'bundled-fallback' };
+  }
+
   _readValidatedPointer(pointerPath, kind) {
     const bytes = readRegularFile(pointerPath);
     if (!bytes) return null;
@@ -462,6 +506,15 @@ class ResourceUpdateService {
         generatedAt: pending.generatedAt,
         files: Array.from(merged.values())
       };
+      // Keep the last known-good pointer until the newly loaded page proves
+      // it can start. The version directory itself is retained for rollback.
+      if (previous) {
+        const previousTemp = path.join(this.resourceDataPath, 'previous-' + crypto.randomUUID() + '.tmp');
+        fs.writeFileSync(previousTemp, JSON.stringify(previous, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
+        this._publishPointer(this.previousPointerPath, previousTemp, this.resourceDataPath);
+      } else {
+        fs.rmSync(this.previousPointerPath, { force: true });
+      }
       const pointerTemp = path.join(this.resourceDataPath, 'active-' + crypto.randomUUID() + '.tmp');
       fs.writeFileSync(pointerTemp, JSON.stringify(activePointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
       this._publishPointer(this.activePointerPath, pointerTemp, this.resourceDataPath);
@@ -532,7 +585,7 @@ class ResourceUpdateService {
   _validateManifest(manifest) {
     if (!manifest || manifest.schemaVersion !== 1 || typeof manifest.generatedAt !== 'string' ||
         !Number.isFinite(Date.parse(manifest.generatedAt)) || !Array.isArray(manifest.files) ||
-        manifest.files.length < ALLOWED_RESOURCES.size || manifest.files.length > MAX_RESOURCE_COUNT) {
+        manifest.files.length < REQUIRED_STYLESHEETS.size || manifest.files.length > MAX_RESOURCE_COUNT) {
       throw new Error('Resource manifest has an unsupported or invalid schema.');
     }
     const seen = new Set();
@@ -560,10 +613,13 @@ class ResourceUpdateService {
         throw new Error('Resource manifest contains an untrusted download URL.');
       }
     }
-    for (const requiredPath of ALLOWED_RESOURCES.keys()) {
+    for (const requiredPath of REQUIRED_STYLESHEETS) {
       if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required bundled stylesheet.');
+    }
+    for (const requiredPath of ['index.html', 'app-renderer.js']) {
+      if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required application-shell file.');
     }
   }
 }
 
-module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, getAllowedResourceType, getRepositorySourcePath, sha256, requestBuffer };
+module.exports = { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, REQUIRED_STYLESHEETS, APP_SHELL_RESOURCES, getAllowedResourceType, getRepositorySourcePath, sha256, requestBuffer };
