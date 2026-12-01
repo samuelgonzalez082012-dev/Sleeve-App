@@ -4,9 +4,7 @@ node_modules/
 # Electron Forge / builds
 out/
 dist/
-app-main.js
-app-preload.js
-app-renderer.js
+build/
 
 # Python
 python/venv/

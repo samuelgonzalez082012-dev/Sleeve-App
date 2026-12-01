@@ -3,11 +3,11 @@
   "productName": "snobbish-marketing-sail-0ov8g",
   "description": "My Electron application description",
   "keywords": [],
-  "main": "./app-main.js",
+  "main": "./js/main/app.js",
   "version": "1.0.1",
   "author": "samue",
   "scripts": {
-    "build:runtime": "node scripts/build-runtime.js",
+    "build:runtime": "node scripts/build.js",
     "prestart": "npm run build:runtime",
     "prepackage": "npm run build:runtime",
     "premake": "npm run build:runtime",
@@ -16,8 +16,9 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "echo \"No linting configured\"",
+    "pretest": "npm run build:runtime",
     "test": "node tests/run-all.js",
-    "build:resource-manifest": "node scripts/build-resource-manifest.js",
+    "build:resource-manifest": "node scripts/build-manifest.js",
     "prebuild:resource-manifest": "npm run build:runtime"
   },
   "devDependencies": {
@@ -26,8 +27,7 @@
     "@electron-forge/maker-rpm": "^7.11.2",
     "@electron-forge/maker-squirrel": "^7.11.2",
     "@electron-forge/maker-zip": "^7.11.2",
-    "electron": "43.4.0",
-    "esbuild": "^0.25.12"
+    "electron": "43.4.0"
   },
   "config": {},
   "license": "MIT"

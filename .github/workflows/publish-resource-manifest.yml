@@ -4,16 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Main.css'
-      - 'Preset-overide.css'
-      - 'find-music.css'
-      - 'spotdl-integration.css'
-      - 'index.html'
-      - '**/*.js'
-      - 'scripts/build-runtime.js'
+      - 'css/**'
+      - 'html/**'
+      - 'js/**'
+      - 'scripts/**'
       - 'resource-library/**'
       - 'resource-updates/config.json'
-      - 'scripts/build-resource-manifest.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/publish-resource-manifest.yml'
