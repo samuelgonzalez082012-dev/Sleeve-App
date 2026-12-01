@@ -4,10 +4,16 @@ This directory defines the first version of Sleeve's **resource-only** update fe
 
 ## Current allowlist
 
-`config.json` is the source of truth. The two root stylesheets remain required baseline resources. Phase 6 also auto-discovers supported files placed directly in four approved `resource-library/` directories:
+`config.json` is the source of truth. The current application-shell set is published together:
 
+- `index.html`
+- `app-renderer.js`
 - `Main.css`
 - `Preset-overide.css`
+- `find-music.css`
+- `spotdl-integration.css`
+
+The manifest builder also auto-discovers supported passive files under the explicitly approved `resource-library/` directory.
 
 These names are the files that `index.html` currently loads. The similarly named files under `assets/` are not included because the current page does not reference them. JavaScript, HTML, executables, Python runtimes, and arbitrary repository files are not eligible for resource updates.
 
