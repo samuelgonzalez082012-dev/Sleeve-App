@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-28T20:46:00.000Z",
+  "generatedAt": "2026-12-01T16:38:13.698Z",
   "files": [
     {
       "path": "Main.css",
@@ -15,6 +15,13 @@
       "size": 46006,
       "sha256": "02b65037e4ace5ad0aa87fcbbc3550fa6ac08ba734cec983d8371e8e25e0bf08",
       "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/Preset-overide.css"
+    },
+    {
+      "path": "Updater Test File.css",
+      "type": "asset",
+      "size": 791,
+      "sha256": "82bd7cebb83a00f7847d1830314973b4790d6e05e70e43c5df2b4ef21776a5be",
+      "url": "https://raw.githubusercontent.com/samuelgonzalez082012-dev/Sleeve-App/main/resource-library/Updater%20Test%20File.css"
     }
   ]
 }
