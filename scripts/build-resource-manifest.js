@@ -23,7 +23,7 @@ const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const EXPECTED_DIRECTORIES = [{ source: 'resource-library', target: '' }];
 
 function assertSafeRelativePath(value, label) {
-  if (!isSafeRelativePath(value)) {
+  if (!isSafeRelativePath(value, label === 'source' ? 220 : 180)) {
     throw new Error(`Unsafe ${label} path: ${value}`);
   }
 }
