@@ -17,7 +17,7 @@ const ALLOWED_RESOURCES = new Map([
   ['app-renderer.js', 'script']
 ]);
 const REQUIRED_STYLESHEETS = new Set([
-  'Main.css', 'Preset-overide.css', 'find-music.css', 'spotdl-integration.css'
+  'Main.css', 'Preset-overide.css'
 ]);
 const APP_SHELL_RESOURCES = new Set(ALLOWED_RESOURCES.keys());
 const MAX_MANIFEST_BYTES = 128 * 1024;
