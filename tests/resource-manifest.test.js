@@ -26,7 +26,7 @@ function getExpectedEntries() {
         entries.push({
           source: sourceRoot + '/' + relative,
           target: relative,
-          type: getResourceType(relative)
+          type: resourceType(relative)
         });
       }
     }
@@ -81,7 +81,7 @@ test('resource categories are limited to passive files in the documented directo
   ]);
   for (const [target, entry] of getExpectedEntries()) {
     assert.ok(entry.type, `Unsupported resource file: ${target}`);
-    assert.equal(entry.type, getResourceType(target));
+    assert.equal(entry.type, resourceType(target));
     assert.doesNotMatch(target, /\.(js|mjs|cjs|html?|exe|dll|py|ps1|bat|sh|svg)$/i);
   }
 });

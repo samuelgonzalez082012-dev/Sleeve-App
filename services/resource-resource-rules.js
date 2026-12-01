@@ -13,8 +13,8 @@ const SAFE_RESOURCE_EXTENSIONS = new Set([
 // Keep this path policy shared by manifest generation and runtime validation.
 // Spaces are supported inside names, but not at the beginning/end of a segment;
 // trailing dots/spaces are rejected for Windows filesystem compatibility.
-function isSafeRelativePath(value, maxLength = 180) {
-  if (typeof value !== 'string' || !value || value.length > maxLength ||
+function isSafeRelativePath(value) {
+  if (typeof value !== 'string' || !value || value.length > 180 ||
       path.isAbsolute(value) || value.startsWith('/') || value.includes('\\')) {
     return false;
   }
