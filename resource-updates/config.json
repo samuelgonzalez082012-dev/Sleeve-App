@@ -1,22 +1,15 @@
 {
   "schemaVersion": 1,
-  "description": "Baseline files plus every supported passive resource file discovered recursively under resource-library.",
+  "description": "Complete application shell plus supported passive resources discovered under resource-library.",
   "files": [
-    {
-      "source": "Main.css",
-      "target": "Main.css",
-      "type": "stylesheet"
-    },
-    {
-      "source": "Preset-overide.css",
-      "target": "Preset-overide.css",
-      "type": "stylesheet"
-    }
+    { "source": "Main.css", "target": "Main.css", "type": "stylesheet" },
+    { "source": "Preset-overide.css", "target": "Preset-overide.css", "type": "stylesheet" },
+    { "source": "find-music.css", "target": "find-music.css", "type": "stylesheet" },
+    { "source": "spotdl-integration.css", "target": "spotdl-integration.css", "type": "stylesheet" },
+    { "source": "index.html", "target": "index.html", "type": "document" },
+    { "source": "app-renderer.js", "target": "app-renderer.js", "type": "script" }
   ],
   "resourceDirectories": [
-    {
-      "source": "resource-library",
-      "target": ""
-    }
+    { "source": "resource-library", "target": "" }
   ]
 }
