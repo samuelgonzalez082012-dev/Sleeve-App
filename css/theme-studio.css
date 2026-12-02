@@ -43,9 +43,15 @@
 .theme-studio-footer button { min-height:36px; padding:0 14px; border-radius:var(--theme-control-radius,10px); cursor:pointer; }
 .studio-secondary { color:var(--text); background:var(--bg-card); border:1px solid var(--line-bright); }
 .studio-primary { color:#fff; background:var(--accent-blue); border:1px solid var(--accent-blue); font-weight:700; }
-body.player-controls-pill .play-btn,body.player-controls-pill .play-button,body.player-controls-pill .player-control,body.player-controls-pill .transport-btn { border-radius:999px !important; }
-body.player-controls-square .play-btn,body.player-controls-square .play-button,body.player-controls-square .player-control,body.player-controls-square .transport-btn { border-radius:5px !important; }
-body.player-controls-soft .play-btn,body.player-controls-soft .play-button,body.player-controls-soft .player-control,body.player-controls-soft .transport-btn { border-radius:12px !important; }
+body.player-controls-pill .transport .ctrl-btn,body.player-controls-pill .transport .play-btn { border-radius:999px !important; }
+body.player-controls-pill .transport .ctrl-btn { width:30px; height:30px; background:var(--bg-elevated); }
+body.player-controls-pill .transport .play-btn { width:38px; height:38px; }
+body.player-controls-square .transport .ctrl-btn,body.player-controls-square .transport .play-btn { border-radius:4px !important; }
+body.player-controls-square .transport .ctrl-btn { width:30px; height:30px; background:var(--bg-elevated); }
+body.player-controls-square .transport .play-btn { width:38px; height:38px; }
+body.player-controls-soft .transport .ctrl-btn,body.player-controls-soft .transport .play-btn { border-radius:12px !important; }
+body.player-controls-soft .transport .ctrl-btn { width:30px; height:30px; background:var(--bg-elevated); }
+body.player-controls-soft .transport .play-btn { width:38px; height:38px; }
 body.theme-light .theme-studio-modal { color:var(--text); }
 @media(max-width:760px) { .theme-studio-layout { grid-template-columns:1fr; } .theme-studio-preview { position:static; } .theme-studio-footer { flex-wrap:wrap; } .theme-studio-footer span { flex-basis:100%; order:3; } }
 
