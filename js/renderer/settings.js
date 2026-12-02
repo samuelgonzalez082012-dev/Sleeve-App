@@ -794,19 +794,19 @@
     if (current.status === 'staged') {
       const count = Number(current.fileCount) || 0;
       const noun = count === 1 ? 'file has' : 'files have';
-      resourceUpdatesStatus.textContent = count + ' resource ' + noun +
+      resourceUpdatesStatus.textContent = count + ' file ' + noun +
         ' been downloaded and verified (' + formatResourceUpdateBytes(current.bytes) +
         '). Restart Sleeve to apply the update.';
     } else if (current.status === 'up-to-date') {
-      resourceUpdatesStatus.textContent = 'Sleeve’s approved resources are up to date.';
+      resourceUpdatesStatus.textContent = 'Sleeve is up to date.';
     } else if (current.status === 'applied') {
-      resourceUpdatesStatus.textContent = 'Prepared resource updates were applied successfully at startup.';
+      resourceUpdatesStatus.textContent = 'The prepared Sleeve update was installed successfully at startup.';
     } else if (current.status === 'active') {
-      resourceUpdatesStatus.textContent = 'Managed resource updates are active.';
+      resourceUpdatesStatus.textContent = 'Managed Sleeve updates are active.';
     } else if (current.status === 'error') {
-      resourceUpdatesStatus.textContent = current.message || 'The resource update check failed. Please try again.';
+      resourceUpdatesStatus.textContent = current.message || 'The Sleeve update check failed. Please try again.';
     } else {
-      resourceUpdatesStatus.textContent = 'No resource update check has been completed yet.';
+      resourceUpdatesStatus.textContent = 'No Sleeve update check has been completed yet.';
     }
   }
 
@@ -818,7 +818,7 @@
     } catch (error) {
       renderResourceUpdateStatus({
         status: 'error',
-        message: error && error.message ? error.message : 'Could not read resource update status.'
+        message: error && error.message ? error.message : 'Could not read Sleeve update status.'
       });
     }
   }
@@ -826,19 +826,19 @@
   if (resourceUpdatesCheckBtn) {
     resourceUpdatesCheckBtn.addEventListener('click', async () => {
       if (!window.electronAPI?.checkResourceUpdates) {
-        renderResourceUpdateStatus({ status: 'error', message: 'Resource updates are unavailable in this build.' });
+        renderResourceUpdateStatus({ status: 'error', message: 'Sleeve updates are unavailable in this build.' });
         return;
       }
       resourceUpdatesCheckBtn.disabled = true;
       resourceUpdatesCheckBtn.textContent = 'Checking…';
-      resourceUpdatesStatus.textContent = 'Checking GitHub and verifying approved resource files…';
+      resourceUpdatesStatus.textContent = 'Checking GitHub and verifying Sleeve application files…';
       try {
         const result = await window.electronAPI.checkResourceUpdates();
         renderResourceUpdateStatus(result);
       } catch (error) {
         renderResourceUpdateStatus({
           status: 'error',
-          message: error && error.message ? error.message : 'Could not check for resource updates.'
+          message: error && error.message ? error.message : 'Could not check for Sleeve updates.'
         });
       } finally {
         resourceUpdatesCheckBtn.disabled = false;

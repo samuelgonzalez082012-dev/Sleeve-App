@@ -371,8 +371,8 @@
 
       <div class="drawer-section-title settings-customize-heading">Updates</div>
       <section class="drawer-section resource-updates-section" aria-labelledby="resourceUpdatesHeading">
-        <div class="drawer-section-title" id="resourceUpdatesHeading">Sleeve Resource Updates</div>
-        <p class="drawer-hint">Check GitHub for approved resource changes. Downloads are verified before they are prepared for the next launch.</p>
+        <div class="drawer-section-title" id="resourceUpdatesHeading">Sleeve Application Updates</div>
+        <p class="drawer-hint">Sleeve compares its installed files with the GitHub repository and downloads only verified changes. Updates are installed on restart.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
           <button class="add-btn" id="resourceUpdatesCheckBtn" type="button">Check for Updates</button>
           <button class="drawer-reset-btn" id="resourceUpdatesRestartBtn" type="button" disabled>Restart to Apply</button>
@@ -381,12 +381,12 @@
         <div class="drawer-toggle-row" style="margin-top:14px;">
           <span>Check automatically</span>
           <label class="switch">
-            <input type="checkbox" id="resourceUpdatesAutoCheckToggle" aria-label="Check for resource updates automatically">
+            <input type="checkbox" id="resourceUpdatesAutoCheckToggle" aria-label="Check for Sleeve updates automatically">
             <span class="switch-track"></span>
           </label>
         </div>
-        <p class="drawer-hint">When enabled, Sleeve checks when it starts and every 24 hours while it is open. Checks download and verify approved resources only; Sleeve will never restart itself to apply an update.</p>
-        <div class="drawer-hint">Approved theme CSS, passive JSON data, and raster images can be included. Scripts and application code are excluded. Your music, playlists, stems, and settings are not changed.</div>
+        <p class="drawer-hint">When enabled, Sleeve checks when it starts and every 24 hours while it is open. Checks compare the GitHub file tree and verify application files. Sleeve never restarts itself without your approval.</p>
+        <div class="drawer-hint">Renderer scripts, approved Electron modules, stylesheets, HTML, and passive resource-library files can be updated. The bundled app bootstrap and updater remain protected. Your music, playlists, stems, and settings are not changed.</div>
       </section>
 
       <div class="drawer-section-title settings-customize-heading">Local Network</div>

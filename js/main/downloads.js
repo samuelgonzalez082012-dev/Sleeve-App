@@ -1048,6 +1048,7 @@ function candidateFfmpegPaths(app, configured) {
   const name = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
   const candidates = [configured, process.env.FFMPEG_PATH || '',
     app && app.isPackaged && process.resourcesPath ? path.join(process.resourcesPath, 'ffmpeg', name) : '',
+    app && typeof app.getAppPath === 'function' ? path.join(app.getAppPath(), 'vendor', 'ffmpeg', name) : '',
     path.join(APP_ROOT, name), path.join(APP_ROOT, 'vendor', 'ffmpeg', name),
     pathOnSearchPath(name)];
   return [...new Set(candidates.filter(Boolean).map(p => path.resolve(p)))];

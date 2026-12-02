@@ -1,155 +1,74 @@
 /*
- * The in-app updater (checks, verifies and applies new screen files).
+ * Sleeve's transactional GitHub updater.
  *
- * - Which files may be updated
- * - Update service
+ * The remote Git tree is the source of truth. Only allowlisted application
+ * files are considered; app.js and this updater remain bundled bootstrap code.
  */
 'use strict';
-
-// ========== Which files may be updated ==========
-
-const rules = (() => {
-
-const path = require('node:path');
-
-const APP_SHELL_TYPES = new Map([
-  ['html/index.html', 'document'],
-  ['build/app-renderer.js', 'script']
-]);
-
-const SAFE_RESOURCE_EXTENSIONS = new Set([
-  '.css', '.json', '.png', '.jpg', '.jpeg', '.webp',
-  '.woff', '.woff2', '.ttf', '.otf',
-  '.mp3', '.wav', '.ogg', '.flac', '.m4a',
-  '.mp4', '.webm',
-  '.txt', '.md', '.csv', '.xml', '.yaml', '.yml'
-]);
-
-// Spaces are supported inside names, but not at the beginning/end of a segment;
-// trailing dots/spaces are rejected for Windows filesystem compatibility.
-function isSafeRelativePath(value) {
-  if (typeof value !== 'string' || !value || value.length > 180 ||
-      path.isAbsolute(value) || value.startsWith('/') || value.includes('\\')) {
-    return false;
-  }
-  return value.split('/').every((part) =>
-    /^[A-Za-z0-9](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/.test(part)
-  );
-}
-
-function getResourceType(target) {
-  if (APP_SHELL_TYPES.has(target)) return APP_SHELL_TYPES.get(target);
-  if (/^themes\/.+\.css$/i.test(target)) return 'theme';
-  if (/\.css$/i.test(target)) return 'stylesheet';
-  if (/^(presets|metadata)\/.+\.json$/i.test(target)) return 'json';
-  if (/^icons\/.+\.(png|jpe?g|webp)$/i.test(target)) return 'image';
-  // Executable scripts and HTML are deliberately limited to the two exact
-  // application-shell paths above; arbitrary repository JS/HTML is not loadable.
-  if (/\.(?:js|mjs|cjs|html?)$/i.test(target)) return null;
-  return SAFE_RESOURCE_EXTENSIONS.has(path.posix.extname(target).toLowerCase()) ? 'asset' : null;
-}
-
-return { APP_SHELL_TYPES, SAFE_RESOURCE_EXTENSIONS, isSafeRelativePath, getResourceType };
-})();
-
-// ========== Update service ==========
-
-const service = (() => {
 
 const fs = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
-const { isSafeRelativePath, getResourceType } = rules;
+const vm = require('node:vm');
 
 const REPOSITORY = 'samuelgonzalez082012-dev/Sleeve-App';
-const MANIFEST_URL = 'https://raw.githubusercontent.com/' + REPOSITORY + '/main/resource-updates/manifest.json';
-const ALLOWED_RESOURCES = new Map([
-  ['css/Main.css', 'stylesheet'],
-  ['css/Preset-overide.css', 'stylesheet'],
-  ['css/find-music.css', 'stylesheet'],
-  ['css/spotdl-integration.css', 'stylesheet'],
-  ['html/index.html', 'document'],
-  ['build/app-renderer.js', 'script']
+const BRANCH = 'main';
+const API_ROOT = 'https://api.github.com/repos/' + REPOSITORY;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 48 * 1024 * 1024;
+const MAX_FILES = 500;
+const TIMEOUT_MS = 20000;
+const RENDERER_FILES = [
+  'helpers.js', 'startup.js', 'library.js', 'settings.js', 'tracks.js',
+  'playlists.js', 'views.js', 'find-music.js', 'addons.js'
+].map((name) => 'js/renderer/' + name);
+const MAIN_MODULES = new Set(['network.js', 'downloads.js', 'find-music.js', 'preload.js']);
+const APP_SHELL_RESOURCES = new Set([
+  'html/index.html',
+  'css/Main.css',
+  'css/Preset-overide.css',
+  'css/find-music.css',
+  'css/spotdl-integration.css'
 ]);
-const REQUIRED_STYLESHEETS = new Set([
-  'css/Main.css', 'css/Preset-overide.css'
-]);
-const APP_SHELL_RESOURCES = new Set(ALLOWED_RESOURCES.keys());
-const MAX_MANIFEST_BYTES = 128 * 1024;
-const MAX_RESOURCE_BYTES = 8 * 1024 * 1024;
-const MAX_RESOURCE_COUNT = 100;
-const MAX_TOTAL_RESOURCE_BYTES = 40 * 1024 * 1024;
 
-function getAllowedResourceType(resourcePath) {
-  if (ALLOWED_RESOURCES.has(resourcePath)) return ALLOWED_RESOURCES.get(resourcePath);
-  if (!isSafeRelativePath(resourcePath)) return null;
-  return getResourceType(resourcePath);
-}
-
-function getRepositorySourcePath(resourcePath) {
-  return ALLOWED_RESOURCES.has(resourcePath) ? resourcePath : 'resource-library/' + resourcePath;
-}
-const REQUEST_TIMEOUT_MS = 15000;
-const MAX_REDIRECTS = 3;
-
-function requestBuffer(rawUrl, maxBytes, redirects = 0) {
-  return new Promise((resolve, reject) => {
-    let url;
-    try { url = new URL(rawUrl); } catch { reject(new Error('Invalid update URL.')); return; }
-    if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' || url.username || url.password || url.port) {
-      reject(new Error('Resource updates must use the trusted HTTPS GitHub raw host.'));
-      return;
-    }
-    const request = https.get(url, { headers: { 'User-Agent': 'Sleeve-Resource-Updater/1', 'Accept': 'application/octet-stream' } }, (response) => {
-      const status = response.statusCode || 0;
-      if ([301, 302, 303, 307, 308].includes(status)) {
-        const location = response.headers.location;
-        response.resume();
-        if (!location || redirects >= MAX_REDIRECTS) {
-          reject(new Error('Resource update redirect limit exceeded.'));
-          return;
-        }
-        let next;
-        try { next = new URL(location, url); } catch { reject(new Error('Invalid resource update redirect.')); return; }
-        if (next.protocol !== 'https:' || next.hostname !== 'raw.githubusercontent.com' || next.username || next.password || next.port) {
-          reject(new Error('Resource update redirected to an untrusted host.'));
-          return;
-        }
-        requestBuffer(next.toString(), maxBytes, redirects + 1).then(resolve, reject);
-        return;
-      }
-      if (status !== 200) {
-        response.resume();
-        reject(new Error('Resource server returned HTTP ' + status + '.'));
-        return;
-      }
-      const declaredLength = Number(response.headers['content-length']);
-      if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-        response.destroy();
-        reject(new Error('Resource download exceeds the permitted size.'));
-        return;
-      }
-      const chunks = [];
-      let total = 0;
-      response.on('data', (chunk) => {
-        total += chunk.length;
-        if (total > maxBytes) {
-          response.destroy(new Error('Resource download exceeds the permitted size.'));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      response.on('end', () => resolve(Buffer.concat(chunks)));
-      response.on('error', reject);
-    });
-    request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy(new Error('Resource update request timed out.')));
-    request.on('error', reject);
+function isSafeRelativePath(value) {
+  if (typeof value !== 'string' || !value || value.length > 240 ||
+      value.startsWith('/') || value.includes('\\') || path.posix.isAbsolute(value)) return false;
+  return value.split('/').every((part) => {
+    if (!part || part === '.' || part === '..' ||
+        !/^[A-Za-z0-9](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/.test(part)) return false;
+    return !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i.test(part);
   });
 }
 
-function sha256(buffer) {
-  return crypto.createHash('sha256').update(buffer).digest('hex');
+function getResourceType(resourcePath) {
+  if (!isSafeRelativePath(resourcePath)) return null;
+  if (resourcePath === 'html/index.html') return 'document';
+  if (/^css\/.+\.css$/i.test(resourcePath)) return 'stylesheet';
+  if (/^js\/renderer\/[A-Za-z0-9._-]+\.js$/i.test(resourcePath)) return 'renderer-script';
+  if (/^js\/main\/(?:network|downloads|find-music|preload)\.js$/i.test(resourcePath)) return 'main-script';
+  if (/^resource-library\/.+\.css$/i.test(resourcePath)) return 'theme';
+  if (/^resource-library\/.+\.json$/i.test(resourcePath)) return 'json';
+  if (/^resource-library\/.+\.(?:png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
+  if (/^resource-library\/.+\.(?:woff2?|ttf|otf|mp3|wav|ogg|flac|m4a|mp4|webm|txt|md|csv|xml|ya?ml)$/i.test(resourcePath)) return 'asset';
+  if (resourcePath === 'build/app-renderer.js') return 'generated-renderer';
+  return null;
+}
+
+function getAllowedResourceType(resourcePath) {
+  return getResourceType(resourcePath);
+}
+
+function sha256(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+function gitBlobSha(bytes) {
+  return crypto.createHash('sha1')
+    .update(Buffer.from('blob ' + bytes.length + '\0'))
+    .update(bytes)
+    .digest('hex');
 }
 
 function ensureSafeDirectory(directory) {
@@ -160,14 +79,12 @@ function ensureSafeDirectory(directory) {
     current = path.join(current, part);
     try {
       const stat = fs.lstatSync(current);
-      if (!stat.isDirectory() || stat.isSymbolicLink()) {
-        throw new Error('Unsafe resource update directory: ' + current);
-      }
+      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unsafe updater directory: ' + current);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       fs.mkdirSync(current);
       const stat = fs.lstatSync(current);
-      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unsafe resource update directory: ' + current);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Unsafe updater directory: ' + current);
     }
   }
   return resolved;
@@ -184,6 +101,135 @@ function readRegularFile(filePath) {
   }
 }
 
+function readContainedFile(root, relativePath) {
+  if (!isSafeRelativePath(relativePath)) return null;
+  let current = path.resolve(root);
+  try {
+    const rootStat = fs.lstatSync(current);
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) return null;
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  const parts = relativePath.split('/');
+  for (const part of parts.slice(0, -1)) {
+    current = path.join(current, part);
+    try {
+      const stat = fs.lstatSync(current);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) return null;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  const target = path.join(current, parts[parts.length - 1]);
+  try {
+    const stat = fs.lstatSync(target);
+    if (!stat.isFile() || stat.isSymbolicLink()) return null;
+    return fs.readFileSync(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function readAppResourceFile(root, relativePath) {
+  if (!isSafeRelativePath(relativePath)) return null;
+  const resolvedRoot = path.resolve(root);
+  let rootStat;
+  try { rootStat = fs.lstatSync(resolvedRoot); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  if (rootStat.isSymbolicLink()) return null;
+  if (rootStat.isDirectory()) return readContainedFile(resolvedRoot, relativePath);
+  // In packaged Electron builds app.getAppPath() commonly resolves to app.asar.
+  // Electron's fs patch exposes archive members as virtual paths below that file.
+  if (rootStat.isFile() && /\.asar$/i.test(resolvedRoot)) {
+    return readRegularFile(path.join(resolvedRoot, relativePath));
+  }
+  return null;
+}
+
+function requestBuffer(rawUrl, maxBytes, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    let url;
+    try { url = new URL(rawUrl); } catch { reject(new Error('Invalid updater URL.')); return; }
+    if (url.protocol !== 'https:' ||
+        !['api.github.com', 'raw.githubusercontent.com'].includes(url.hostname) ||
+        url.username || url.password || url.port) {
+      reject(new Error('Updater requests must use official GitHub HTTPS endpoints.'));
+      return;
+    }
+    const request = https.get(url, {
+      headers: {
+        'User-Agent': 'Sleeve-Updater/2',
+        'Accept': url.hostname === 'api.github.com' ? 'application/vnd.github+json' : 'application/octet-stream',
+        'X-GitHub-Api-Version': '2022-11-28'
+      }
+    }, (response) => {
+      const status = response.statusCode || 0;
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        const location = response.headers.location;
+        response.resume();
+        if (!location || redirects >= 3) return reject(new Error('GitHub redirect limit exceeded.'));
+        let next;
+        try { next = new URL(location, url); } catch { return reject(new Error('Invalid GitHub redirect.')); }
+        if (next.protocol !== 'https:' || next.hostname !== url.hostname) {
+          return reject(new Error('GitHub redirected the updater to an untrusted host.'));
+        }
+        requestBuffer(next.href, maxBytes, redirects + 1).then(resolve, reject);
+        return;
+      }
+      if (status !== 200) {
+        response.resume();
+        return reject(new Error('GitHub returned HTTP ' + status + '.'));
+      }
+      const declared = Number(response.headers['content-length']);
+      if (Number.isFinite(declared) && declared > maxBytes) {
+        response.destroy();
+        return reject(new Error('Updater response exceeds the permitted size.'));
+      }
+      const chunks = [];
+      let total = 0;
+      response.on('data', (chunk) => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          response.destroy(new Error('Updater response exceeds the permitted size.'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () => resolve(Buffer.concat(chunks)));
+      response.on('error', reject);
+    });
+    request.setTimeout(TIMEOUT_MS, () => request.destroy(new Error('GitHub request timed out.')));
+    request.on('error', reject);
+  });
+}
+
+function atomicWrite(filePath, bytes) {
+  ensureSafeDirectory(path.dirname(filePath));
+  const temporary = filePath + '.' + crypto.randomUUID() + '.tmp';
+  const backup = filePath + '.' + crypto.randomUUID() + '.bak';
+  let movedPrevious = false;
+  fs.writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 });
+  try {
+    if (fs.existsSync(filePath)) {
+      const stat = fs.lstatSync(filePath);
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Updater pointer is unsafe.');
+      fs.renameSync(filePath, backup);
+      movedPrevious = true;
+    }
+    fs.renameSync(temporary, filePath);
+    if (movedPrevious) { try { fs.rmSync(backup, { force: true }); } catch (_) {} }
+  } catch (error) {
+    if (movedPrevious && !fs.existsSync(filePath) && fs.existsSync(backup)) {
+      try { fs.renameSync(backup, filePath); } catch (_) {}
+    }
+    try { fs.rmSync(temporary, { force: true }); } catch (_) {}
+    throw error;
+  }
+}
+
 class ResourceUpdateService {
   constructor(options = {}) {
     if (!options.userDataPath || !options.appResourcePath) {
@@ -191,395 +237,363 @@ class ResourceUpdateService {
     }
     this.userDataPath = path.resolve(options.userDataPath);
     this.appResourcePath = path.resolve(options.appResourcePath);
-    this.fetchManifest = options.fetchManifest || (async () => {
-      // The manifest is mutable at /main; bypass raw-CDN caches on every check.
-      const bytes = await requestBuffer(MANIFEST_URL + '?cacheBust=' + Date.now(), MAX_MANIFEST_BYTES);
-      return bytes.toString('utf8');
+    this.fetchTree = options.fetchTree || (async () => {
+      const commitBytes = await requestBuffer(API_ROOT + '/commits/' + BRANCH, 1024 * 1024);
+      const commit = JSON.parse(commitBytes.toString('utf8'));
+      if (!commit || !/^[a-f0-9]{40}$/i.test(commit.sha || '') ||
+          !commit.commit || !commit.commit.tree || !/^[a-f0-9]{40}$/i.test(commit.commit.tree.sha || '')) {
+        throw new Error('GitHub returned an invalid repository commit.');
+      }
+      const treeBytes = await requestBuffer(API_ROOT + '/git/trees/' + commit.commit.tree.sha + '?recursive=1', 8 * 1024 * 1024);
+      const tree = JSON.parse(treeBytes.toString('utf8'));
+      if (!Array.isArray(tree.tree) || tree.truncated) throw new Error('GitHub repository tree is incomplete; refusing to update.');
+      return { commit: commit.sha, entries: tree.tree };
     });
-    this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_RESOURCE_BYTES));
+    this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_FILE_BYTES));
     this.inFlight = null;
     this.lastStatus = { status: 'idle', fileCount: 0, bytes: 0 };
   }
 
-  get resourceDataPath() {
-    return path.join(this.userDataPath, 'resources');
-  }
-
-  get updateDataPath() {
-    return path.join(this.userDataPath, 'resource-updates');
-  }
-
-  get pendingPointerPath() {
-    return path.join(this.updateDataPath, 'pending.json');
-  }
-
-  get preferencesPath() {
-    return path.join(this.updateDataPath, 'preferences.json');
-  }
+  get resourceDataPath() { return path.join(this.userDataPath, 'resources'); }
+  get updateDataPath() { return path.join(this.userDataPath, 'resource-updates'); }
+  get pendingPointerPath() { return path.join(this.updateDataPath, 'pending.json'); }
+  get preferencesPath() { return path.join(this.updateDataPath, 'preferences.json'); }
+  get activePointerPath() { return path.join(this.resourceDataPath, 'active.json'); }
+  get previousPointerPath() { return path.join(this.resourceDataPath, 'previous.json'); }
 
   getPreferences() {
     const bytes = readRegularFile(this.preferencesPath);
     if (!bytes) return { automaticChecks: false };
     try {
       const parsed = JSON.parse(bytes.toString('utf8'));
-      return { automaticChecks: parsed && parsed.schemaVersion === 1 && parsed.automaticChecks === true };
-    } catch {
-      return { automaticChecks: false };
-    }
+      return { automaticChecks: parsed.schemaVersion === 1 && parsed.automaticChecks === true };
+    } catch { return { automaticChecks: false }; }
   }
 
   setAutomaticChecks(enabled) {
     if (typeof enabled !== 'boolean') throw new TypeError('Automatic update preference must be a boolean.');
     ensureSafeDirectory(this.updateDataPath);
-    const temporaryPath = path.join(this.updateDataPath, 'preferences-' + crypto.randomUUID() + '.tmp');
-    const backupPath = path.join(this.updateDataPath, 'preferences-' + crypto.randomUUID() + '.bak');
-    const payload = JSON.stringify({ schemaVersion: 1, automaticChecks: enabled });
-    let movedPrevious = false;
-    try {
-      fs.writeFileSync(temporaryPath, payload, { flag: 'wx', mode: 0o600 });
-      if (fs.existsSync(this.preferencesPath)) {
-        const stat = fs.lstatSync(this.preferencesPath);
-        if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Automatic update preferences file is unsafe.');
-        fs.renameSync(this.preferencesPath, backupPath);
-        movedPrevious = true;
-      }
-      fs.renameSync(temporaryPath, this.preferencesPath);
-      if (movedPrevious) fs.rmSync(backupPath, { force: true });
-    } catch (error) {
-      try { fs.rmSync(temporaryPath, { force: true }); } catch (_) {}
-      if (movedPrevious && !fs.existsSync(this.preferencesPath) && fs.existsSync(backupPath)) {
-        try { fs.renameSync(backupPath, this.preferencesPath); } catch (_) {}
-      }
-      throw error;
-    }
+    atomicWrite(this.preferencesPath, Buffer.from(JSON.stringify({ schemaVersion: 1, automaticChecks: enabled })));
     return this.getPreferences();
   }
 
   getStatus() {
-    const pointerBytes = readRegularFile(this.pendingPointerPath);
-    if (!pointerBytes) {
-      if (this.lastStatus.status === 'applied') return { ...this.lastStatus };
-      const active = this._readValidatedPointer(this.activePointerPath, 'active');
-      if (active) {
-        return {
-          status: 'active',
-          generatedAt: active.generatedAt,
-          fileCount: active.files.length
-        };
-      }
-      return { ...this.lastStatus };
-    }
-    let pointer;
-    try { pointer = JSON.parse(pointerBytes.toString('utf8')); } catch { return { status: 'error', message: 'Pending resource update metadata is invalid.' }; }
-    if (pointer.schemaVersion !== 1 || typeof pointer.stageDirectory !== 'string' ||
-        !/^stage-[a-f0-9-]{36}$/.test(pointer.stageDirectory) ||
-        !Array.isArray(pointer.files) || !Number.isSafeInteger(pointer.bytes)) {
-      return { status: 'error', message: 'Pending resource update metadata is invalid.' };
-    }
-    return {
-      status: 'staged',
-      generatedAt: pointer.generatedAt,
-      fileCount: pointer.files.length,
-      bytes: pointer.bytes
+    const pending = this._readPointer(this.pendingPointerPath, 'pending');
+    if (pending) return {
+      status: 'staged', generatedAt: pending.generatedAt,
+      fileCount: pending.changed.length + pending.deleted.length,
+      bytes: pending.bytes
     };
+    const active = this._readPointer(this.activePointerPath, 'active');
+    if (active) return { status: 'active', generatedAt: active.generatedAt, fileCount: active.files.length };
+    return { ...this.lastStatus };
   }
 
   async checkForUpdates() {
     if (this.inFlight) return this.inFlight;
     this.inFlight = this._checkForUpdates();
-    try {
-      return await this.inFlight;
-    } finally {
-      this.inFlight = null;
-    }
+    try { return await this.inFlight; } finally { this.inFlight = null; }
   }
 
   async _checkForUpdates() {
-    let manifestText;
     try {
-      manifestText = await this.fetchManifest();
-      if (typeof manifestText !== 'string' || Buffer.byteLength(manifestText, 'utf8') > MAX_MANIFEST_BYTES) {
-        throw new Error('Resource manifest exceeds the permitted size.');
+      const snapshot = await this.fetchTree();
+      if (!snapshot || !/^[a-f0-9]{40}$/i.test(snapshot.commit || '') || !Array.isArray(snapshot.entries)) {
+        throw new Error('GitHub returned an invalid repository tree.');
       }
-      const manifest = JSON.parse(manifestText);
-      this._validateManifest(manifest);
-
-      const pendingPointer = this._readValidatedPointer(this.pendingPointerPath, 'pending');
-      const pending = pendingPointer ? this._readPendingManifest() : null;
-      const pendingStagePath = pendingPointer
-        ? path.join(this.updateDataPath, 'staging', pendingPointer.stageDirectory)
-        : null;
-      if (pendingPointer) {
-        ensureSafeDirectory(this.updateDataPath);
-        ensureSafeDirectory(path.join(this.updateDataPath, 'staging'));
-        const pendingStageStat = fs.lstatSync(pendingStagePath);
-        if (!pendingStageStat.isDirectory() || pendingStageStat.isSymbolicLink()) {
-          throw new Error('Previously staged resource directory is unsafe.');
+      const remote = [];
+      const foldedPaths = new Set();
+      let totalRemoteBytes = 0;
+      for (const item of snapshot.entries) {
+        if (!item || item.type !== 'blob' || !getResourceType(item.path) || item.path === 'build/app-renderer.js') continue;
+        if (item.mode !== '100644' && item.mode !== '100755') throw new Error('Repository update contains a non-regular file: ' + item.path);
+        if (!/^[a-f0-9]{40}$/i.test(item.sha || '') || !Number.isSafeInteger(item.size) ||
+            item.size < 1 || item.size > MAX_FILE_BYTES) {
+          throw new Error('Repository contains an invalid or oversized update file: ' + item.path);
         }
+        const folded = item.path.toLowerCase();
+        if (foldedPaths.has(folded)) throw new Error('Repository contains case-colliding update paths.');
+        foldedPaths.add(folded);
+        totalRemoteBytes += item.size;
+        if (totalRemoteBytes > MAX_TOTAL_BYTES || remote.length >= MAX_FILES) {
+          throw new Error('Repository update exceeds Sleeve safety limits.');
+        }
+        remote.push({
+          path: item.path, type: getResourceType(item.path),
+          size: item.size, blobSha: item.sha.toLowerCase()
+        });
       }
-      const activeByPath = this.getActiveResourcePaths();
+      if (!remote.some((item) => item.path === 'html/index.html') ||
+          !remote.some((item) => item.path === 'css/Main.css') ||
+          !remote.some((item) => item.path === 'css/Preset-overide.css') ||
+          !RENDERER_FILES.every((file) => remote.some((item) => item.path === file))) {
+        throw new Error('GitHub repository is missing required Sleeve application files.');
+      }
+
+      const active = this._readPointer(this.activePointerPath, 'active');
+      const previousFiles = active ? active.files : [];
+      const previousByPath = new Map(previousFiles.map((item) => [item.path, item]));
+      const remoteByPath = new Map(remote.map((item) => [item.path, item]));
       const changed = [];
-      const carryForward = [];
-      for (const entry of manifest.files) {
-        const pendingEntry = pending && pending.files.find((item) => item.path === entry.path && item.sha256 === entry.sha256);
-        if (pendingEntry) {
-          carryForward.push(entry);
-          continue;
+      const bundled = [];
+      for (const item of remote) {
+        const installed = previousByPath.get(item.path);
+        if (installed && installed.blobSha === item.blobSha && active) {
+          const activeRoot = path.join(this.resourceDataPath, 'versions', active.versionDirectory);
+          const installedBytes = readContainedFile(activeRoot, item.path);
+          if (installedBytes && installedBytes.length === item.size && gitBlobSha(installedBytes) === item.blobSha) continue;
         }
-
-        // Refuse symlinked resource directories so an unexpected junction cannot
-        // redirect even read-only baseline checks outside Sleeve's userData area.
-        ensureSafeDirectory(this.resourceDataPath);
-        const installedPath = path.join(this.resourceDataPath, entry.path);
-        ensureSafeDirectory(path.dirname(installedPath));
-        const bundledPath = path.join(this.appResourcePath, entry.path);
-        const localBytes = readRegularFile(installedPath) || (activeByPath.has(entry.path) && readRegularFile(activeByPath.get(entry.path))) || readRegularFile(bundledPath);
-        if (localBytes && sha256(localBytes) === entry.sha256) continue;
-        changed.push(entry);
-      }
-
-      // A page update is one coherent shell: stage every shell member together,
-      // even when some hashes are unchanged, so relative HTML references resolve
-      // from the same immutable version directory after restart.
-      if (changed.some((entry) => APP_SHELL_RESOURCES.has(entry.path))) {
-        for (const entry of manifest.files) {
-          if (APP_SHELL_RESOURCES.has(entry.path) &&
-              !changed.some((item) => item.path === entry.path) &&
-              !carryForward.some((item) => item.path === entry.path)) {
-            changed.push(entry);
+        // On first launch after the required bootstrap build, compare against the
+        // packaged files too. Matching files are copied into the managed version
+        // locally instead of being needlessly downloaded.
+        if (!active) {
+          const bundledBytes = readAppResourceFile(this.appResourcePath, item.path);
+          if (bundledBytes && bundledBytes.length === item.size && gitBlobSha(bundledBytes) === item.blobSha) {
+            bundled.push({ ...item, sha256: sha256(bundledBytes) });
+            continue;
           }
         }
+        changed.push(item);
       }
+      const deleted = previousFiles.filter((item) => item.path !== 'build/app-renderer.js' &&
+        !remoteByPath.has(item.path) && getResourceType(item.path)).map((item) => item.path);
 
-      if (!changed.length) {
-        if (pendingPointer && carryForward.length) {
-          this.lastStatus = this.getStatus();
-          return { ...this.lastStatus };
+      const pending = this._readPointer(this.pendingPointerPath, 'pending');
+      const pendingRoot = pending ? path.join(this.updateDataPath, 'staging', pending.stageDirectory) : null;
+      const pendingByPath = new Map();
+      if (pending) {
+        for (const item of pending.changed) pendingByPath.set(item.path, item);
+      }
+      for (const item of changed) {
+        const stagedItem = pendingByPath.get(item.path);
+        if (stagedItem && stagedItem.blobSha === item.blobSha) {
+          const stagedBytes = readContainedFile(pendingRoot, item.path);
+          if (stagedBytes && stagedBytes.length === item.size && gitBlobSha(stagedBytes) === item.blobSha) continue;
         }
-        if (pendingPointer) {
-          try { fs.rmSync(pendingStagePath, { recursive: true, force: true }); } catch (_) {}
+      }
+      const finalChanged = [...changed];
+      if (!finalChanged.length && !deleted.length) {
+        if (pending) {
+          try { fs.rmSync(pendingRoot, { recursive: true, force: true }); } catch (_) {}
           try { fs.rmSync(this.pendingPointerPath, { force: true }); } catch (_) {}
         }
-        this.lastStatus = { status: 'up-to-date', fileCount: 0, bytes: 0, generatedAt: manifest.generatedAt };
+        this.lastStatus = { status: 'up-to-date', fileCount: 0, bytes: 0, commit: snapshot.commit };
         return { ...this.lastStatus };
       }
 
-      const updateRoot = ensureSafeDirectory(this.updateDataPath);
-      const stagingRoot = ensureSafeDirectory(path.join(updateRoot, 'staging'));
       const stageDirectory = 'stage-' + crypto.randomUUID();
-      const stagePath = path.join(stagingRoot, stageDirectory);
+      const stagePath = path.join(ensureSafeDirectory(path.join(this.updateDataPath, 'staging')), stageDirectory);
       fs.mkdirSync(stagePath);
-
-      let totalBytes = 0;
-      const stagedFiles = [];
+      let bytesDownloaded = 0;
+      const staged = [];
       try {
-        // Carry forward still-current files from the previous staged version so
-        // checking again cannot silently discard an update the user has not applied.
-        for (const entry of carryForward) {
-          const pendingFilePath = path.join(pendingStagePath, entry.path);
-          ensureSafeDirectory(path.dirname(pendingFilePath));
-          const bytes = readRegularFile(pendingFilePath);
-          if (!bytes || bytes.length !== entry.size || sha256(bytes) !== entry.sha256) {
-            throw new Error('A previously staged resource failed integrity verification: ' + entry.path + '.');
+        // Preserve a staged file if it is still the exact file requested by this tree.
+        for (const item of finalChanged) {
+          const stagedItem = pendingByPath.get(item.path);
+          let bytes = null;
+          if (stagedItem && stagedItem.blobSha === item.blobSha && pendingRoot) {
+            bytes = readContainedFile(pendingRoot, item.path);
+            if (bytes && gitBlobSha(bytes) !== item.blobSha) bytes = null;
           }
-          const destination = path.join(stagePath, entry.path);
+          if (!bytes) {
+            const url = 'https://raw.githubusercontent.com/' + REPOSITORY + '/' + snapshot.commit + '/' +
+              item.path.split('/').map(encodeURIComponent).join('/');
+            bytes = Buffer.from(await this.fetchResource(url));
+          }
+          if (bytes.length !== item.size || bytes.length > MAX_FILE_BYTES || gitBlobSha(bytes) !== item.blobSha) {
+            throw new Error('Git object verification failed for ' + item.path + '.');
+          }
+          const record = { ...item, sha256: sha256(bytes) };
+          const destination = path.join(stagePath, item.path);
           ensureSafeDirectory(path.dirname(destination));
           fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
-          totalBytes += bytes.length;
-          stagedFiles.push({ path: entry.path, type: entry.type, size: bytes.length, sha256: entry.sha256 });
+          bytesDownloaded += bytes.length;
+          staged.push(record);
         }
-        for (const entry of changed) {
-          const bytes = Buffer.from(await this.fetchResource(entry.url));
-          if (bytes.length !== entry.size || bytes.length > MAX_RESOURCE_BYTES) {
-            throw new Error('Downloaded size did not match the manifest for ' + entry.path +
-              ' (expected ' + entry.size + ' bytes, received ' + bytes.length + ').');
-          }
-          const digest = sha256(bytes);
-          if (digest !== entry.sha256) {
-            throw new Error('SHA-256 verification failed for ' + entry.path + '.');
-          }
-          const destination = path.join(stagePath, entry.path);
-          ensureSafeDirectory(path.dirname(destination));
-          fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
-          totalBytes += bytes.length;
-          stagedFiles.push({ path: entry.path, type: entry.type, size: bytes.length, sha256: digest });
-        }
-        fs.writeFileSync(path.join(stagePath, 'manifest.json'), JSON.stringify({
-          schemaVersion: 1,
-          generatedAt: manifest.generatedAt,
-          files: stagedFiles
-        }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-
         const pointer = {
-          schemaVersion: 1,
-          stageDirectory,
-          generatedAt: manifest.generatedAt,
-          files: stagedFiles,
-          bytes: totalBytes
+          schemaVersion: 2, stageDirectory, commit: snapshot.commit,
+          generatedAt: new Date().toISOString(), files: remote,
+          changed: staged, bundled, deleted, bytes: bytesDownloaded
         };
-        const pointerTemp = path.join(updateRoot, 'pending-' + crypto.randomUUID() + '.tmp');
-        fs.writeFileSync(pointerTemp, JSON.stringify(pointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-        this._publishPendingPointer(updateRoot, pointerTemp);
-        if (pendingPointer && pendingStagePath && pendingStagePath !== stagePath) {
-          try { fs.rmSync(pendingStagePath, { recursive: true, force: true }); } catch (_) {}
-        }
+        atomicWrite(this.pendingPointerPath, Buffer.from(JSON.stringify(pointer, null, 2) + '\n'));
       } catch (error) {
         fs.rmSync(stagePath, { recursive: true, force: true });
         throw error;
       }
-
-      this.lastStatus = { status: 'staged', fileCount: stagedFiles.length, bytes: totalBytes, generatedAt: manifest.generatedAt };
+      if (pendingRoot) { try { fs.rmSync(pendingRoot, { recursive: true, force: true }); } catch (_) {} }
+      this.lastStatus = {
+        status: 'staged', fileCount: changed.length + deleted.length,
+        bytes: bytesDownloaded, commit: snapshot.commit, generatedAt: new Date().toISOString()
+      };
       return { ...this.lastStatus };
     } catch (error) {
-      this.lastStatus = { status: 'error', fileCount: 0, bytes: 0, message: error.message || 'Resource update failed.' };
+      this.lastStatus = { status: 'error', fileCount: 0, bytes: 0, message: error.message || 'Updater failed.' };
       throw error;
     }
   }
 
-  _publishPendingPointer(updateRoot, pointerTemp) {
-    const backupPath = path.join(updateRoot, 'pending-' + crypto.randomUUID() + '.bak');
-    let movedPrevious = false;
-    try {
-      if (fs.existsSync(this.pendingPointerPath)) {
-        fs.renameSync(this.pendingPointerPath, backupPath);
-        movedPrevious = true;
-      }
-      fs.renameSync(pointerTemp, this.pendingPointerPath);
-      if (movedPrevious) { try { fs.rmSync(backupPath, { force: true }); } catch (_) {} }
-    } catch (error) {
-      if (movedPrevious && !fs.existsSync(this.pendingPointerPath) && fs.existsSync(backupPath)) {
-        fs.renameSync(backupPath, this.pendingPointerPath);
-      }
-      throw error;
-    }
-  }
-
-
-  get activePointerPath() {
-    return path.join(this.resourceDataPath, 'active.json');
-  }
-
-  get previousPointerPath() {
-    return path.join(this.resourceDataPath, 'previous.json');
-  }
-
-  getActiveAppEntryPath() {
-    const active = this.getActiveResourcePaths();
-    if (!Array.from(APP_SHELL_RESOURCES).every((resourcePath) => active.has(resourcePath))) return null;
-    return active.get('html/index.html') || null;
-  }
-
-  rollbackActiveUpdate() {
-    const previous = this._readValidatedPointer(this.previousPointerPath, 'active');
-    if (previous) {
-      const temporary = path.join(this.resourceDataPath, 'rollback-' + crypto.randomUUID() + '.tmp');
-      fs.writeFileSync(temporary, JSON.stringify(previous, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
-      this._publishPointer(this.activePointerPath, temporary, this.resourceDataPath);
-      fs.rmSync(this.previousPointerPath, { force: true });
-      return { status: 'rolled-back' };
-    }
-    fs.rmSync(this.activePointerPath, { force: true });
-    return { status: 'bundled-fallback' };
-  }
-
-  _readValidatedPointer(pointerPath, kind) {
+  _readPointer(pointerPath, kind) {
     const bytes = readRegularFile(pointerPath);
     if (!bytes) return null;
     let pointer;
     try { pointer = JSON.parse(bytes.toString('utf8')); } catch { return null; }
-    const directoryKey = kind === 'pending' ? 'stageDirectory' : 'versionDirectory';
-    const expectedPrefix = kind === 'pending' ? 'stage-' : 'version-';
-    if (!pointer || pointer.schemaVersion !== 1 ||
-        typeof pointer[directoryKey] !== 'string' ||
-        !(new RegExp('^' + expectedPrefix + '[a-f0-9-]{36}$')).test(pointer[directoryKey]) ||
-        !Array.isArray(pointer.files) || !pointer.files.length || pointer.files.length > MAX_RESOURCE_COUNT) return null;
+    if (!pointer || pointer.schemaVersion !== 2 || !Array.isArray(pointer.files) ||
+        pointer.files.length > MAX_FILES + (kind === 'active' ? 1 : 0)) return null;
+    if (kind === 'pending' && (!Array.isArray(pointer.changed) || !Array.isArray(pointer.deleted) ||
+        !Array.isArray(pointer.bundled) || !/^stage-[a-f0-9-]{36}$/.test(pointer.stageDirectory || '') ||
+        !/^[a-f0-9]{40}$/i.test(pointer.commit || ''))) return null;
+    if (kind === 'active' && !/^version-[a-f0-9-]{36}$/.test(pointer.versionDirectory || '')) return null;
     const seen = new Set();
-    let totalBytes = 0;
     for (const item of pointer.files) {
-      if (!item || getAllowedResourceType(item.path) !== item.type || seen.has(item.path) ||
-          !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_RESOURCE_BYTES ||
-          typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(item.sha256)) return null;
-      totalBytes += item.size;
-      if (totalBytes > MAX_TOTAL_RESOURCE_BYTES) return null;
+      if (!item || !getResourceType(item.path) || item.type !== getResourceType(item.path) || seen.has(item.path) ||
+          !/^[a-f0-9]{40}$/i.test(item.blobSha || '') ||
+          !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_FILE_BYTES ||
+          (kind === 'active' && !/^[a-f0-9]{64}$/i.test(item.sha256 || ''))) return null;
       seen.add(item.path);
+    }
+    if (kind === 'pending') {
+      const prepared = new Set();
+      for (const item of [...pointer.changed, ...pointer.bundled]) {
+        const remoteItem = item && pointer.files.find((entry) => entry.path === item.path);
+        if (!item || !remoteItem || item.type !== remoteItem.type || item.size !== remoteItem.size ||
+            item.blobSha !== remoteItem.blobSha || prepared.has(item.path) ||
+            !/^[a-f0-9]{64}$/i.test(item.sha256 || '')) return null;
+        prepared.add(item.path);
+      }
+      if (pointer.deleted.some((item) => typeof item !== 'string' || !getResourceType(item) ||
+          item === 'build/app-renderer.js' || seen.has(item))) return null;
     }
     return pointer;
   }
 
   applyPendingUpdates() {
-    const pending = this._readValidatedPointer(this.pendingPointerPath, 'pending');
+    const pending = this._readPointer(this.pendingPointerPath, 'pending');
     if (!pending) return { status: 'none' };
-
-    const updateRoot = ensureSafeDirectory(this.updateDataPath);
-    const stagingRoot = ensureSafeDirectory(path.join(updateRoot, 'staging'));
-    const stagePath = path.join(stagingRoot, pending.stageDirectory);
+    const stagePath = path.join(this.updateDataPath, 'staging', pending.stageDirectory);
     const stageStat = fs.lstatSync(stagePath);
-    if (!stageStat.isDirectory() || stageStat.isSymbolicLink()) throw new Error('Staged resource directory is unsafe.');
+    if (!stageStat.isDirectory() || stageStat.isSymbolicLink()) throw new Error('Staging directory is unsafe.');
 
     const versionRoot = ensureSafeDirectory(path.join(this.resourceDataPath, 'versions'));
     const versionDirectory = 'version-' + crypto.randomUUID();
     const versionPath = path.join(versionRoot, versionDirectory);
     fs.mkdirSync(versionPath);
     let committed = false;
-
     try {
-      // Carry forward the previous active resources so partial feed updates are safe.
-      const previous = this._readValidatedPointer(this.activePointerPath, 'active');
+      let previous = this._readPointer(this.activePointerPath, 'active');
+      let previousRoot = previous ? path.join(versionRoot, previous.versionDirectory) : null;
+      let previousHealthy = !!previous;
+      const pendingChangedPaths = new Set(pending.changed.map((item) => item.path));
+      const pendingDeletedPaths = new Set(pending.deleted);
       if (previous) {
-        const previousRoot = path.join(versionRoot, previous.versionDirectory);
-        const previousStat = fs.lstatSync(previousRoot);
-        if (!previousStat.isDirectory() || previousStat.isSymbolicLink()) throw new Error('Active resource directory is unsafe.');
-        for (const item of previous.files) {
-          const previousFilePath = path.join(previousRoot, item.path);
-          ensureSafeDirectory(path.dirname(previousFilePath));
-          const bytes = readRegularFile(previousFilePath);
-          if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
-            throw new Error('An active resource failed integrity verification: ' + item.path);
+        let stat = null;
+        try { stat = fs.lstatSync(previousRoot); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
+        if (stat && (!stat.isDirectory() || stat.isSymbolicLink())) throw new Error('Active version directory is unsafe.');
+        if (!stat) { previousHealthy = false; previous = null; previousRoot = null; }
+        else {
+          for (const item of this._readPointer(this.activePointerPath, 'active').files) {
+            const bytes = readContainedFile(previousRoot, item.path);
+            if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
+              previousHealthy = false;
+              // The renderer bundle is always regenerated from the version's
+              // checked-in source files, so a missing bundle is recoverable.
+              if (item.path === 'build/app-renderer.js' || pendingChangedPaths.has(item.path) ||
+                  pendingDeletedPaths.has(item.path)) continue;
+              throw new Error('Active version failed integrity verification: ' + item.path);
+            }
+            const destination = path.join(versionPath, item.path);
+            ensureSafeDirectory(path.dirname(destination));
+            fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
           }
-          const destination = path.join(versionPath, item.path);
-          ensureSafeDirectory(path.dirname(destination));
-          fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
         }
       }
-
-      const merged = new Map(previous ? previous.files.map((item) => [item.path, item]) : []);
-      for (const item of pending.files) {
-        const stagedFilePath = path.join(stagePath, item.path);
-        ensureSafeDirectory(path.dirname(stagedFilePath));
-        const bytes = readRegularFile(stagedFilePath);
-        if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
-          throw new Error('A staged resource failed integrity verification: ' + item.path);
+      const removed = new Set(pending.deleted);
+      for (const item of pending.bundled) {
+        const bytes = readContainedFile(this.appResourcePath, item.path);
+        if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
+            gitBlobSha(bytes) !== item.blobSha) {
+          throw new Error('Packaged baseline file failed integrity verification: ' + item.path);
         }
         const destination = path.join(versionPath, item.path);
         ensureSafeDirectory(path.dirname(destination));
         fs.writeFileSync(destination, bytes, { flag: 'w', mode: 0o600 });
-        merged.set(item.path, item);
+        removed.delete(item.path);
       }
+      for (const item of pending.changed) {
+        const bytes = readContainedFile(stagePath, item.path);
+        if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
+            gitBlobSha(bytes) !== item.blobSha) {
+          throw new Error('Staged file failed integrity verification: ' + item.path);
+        }
+        const destination = path.join(versionPath, item.path);
+        ensureSafeDirectory(path.dirname(destination));
+        fs.writeFileSync(destination, bytes, { flag: 'w', mode: 0o600 });
+        removed.delete(item.path);
+      }
+      // A new authoritative tree is the only source of deletion decisions.
+      for (const item of pending.files) {
+        if (removed.has(item.path)) throw new Error('Updater deletion conflicts with the remote tree.');
+      }
+      // Remove obsolete managed files from this new immutable version. User data is never scanned or deleted.
+      for (const relative of pending.deleted) {
+        if (!getResourceType(relative)) continue;
+        const target = path.join(versionPath, relative);
+        try {
+          const stat = fs.lstatSync(target);
+          if (stat.isFile() && !stat.isSymbolicLink()) fs.rmSync(target);
+        } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
+      const rendererParts = ["'use strict';\n"];
+      for (const relative of RENDERER_FILES) {
+        const source = path.join(versionPath, relative);
+        const bytes = readRegularFile(source);
+        if (!bytes) throw new Error('Required renderer source is missing: ' + relative);
+        rendererParts.push('\n/* ===== BEGIN ' + relative + ' ===== */\n');
+        rendererParts.push(bytes.toString('utf8'));
+        rendererParts.push('\n/* ===== END ' + relative + ' ===== */\n');
+      }
+      rendererParts.push('\n;window.__SLEEVE_RENDERER_READY__ = true;\n');
+      const bundle = Buffer.from(rendererParts.join(''));
+      // Parse every downloaded executable module before making it active.
+      for (const moduleName of MAIN_MODULES) {
+        const modulePath = path.join(versionPath, 'js', 'main', moduleName);
+        const moduleBytes = readRegularFile(modulePath);
+        if (moduleBytes) new vm.Script(moduleBytes.toString('utf8'), { filename: modulePath });
+      }
+      new vm.Script(bundle.toString('utf8'), { filename: 'build/app-renderer.js' });
+      const bundlePath = path.join(versionPath, 'build', 'app-renderer.js');
+      ensureSafeDirectory(path.dirname(bundlePath));
+      fs.writeFileSync(bundlePath, bundle, { flag: 'w', mode: 0o600 });
 
       const activePointer = {
-        schemaVersion: 1,
-        versionDirectory,
+        schemaVersion: 2, versionDirectory, commit: pending.commit,
         generatedAt: pending.generatedAt,
-        files: Array.from(merged.values())
+        files: pending.files.map((item) => ({
+          ...item,
+          sha256: item.sha256 || pending.bundled.find((base) => base.path === item.path)?.sha256 ||
+            (previous && previous.files.find((old) => old.path === item.path && old.blobSha === item.blobSha)?.sha256)
+        })).map((item) => {
+          if (!item.sha256) {
+            const data = readRegularFile(path.join(versionPath, item.path));
+            if (!data) throw new Error('Missing activated file: ' + item.path);
+            item.sha256 = sha256(data);
+          }
+          return item;
+        }).concat([{
+          path: 'build/app-renderer.js', type: 'generated-renderer',
+          size: bundle.length, sha256: sha256(bundle), blobSha: gitBlobSha(bundle)
+        }])
       };
-      // Keep the last known-good pointer until the newly loaded page proves
-      // it can start. The version directory itself is retained for rollback.
-      if (previous) {
-        const previousTemp = path.join(this.resourceDataPath, 'previous-' + crypto.randomUUID() + '.tmp');
-        fs.writeFileSync(previousTemp, JSON.stringify(previous, null, 2) + '\\n', { flag: 'wx', mode: 0o600 });
-        this._publishPointer(this.previousPointerPath, previousTemp, this.resourceDataPath);
-      } else {
-        fs.rmSync(this.previousPointerPath, { force: true });
-      }
-      const pointerTemp = path.join(this.resourceDataPath, 'active-' + crypto.randomUUID() + '.tmp');
-      fs.writeFileSync(pointerTemp, JSON.stringify(activePointer, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-      this._publishPointer(this.activePointerPath, pointerTemp, this.resourceDataPath);
+      if (previous && previousHealthy) atomicWrite(this.previousPointerPath, Buffer.from(JSON.stringify(previous, null, 2) + '\n'));
+      else fs.rmSync(this.previousPointerPath, { force: true });
+      atomicWrite(this.activePointerPath, Buffer.from(JSON.stringify(activePointer, null, 2) + '\n'));
       committed = true;
-
-      // Cleanup must never roll back a committed active pointer.
       try { fs.rmSync(stagePath, { recursive: true, force: true }); } catch (_) {}
       try { fs.rmSync(this.pendingPointerPath, { force: true }); } catch (_) {}
-      this.lastStatus = { status: 'applied', fileCount: pending.files.length, bytes: pending.bytes || 0, generatedAt: pending.generatedAt };
+      this.lastStatus = {
+        status: 'applied', fileCount: pending.changed.length + pending.deleted.length,
+        bytes: pending.bytes || 0, generatedAt: pending.generatedAt
+      };
       return { ...this.lastStatus };
     } catch (error) {
       if (!committed) fs.rmSync(versionPath, { recursive: true, force: true });
@@ -587,95 +601,53 @@ class ResourceUpdateService {
     }
   }
 
-  _publishPointer(destination, temporary, parentDirectory) {
-    const backup = path.join(parentDirectory, 'pointer-' + crypto.randomUUID() + '.bak');
-    let moved = false;
-    try {
-      if (fs.existsSync(destination)) {
-        fs.renameSync(destination, backup);
-        moved = true;
-      }
-      fs.renameSync(temporary, destination);
-      if (moved) { try { fs.rmSync(backup, { force: true }); } catch (_) {} }
-    } catch (error) {
-      if (moved && !fs.existsSync(destination) && fs.existsSync(backup)) fs.renameSync(backup, destination);
-      throw error;
+  rollbackActiveUpdate() {
+    const previous = this._readPointer(this.previousPointerPath, 'active');
+    if (previous) {
+      atomicWrite(this.activePointerPath, Buffer.from(JSON.stringify(previous, null, 2) + '\n'));
+      fs.rmSync(this.previousPointerPath, { force: true });
+      return { status: 'rolled-back' };
     }
+    fs.rmSync(this.activePointerPath, { force: true });
+    return { status: 'bundled-fallback' };
   }
 
   getActiveResourcePaths() {
-    const pointer = this._readValidatedPointer(this.activePointerPath, 'active');
+    const pointer = this._readPointer(this.activePointerPath, 'active');
     if (!pointer) return new Map();
-    const versionRoot = ensureSafeDirectory(path.join(this.resourceDataPath, 'versions'));
-    const versionPath = path.join(versionRoot, pointer.versionDirectory);
+    const root = path.join(this.resourceDataPath, 'versions', pointer.versionDirectory);
     let stat;
-    try { stat = fs.lstatSync(versionPath); }
+    try { stat = fs.lstatSync(root); }
     catch (error) { if (error.code === 'ENOENT') return new Map(); throw error; }
     if (!stat.isDirectory() || stat.isSymbolicLink()) return new Map();
-
-    const paths = new Map();
+    const result = new Map();
     for (const item of pointer.files) {
-      const filePath = path.join(versionPath, item.path);
-      ensureSafeDirectory(path.dirname(filePath));
-      const bytes = readRegularFile(filePath);
-      if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) paths.set(item.path, filePath);
+      const fullPath = path.join(root, item.path);
+      const bytes = readContainedFile(root, item.path);
+      if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) result.set(item.path, fullPath);
     }
-    return paths;
+    return result;
+  }
+
+  getActiveAppEntryPath() {
+    return this.getActiveResourcePaths().get('html/index.html') || null;
+  }
+
+  getActiveMainModulePath(fileName) {
+    if (!MAIN_MODULES.has(fileName)) return null;
+    return this.getActiveResourcePaths().get('js/main/' + fileName) || null;
   }
 
   getActiveStylesheetPaths() {
     return Array.from(this.getActiveResourcePaths().entries())
-      .filter(([resourcePath]) => getAllowedResourceType(resourcePath) === 'stylesheet')
-      .map(([, filePath]) => filePath);
-  }
-
-  _readPendingManifest() {
-    const pointer = this._readValidatedPointer(this.pendingPointerPath, 'pending');
-    if (!pointer) return null;
-    const stagePath = path.join(this.updateDataPath, 'staging', pointer.stageDirectory);
-    const manifestBytes = readRegularFile(path.join(stagePath, 'manifest.json'));
-    if (!manifestBytes) return null;
-    try { return JSON.parse(manifestBytes.toString('utf8')); } catch { return null; }
-  }
-
-  _validateManifest(manifest) {
-    if (!manifest || manifest.schemaVersion !== 1 || typeof manifest.generatedAt !== 'string' ||
-        !Number.isFinite(Date.parse(manifest.generatedAt)) || !Array.isArray(manifest.files) ||
-        manifest.files.length < REQUIRED_STYLESHEETS.size || manifest.files.length > MAX_RESOURCE_COUNT) {
-      throw new Error('Resource manifest has an unsupported or invalid schema.');
-    }
-    const seen = new Set();
-    let totalBytes = 0;
-    for (const entry of manifest.files) {
-      const allowedType = entry && getAllowedResourceType(entry.path);
-      if (!entry || typeof entry.path !== 'string' || !allowedType || allowedType !== entry.type ||
-          seen.has(entry.path) || !Number.isSafeInteger(entry.size) || entry.size < 1 ||
-          entry.size > MAX_RESOURCE_BYTES || typeof entry.sha256 !== 'string' ||
-          !/^[a-f0-9]{64}$/i.test(entry.sha256)) {
-        throw new Error('Resource manifest contains an invalid or unapproved file entry.');
-      }
-      totalBytes += entry.size;
-      if (totalBytes > MAX_TOTAL_RESOURCE_BYTES) throw new Error('Resource manifest exceeds the total download limit.');
-      seen.add(entry.path);
-      let url;
-      try { url = new URL(entry.url); } catch { throw new Error('Resource manifest contains an invalid download URL.'); }
-      const sourcePath = getRepositorySourcePath(entry.path).split('/').map(encodeURIComponent).join('/');
-      const expectedMainPath = '/' + REPOSITORY + '/main/' + sourcePath;
-      const expectedCommitPath = url.pathname.match(/^\/samuelgonzalez082012-dev\/Sleeve-App\/([a-f0-9]{40})\//);
-      const isTrustedPath = url.pathname === expectedMainPath ||
-        (expectedCommitPath && url.pathname === '/' + REPOSITORY + '/' + expectedCommitPath[1] + '/' + sourcePath);
-      if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com' ||
-          url.username || url.password || url.port || url.search || url.hash || !isTrustedPath) {
-        throw new Error('Resource manifest contains an untrusted download URL.');
-      }
-    }
-    for (const requiredPath of REQUIRED_STYLESHEETS) {
-      if (!seen.has(requiredPath)) throw new Error('Resource manifest is missing a required bundled stylesheet.');
-    }
+      .filter(([resourcePath]) => getResourceType(resourcePath) === 'stylesheet' ||
+        getResourceType(resourcePath) === 'theme')
+      .map(([, fullPath]) => fullPath);
   }
 }
 
-return { ResourceUpdateService, MANIFEST_URL, ALLOWED_RESOURCES, REQUIRED_STYLESHEETS, APP_SHELL_RESOURCES, getAllowedResourceType, getRepositorySourcePath, sha256, requestBuffer };
-})();
-
-module.exports = { ...rules, ...service };
+module.exports = {
+  ResourceUpdateService, getResourceType, getAllowedResourceType,
+  isSafeRelativePath, sha256, gitBlobSha, requestBuffer,
+  MAIN_MODULES, RENDERER_FILES
+};
