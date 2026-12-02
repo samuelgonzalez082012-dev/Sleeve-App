@@ -119,6 +119,10 @@
         </div>
         <h2 id="greeting">Your shelf</h2>
         <div class="subhead" id="subhead">Add audio or video files from your computer to start playing</div>
+        <div class="library-view-controls" id="libraryViewControls" style="display:none;">
+          <label class="library-sort-control" for="librarySortSelect"><span>Sort</span><select id="librarySortSelect" aria-label="Sort music"><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option><option value="recent">Recently added</option><option value="played">Most played</option></select></label>
+          <button class="library-mode-toggle" id="libraryModeToggle" type="button" aria-pressed="false" title="Switch between flat and grouped library views"><span class="library-mode-option active" data-mode="flat">List</span><span class="library-mode-option" data-mode="grouped">Grouped</span></button>
+        </div>
         <button class="back-link" id="viewBackBtn" type="button" style="display:none;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
           <span id="viewBackBtnLabel">Back</span>
