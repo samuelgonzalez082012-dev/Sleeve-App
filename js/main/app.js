@@ -65,6 +65,28 @@ function assertPrimaryWindowSender(event) {
   }
 }
 
+// Repository browsing is read-only and separate from the application update pipeline.
+ipcMain.handle('resources:repository-files', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().listRepositoryFiles();
+});
+
+ipcMain.handle('resources:inspect-repository-file', async (event, relativePath) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().inspectRepositoryFile(relativePath);
+});
+
+ipcMain.handle('resources:download-repository-file', async (event, relativePath) => {
+  assertPrimaryWindowSender(event);
+  const file = await getResourceUpdateService().downloadRepositoryFile(relativePath);
+  const choice = await dialog.showSaveDialog(mainWindow, {
+    title: 'Download repository file', defaultPath: path.basename(file.path)
+  });
+  if (choice.canceled || !choice.filePath) return { canceled: true };
+  fs.writeFileSync(choice.filePath, file.bytes, { flag: 'w' });
+  return { ok: true, filePath: choice.filePath, size: file.size };
+});
+
 // Resource checks download and verify only approved files. Activation happens on startup.
 ipcMain.handle('resources:check-updates', async (event) => {
   assertPrimaryWindowSender(event);

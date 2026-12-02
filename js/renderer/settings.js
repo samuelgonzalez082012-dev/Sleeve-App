@@ -865,6 +865,89 @@
     });
   }
 
+  const repositoryFilesLoadBtn = document.getElementById('repositoryFilesLoadBtn');
+  const repositoryFilesSearch = document.getElementById('repositoryFilesSearch');
+  const repositoryFilesCount = document.getElementById('repositoryFilesCount');
+  const repositoryFilesList = document.getElementById('repositoryFilesList');
+  const repositoryFileDetails = document.getElementById('repositoryFileDetails');
+  const repositoryFileMeta = document.getElementById('repositoryFileMeta');
+  const repositoryFilePreview = document.getElementById('repositoryFilePreview');
+  const repositoryFileDownloadBtn = document.getElementById('repositoryFileDownloadBtn');
+  let repositoryFiles = [];
+  let selectedRepositoryFile = null;
+
+  function renderRepositoryFileList() {
+    if (!repositoryFilesList) return;
+    repositoryFilesList.replaceChildren();
+    const query = (repositoryFilesSearch?.value || '').trim().toLowerCase();
+    const matches = repositoryFiles.filter(file => file.path.toLowerCase().includes(query));
+    for (const file of matches) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = file.path + '  ·  ' + formatResourceUpdateBytes(file.size) +
+        (file.updateSupported ? '' : '  ·  inspection only');
+      button.style.cssText = 'display:block;width:100%;text-align:left;padding:7px 9px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;overflow-wrap:anywhere;';
+      button.addEventListener('click', () => inspectRepositoryFile(file));
+      repositoryFilesList.appendChild(button);
+    }
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'drawer-hint';
+      empty.textContent = 'No matching repository files.';
+      repositoryFilesList.appendChild(empty);
+    }
+  }
+
+  async function inspectRepositoryFile(file) {
+    if (!window.electronAPI?.inspectRepositoryFile) return;
+    selectedRepositoryFile = file.path;
+    repositoryFileDetails.style.display = 'block';
+    repositoryFileMeta.textContent = 'Verifying ' + file.path + '…';
+    repositoryFilePreview.textContent = '';
+    repositoryFileDownloadBtn.disabled = true;
+    try {
+      const detail = await window.electronAPI.inspectRepositoryFile(file.path);
+      repositoryFileMeta.textContent = detail.path + ' · ' + formatResourceUpdateBytes(detail.size) +
+        ' · Git blob ' + detail.blobSha + (detail.objectType === 'symlink' ? ' · symbolic-link entry' : '');
+      repositoryFilePreview.textContent = detail.isText
+        ? detail.preview + (detail.previewTruncated ? '\n\n[Preview truncated at 64,000 characters. Download to inspect the complete file.]' : '')
+        : 'This file is binary or larger than the inline preview limit. Download it to inspect its contents.';
+      repositoryFileDownloadBtn.disabled = false;
+    } catch (error) {
+      repositoryFileMeta.textContent = error?.message || 'Could not inspect this repository file.';
+    }
+  }
+
+  if (repositoryFilesLoadBtn) repositoryFilesLoadBtn.addEventListener('click', async () => {
+    repositoryFilesLoadBtn.disabled = true;
+    repositoryFilesCount.textContent = 'Loading the complete GitHub repository tree…';
+    try {
+      const result = await window.electronAPI.listRepositoryFiles();
+      repositoryFiles = Array.isArray(result.files) ? result.files : [];
+      repositoryFilesCount.textContent = repositoryFiles.length + ' tracked files · commit ' + result.commit.slice(0, 12);
+      renderRepositoryFileList();
+    } catch (error) {
+      repositoryFilesCount.textContent = error?.message || 'Could not load repository files.';
+    } finally {
+      repositoryFilesLoadBtn.disabled = false;
+    }
+  });
+  if (repositoryFilesSearch) repositoryFilesSearch.addEventListener('input', renderRepositoryFileList);
+  if (repositoryFileDownloadBtn) repositoryFileDownloadBtn.addEventListener('click', async () => {
+    if (!selectedRepositoryFile || !window.electronAPI?.downloadRepositoryFile) return;
+    repositoryFileDownloadBtn.disabled = true;
+    repositoryFileMeta.textContent = 'Preparing verified download…';
+    try {
+      const result = await window.electronAPI.downloadRepositoryFile(selectedRepositoryFile);
+      if (result.canceled) repositoryFileMeta.textContent = 'Download canceled.';
+      else repositoryFileMeta.textContent = 'Downloaded ' + selectedRepositoryFile + ' (' + formatResourceUpdateBytes(result.size) + ').';
+    } catch (error) {
+      repositoryFileMeta.textContent = error?.message || 'Download failed.';
+    } finally {
+      repositoryFileDownloadBtn.disabled = false;
+    }
+  });
+
   function openDrawer(){
     customizeDrawer.classList.add('open');
     drawerOverlay.classList.add('open');

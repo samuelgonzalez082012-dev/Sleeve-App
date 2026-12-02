@@ -1,8 +1,8 @@
 /*
  * Sleeve's transactional GitHub updater.
  *
- * The remote Git tree is the source of truth. Only allowlisted application
- * files are considered; app.js and this updater remain bundled bootstrap code.
+ * The remote Git tree is the source of truth. The managed update pipeline only
+ * accepts allowlisted application files; the separate repository browser is read-only.
  */
 'use strict';
 
@@ -16,6 +16,7 @@ const REPOSITORY = 'samuelgonzalez082012-dev/Sleeve-App';
 const BRANCH = 'main';
 const API_ROOT = 'https://api.github.com/repos/' + REPOSITORY;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_REPOSITORY_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 48 * 1024 * 1024;
 const MAX_FILES = 500;
 const TIMEOUT_MS = 20000;
@@ -250,7 +251,7 @@ class ResourceUpdateService {
       if (!Array.isArray(tree.tree) || tree.truncated) throw new Error('GitHub repository tree is incomplete; refusing to update.');
       return { commit: commit.sha, entries: tree.tree };
     });
-    this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_FILE_BYTES));
+    this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_REPOSITORY_FILE_BYTES));
     this.inFlight = null;
     this.lastStatus = { status: 'idle', fileCount: 0, bytes: 0 };
   }
@@ -288,6 +289,74 @@ class ResourceUpdateService {
     const active = this._readPointer(this.activePointerPath, 'active');
     if (active) return { status: 'active', generatedAt: active.generatedAt, fileCount: active.files.length };
     return { ...this.lastStatus };
+  }
+
+  // Read-only repository browser. This deliberately does not feed files into the
+  // managed update/staging/activation pipeline.
+  async listRepositoryFiles() {
+    const snapshot = await this.fetchTree();
+    if (!snapshot || !/^[a-f0-9]{40}$/i.test(snapshot.commit || '') || !Array.isArray(snapshot.entries)) {
+      throw new Error('GitHub returned an invalid repository tree.');
+    }
+    const files = snapshot.entries.filter((item) => item && item.type === 'blob').map((item) => {
+      if (typeof item.path !== 'string' || !/^[a-f0-9]{40}$/i.test(item.sha || '') ||
+          !Number.isSafeInteger(item.size) || item.size < 0) {
+        throw new Error('GitHub returned invalid file metadata.');
+      }
+      return {
+        path: item.path, size: item.size, blobSha: item.sha.toLowerCase(), mode: item.mode,
+        objectType: item.mode === '120000' ? 'symlink' : 'file',
+        downloadable: true, updateSupported: !!getResourceType(item.path)
+      };
+    }).sort((a, b) => a.path.localeCompare(b.path));
+    return { commit: snapshot.commit, fileCount: files.length, files };
+  }
+
+  async _getRepositoryFile(relativePath) {
+    if (typeof relativePath !== 'string' || !relativePath || relativePath.length > 4096 ||
+        relativePath.split('/').some((part) => !part || part === '.' || part === '..' || part.includes('\\') || /[\x00-\x1f]/.test(part))) {
+      throw new TypeError('Choose a valid repository file path.');
+    }
+    const snapshot = await this.fetchTree();
+    if (!snapshot || !/^[a-f0-9]{40}$/i.test(snapshot.commit || '') || !Array.isArray(snapshot.entries)) {
+      throw new Error('GitHub returned an invalid repository tree.');
+    }
+    const item = snapshot.entries.find((entry) => entry && entry.type === 'blob' && entry.path === relativePath);
+    if (!item || !/^[a-f0-9]{40}$/i.test(item.sha || '') || !Number.isSafeInteger(item.size) ||
+        item.size < 0 || item.size > MAX_REPOSITORY_FILE_BYTES) {
+      throw new Error('The selected file is unavailable or exceeds GitHub\'s 100 MB file limit.');
+    }
+    const url = 'https://raw.githubusercontent.com/' + REPOSITORY + '/' + snapshot.commit + '/' +
+      relativePath.split('/').map(encodeURIComponent).join('/');
+    const bytes = Buffer.from(await this.fetchResource(url));
+    if (bytes.length !== item.size || gitBlobSha(bytes) !== item.sha.toLowerCase()) {
+      throw new Error('Repository file integrity verification failed: ' + relativePath);
+    }
+    return { path: item.path, size: item.size, blobSha: item.sha.toLowerCase(), mode: item.mode,
+      objectType: item.mode === '120000' ? 'symlink' : 'file', commit: snapshot.commit, bytes };
+  }
+
+  async inspectRepositoryFile(relativePath) {
+    const file = await this._getRepositoryFile(relativePath);
+    let preview = null;
+    let isText = false;
+    let previewTruncated = false;
+    if (file.bytes.length <= 1024 * 1024) {
+      try {
+        const decoder = new TextDecoder('utf-8', { fatal: true });
+        const decoded = decoder.decode(file.bytes);
+        previewTruncated = decoded.length > 64000;
+        preview = previewTruncated ? decoded.slice(0, 64000) : decoded;
+        isText = true;
+      } catch (_) {}
+    }
+    return { path: file.path, size: file.size, blobSha: file.blobSha, mode: file.mode,
+      objectType: file.objectType, commit: file.commit, isText, preview, previewTruncated };
+  }
+
+  async downloadRepositoryFile(relativePath) {
+    const file = await this._getRepositoryFile(relativePath);
+    return { path: file.path, size: file.size, bytes: file.bytes };
   }
 
   async checkForUpdates() {

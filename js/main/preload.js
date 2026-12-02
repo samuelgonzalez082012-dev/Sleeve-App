@@ -10,6 +10,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // Resource updates expose a narrow check/status API; no arbitrary paths or URLs reach the renderer.
+  listRepositoryFiles: () => ipcRenderer.invoke('resources:repository-files'),
+  inspectRepositoryFile: (relativePath) => ipcRenderer.invoke('resources:inspect-repository-file', relativePath),
+  downloadRepositoryFile: (relativePath) => ipcRenderer.invoke('resources:download-repository-file', relativePath),
   checkResourceUpdates: () => ipcRenderer.invoke('resources:check-updates'),
   getResourceUpdateStatus: () => ipcRenderer.invoke('resources:update-status'),
   getResourceAutoCheckPreferences: () => ipcRenderer.invoke('resources:auto-check-preferences'),
