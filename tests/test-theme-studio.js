@@ -36,6 +36,7 @@ assert.match(html, /id="themeStudioThemeGrid"/, 'theme picker mount must exist')
 assert.match(html, /id="themeStudioOpen"/, 'Theme Studio launch control must exist');
 assert.match(html, /theme-studio\.css/, 'Theme Studio stylesheet must be loaded');
 assert.match(build, /'theme-studio\.js'/, 'Theme Studio must be included in the renderer build');
+assert.match(source, /ensureThemeSettings\(\);\s*\/\/ Register the saved theme palette before applying persisted settings\.\s*\/\/ settings\.js runs earlier in the bundle, so its first applySettings\(\) call\s*\/\/ cannot resolve Theme Studio themes yet; reapply now that THEMES is ready\.\s*applySettings\(\);/, 'saved settings must be reapplied after Theme Studio registers built-in and custom palettes');
 assert.match(css, /\.theme-studio-modal/, 'Theme Studio modal styles must exist');
 assert.match(css, /\.transport \.ctrl-btn/, 'actual Sleeve playback controls must receive theme styling');
 assert.match(css, /body\.theme-light/, 'light themes must receive a light contrast treatment');
