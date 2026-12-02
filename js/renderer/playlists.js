@@ -832,7 +832,7 @@
       el.appendChild(head);
       const body=document.createElement('div');
       body.className='smart-section-body';
-      top.forEach(t=>{const row=document.createElement('div');row.className='smart-track-row';const art=t.thumbUrl?`<img src="${t.thumbUrl}" loading="lazy" decoding="async" alt="">`:iconFor(t.kind);row.innerHTML=`<div class="smart-track-art">${art}</div><div class="smart-track-meta"><div class="smart-track-title">${escapeHtml(t.title)}</div><div class="smart-track-sub">${escapeHtml(t.artist||'Unknown Artist')} · ${escapeHtml(t.album||'Unknown Album')}</div></div><div class="smart-track-stat">${statFn(t)}</div>`;row.addEventListener('click',()=>playTrackAt(playlist.indexOf(t),true));body.appendChild(row);});
+      top.forEach(t=>{const row=document.createElement('div');row.className='smart-track-row';row.dataset.trackId=t.id;row.draggable=true;row.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',String(t.id));e.dataTransfer.effectAllowed='copy';});const art=t.thumbUrl?`<img src="${t.thumbUrl}" loading="lazy" decoding="async" alt="">`:iconFor(t.kind);row.innerHTML=`<div class="smart-track-art">${art}</div><div class="smart-track-meta"><div class="smart-track-title">${escapeHtml(t.title)}</div><div class="smart-track-sub">${escapeHtml(t.artist||'Unknown Artist')} · ${escapeHtml(t.album||'Unknown Album')}</div></div><div class="smart-track-stat">${statFn(t)}</div>`;row.addEventListener('click',e=>{if(handleTrackSelectionClick(t.id,e,row))return;playTrackAt(playlist.indexOf(t),true);});body.appendChild(row);});
       el.appendChild(body); sections.push(el);
     };
     if(settings.smartRecentlyAdded!==false) section('Recently Added',sortedByAdded(tracks),t=>formatRelativeTime(t.addedAt),'added');
