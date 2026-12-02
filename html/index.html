@@ -78,6 +78,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         Add folder
       </button>
+      <button class="add-btn add-btn-secondary" id="watchLibraryFolderBtn" type="button">Choose watched folder</button>
+      <button class="add-btn add-btn-secondary" id="stopLibraryFolderWatchBtn" type="button" hidden>Stop watching folder</button>
+      <div id="libraryFolderWatchStatus" class="library-folder-watch-status">Automatic folder import is off</div>
       <input type="file" id="fileInput"
         accept="audio/*,video/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.wma,.opus,.webm,.aiff,.aif,.amr,.3gp,.mid,.midi,.mp4,.m4v,.mov,.mkv,.ogv,.avi,.mpeg,.mpg,.ts,.m2ts,.wmv,.flv"
         multiple>
@@ -808,7 +811,7 @@
   </div>
 
   <!-- Batch metadata editor modal -->
-  <div class="metadata-editor-backdrop" id="batchMetadataBackdrop" role="dialog" aria-modal="true" aria-labelledby="batchMetadataTitle" style="display:none;">
+  <div class="metadata-editor-backdrop" id="batchMetadataBackdrop" role="dialog" aria-modal="true" aria-labelledby="batchMetadataTitle">
     <div class="metadata-editor">
       <h2 id="batchMetadataTitle">Edit metadata for <span id="batchMetadataCount">0</span> tracks</h2>
       <p class="metadata-editor-sub">Leave a field blank to leave it unchanged on all selected tracks.</p>

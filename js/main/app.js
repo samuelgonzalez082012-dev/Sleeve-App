@@ -47,6 +47,7 @@ function loadManagedMainModule(fileName) {
 const { LocalNetworkService, AUDIO_EXTENSIONS } = loadManagedMainModule('network.js');
 const findMusic = loadManagedMainModule('find-music.js');
 const downloads = loadManagedMainModule('downloads.js');
+const { registerLibraryFolderWatch } = require('./library-folder-watch');
 
 // Top folder of the project (this file lives in js/main/).
 const APP_ROOT = path.join(__dirname, '..', '..');
@@ -794,6 +795,7 @@ findMusic.search.registerFindMusicHandlers({ ipcMain, shell });
 
 // Find Music opt-in download-folder detection and user-approved local-file import.
 findMusic.watch.registerFindMusicWatchHandlers({ ipcMain, app, BrowserWindow });
+registerLibraryFolderWatch({ ipcMain, app, BrowserWindow });
 
 // Find Music in-app open-license downloads and secure official-store browser.
 downloads.download.registerFindMusicDownloadHandlers({ ipcMain, app, BrowserWindow });

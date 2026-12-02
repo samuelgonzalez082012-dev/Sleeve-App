@@ -26,6 +26,46 @@
     folderInput.value = '';
   });
 
+  const watchLibraryFolderBtn = document.getElementById('watchLibraryFolderBtn');
+  const stopLibraryFolderWatchBtn = document.getElementById('stopLibraryFolderWatchBtn');
+  const libraryFolderWatchStatus = document.getElementById('libraryFolderWatchStatus');
+  function renderLibraryFolderWatchStatus(status) {
+    if (!libraryFolderWatchStatus) return;
+    const watching = Boolean(status && status.watching);
+    libraryFolderWatchStatus.textContent = watching
+      ? 'Watching: ' + String(status.folderPath || '').replace(/\\/g, '/')
+      : 'Automatic folder import is off';
+    if (watchLibraryFolderBtn) watchLibraryFolderBtn.textContent = watching ? 'Change watched folder' : 'Choose watched folder';
+    if (stopLibraryFolderWatchBtn) stopLibraryFolderWatchBtn.hidden = !watching;
+  }
+  watchLibraryFolderBtn?.addEventListener('click', async () => {
+    try {
+      const status = await window.electronAPI?.libraryFolderWatchChoose?.();
+      if (status && !status.cancelled) renderLibraryFolderWatchStatus(status);
+    } catch (error) { alert('Sleeve could not watch that folder: ' + (error.message || error)); }
+  });
+  stopLibraryFolderWatchBtn?.addEventListener('click', async () => {
+    try { renderLibraryFolderWatchStatus(await window.electronAPI?.libraryFolderWatchStop?.()); }
+    catch (error) { alert('Sleeve could not stop folder watching: ' + (error.message || error)); }
+  });
+  window.electronAPI?.libraryFolderWatchOnNewFiles?.(async payload => {
+    const entries = Array.isArray(payload?.files) ? payload.files : [];
+    for (const entry of entries) {
+      try {
+        const result = await window.electronAPI.libraryFolderWatchReadFile(entry.path);
+        const file = new File([new Uint8Array(result.bytes)], result.name, {
+          type: 'audio/' + String(result.name.split('.').pop() || 'mpeg').toLowerCase(),
+          lastModified: result.lastModified || Date.now()
+        });
+        Object.defineProperty(file, '__sleeveSourcePath', { value: result.path });
+        addFiles([file]);
+      } catch (error) {
+        console.warn('[Sleeve folder sync] Could not import ' + entry.name + ':', error.message || error);
+      }
+    }
+  });
+  window.electronAPI?.libraryFolderWatchStatus?.().then(renderLibraryFolderWatchStatus).catch(() => {});
+
   clearThumbsBtn.addEventListener('click', async () => {
     if (!confirm('Remove every thumbnail — from every track, album, and artist? This cannot be undone.')) return;
 
@@ -96,6 +136,11 @@
     const newTracks = [];
     files.forEach((file) => {
       const rawName = file.name.replace(/\.[^/.]+$/, '');
+      const sourcePath = file.__sleeveSourcePath || (window.electronAPI?.getPathForFile
+        ? window.electronAPI.getPathForFile(file)
+        : (file.webkitRelativePath || file.path || file.name || ''));
+      const normalizedSourcePath = String(sourcePath || '').replace(/\\/g, '/').toLocaleLowerCase();
+      if (normalizedSourcePath && playlist.some(existing => String(existing.sourcePath || '').replace(/\\/g, '/').toLocaleLowerCase() === normalizedSourcePath)) return;
       const url = URL.createObjectURL(file);
       const track = {
         id: nextId++,
@@ -120,14 +165,13 @@
         playCount: 0,
         lastPlayedAt: null,
         addedAt: Date.now(),
-        sourcePath: file.__sleeveSourcePath || (window.electronAPI?.getPathForFile
-          ? window.electronAPI.getPathForFile(file)
-          : (file.webkitRelativePath || file.path || file.name || ''))
+        sourcePath
       };
       playlist.push(track);
       newTracks.push(track);
       dbPut(track);
     });
+    if (!newTracks.length) return;
     scheduleRender(searchInput.value);
     let cursor = 0;
     const scanBatch = () => {
@@ -726,6 +770,7 @@
           <div class="album-detail-actions">
             <button class="album-detail-play" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Play</button>
             <button class="album-detail-shuffle" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg> Shuffle</button>
+            <button class="album-detail-delete" type="button" title="Remove this album from your library">Delete album</button>
           </div>
         </div>
       </section>
@@ -761,6 +806,18 @@
         [activeQueueIds[i], activeQueueIds[j]] = [activeQueueIds[j], activeQueueIds[i]];
       }
       if (activeQueueIds.length) playTrackAt(playlist.findIndex(track => track.id === activeQueueIds[0]), true);
+    });
+    albumDetail.querySelector('.album-detail-delete').addEventListener('click', async () => {
+      if (!confirm('Remove the entire album "' + albumName + '" by ' + artistName + ' from your Sleeve library? The original files on disk will not be deleted.')) return;
+      const ids = albumTracks.map(track => track.id);
+      let removed = 0;
+      for (const id of ids) {
+        if (await removeTrackFromLibrary(id, { skipConfirm: true })) removed++;
+      }
+      clearAlbumThumb(key);
+      currentView = { type: 'artistAlbums', artist: artistName };
+      scheduleRender(searchInput.value);
+      if (removed !== ids.length) alert('Removed ' + removed + ' of ' + ids.length + ' tracks. Some could not be removed.');
     });
     albumDetail.querySelectorAll('.album-track-row').forEach(row => {
       row.draggable = true;

@@ -2495,3 +2495,38 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 .library-mode-option{padding:5px 9px;border-radius:6px;white-space:nowrap}
 .library-mode-option.active{background:var(--accent-blue);color:#fff;font-weight:750}
 @media(max-width:600px){.library-view-controls{flex-wrap:wrap}.library-sort-control{flex:1}.library-sort-control select{flex:1;min-width:0}}
+
+
+/* Library management: batch actions and automatic folder sync */
+.track-selection-bar .track-selection-edit,
+.track-selection-bar .track-selection-delete {
+  border: 1px solid var(--line-bright);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  padding: 8px 11px;
+  cursor: pointer;
+  font: inherit;
+}
+.track-selection-bar .track-selection-delete,
+.album-detail-delete {
+  border-color: color-mix(in srgb, #e35d65 55%, var(--line-bright));
+  color: #ef858a;
+}
+.track-selection-bar button:disabled { opacity: .45; cursor: not-allowed; }
+.album-detail-delete {
+  border: 1px solid color-mix(in srgb, #e35d65 55%, var(--line-bright));
+  border-radius: 8px;
+  background: transparent;
+  padding: 9px 13px;
+  cursor: pointer;
+  font: inherit;
+}
+.library-folder-watch-status {
+  padding: 0 12px 8px;
+  color: var(--text-dimmer);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#stopLibraryFolderWatchBtn[hidden] { display: none !important; }

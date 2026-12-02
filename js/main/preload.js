@@ -45,6 +45,17 @@ findExistingStemsForSource: (filePath) =>
   ipcRenderer.invoke('stems:find-existing-for-source', filePath),
 verifyStems: (stems) => ipcRenderer.invoke('stems:verify', stems),
   showItemInFolder: (path) => ipcRenderer.invoke('shell:show-in-folder', path),
+  libraryFolderWatchChoose: () => ipcRenderer.invoke('library-folder-watch:choose'),
+  libraryFolderWatchStop: () => ipcRenderer.invoke('library-folder-watch:stop'),
+  libraryFolderWatchStatus: () => ipcRenderer.invoke('library-folder-watch:status'),
+  libraryFolderWatchExcludePath: (filePath) => ipcRenderer.invoke('library-folder-watch:exclude', filePath),
+  libraryFolderWatchReadFile: (filePath) => ipcRenderer.invoke('library-folder-watch:read-file', filePath),
+  libraryFolderWatchOnNewFiles: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('library-folder-watch:new-files', listener);
+    return () => ipcRenderer.removeListener('library-folder-watch:new-files', listener);
+  },
   checkSpotdl: () => ipcRenderer.invoke('spotdl:check'),
   startSpotdlDownload: (url, options) => ipcRenderer.invoke('spotdl:start', url, options || {}),
   enhanceSpotdlDownload: () => ipcRenderer.invoke('spotdl:enhance'),
