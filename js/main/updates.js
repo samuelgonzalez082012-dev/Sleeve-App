@@ -314,7 +314,7 @@ class ResourceUpdateService {
 
   async _getRepositoryFile(relativePath) {
     if (typeof relativePath !== 'string' || !relativePath || relativePath.length > 4096 ||
-        relativePath.split('/').some((part) => !part || part === '.' || part === '..' || part.includes('\\\\') || /[\\x00-\\x1f]/.test(part))) {
+        relativePath.split('/').some((part) => !part || part === '.' || part === '..' || part.includes('\\') || /[\x00-\x1f]/.test(part))) {
       throw new TypeError('Choose a valid repository file path.');
     }
     const snapshot = await this.fetchTree();
