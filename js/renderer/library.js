@@ -337,12 +337,16 @@
 
   async function dbDeleteTrack(id){
     const db = await openDB();
-    if (!db) return;
-    try{
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).delete(id);
-    }catch(err){ console.warn('Sleeve: could not delete track', err); }
-    scheduleLocalNetworkLibrarySync();
+    if (!db) return false;
+    return new Promise((resolve, reject) => {
+      try{
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = () => { scheduleLocalNetworkLibrarySync(); resolve(true); };
+        tx.onerror = () => reject(tx.error || new Error('Could not delete track from the library.'));
+        tx.onabort = () => reject(tx.error || new Error('Track deletion was cancelled.'));
+      }catch(err){ reject(err); }
+    }).catch(err => { console.warn('Sleeve: could not delete track', err); throw err; });
   }
 
   async function dbPutPlaylist(pl){

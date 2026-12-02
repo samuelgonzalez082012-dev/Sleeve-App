@@ -607,7 +607,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
           </div>
           <button class="track-row-more" type="button" title="More options">…</button>
           `;
-        item.addEventListener('click', () => playTrackAt(i, true));
+        item.addEventListener('click', (e) => { if (handleTrackSelectionClick(t.id, e, item)) return; playTrackAt(i, true); });
         item.querySelector('.track-thumb').addEventListener('click', (e) => {
           if (e.target.closest('.track-thumb-clear')) return;
           e.stopPropagation();
@@ -713,7 +713,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
         <div class="card-sub">${t.kind === 'video' ? 'Video' : (t.kind === 'flac' ? 'FLAC audio' : 'Audio')}</div>
         ${statusHtml}
       `;
-      card.addEventListener('click', () => playTrackAt(i, true, queueContextIds));
+      card.addEventListener('click', (e) => { if (handleTrackSelectionClick(t.id, e, card)) return; playTrackAt(i, true, queueContextIds); });
       card.querySelector('.card-add-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         openPlaylistMenu(t.id, e.currentTarget);
@@ -1280,6 +1280,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       window.updatePaginationControls(paginationSource ? paginationSource.length : 0);
     }
     renderAmazonMusicHome(query);
+    renderTrackSelection();
   }
 
   let searchDebounceTimer = null;
