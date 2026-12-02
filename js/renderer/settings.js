@@ -881,7 +881,7 @@
     repositoryFilesList.replaceChildren();
     const query = (repositoryFilesSearch?.value || '').trim().toLowerCase();
     const matches = repositoryFiles.filter(file => file.path.toLowerCase().includes(query));
-    for (const file of matches.slice(0, 1000)) {
+    for (const file of matches) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = file.path + '  ·  ' + formatResourceUpdateBytes(file.size) +
@@ -895,12 +895,6 @@
       empty.className = 'drawer-hint';
       empty.textContent = 'No matching repository files.';
       repositoryFilesList.appendChild(empty);
-    }
-    if (matches.length > 1000) {
-      const note = document.createElement('div');
-      note.className = 'drawer-hint';
-      note.textContent = 'Showing the first 1,000 matches. Refine the search to find other files.';
-      repositoryFilesList.appendChild(note);
     }
   }
 
