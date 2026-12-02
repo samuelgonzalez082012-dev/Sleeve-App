@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { ResourceUpdateService, gitBlobSha, getResourceType } = require('../js/main/updates');
+const { ResourceUpdateService, gitBlobSha, getResourceType, RENDERER_FILES } = require('../js/main/updates');
 
 function blob(pathname, bytes) {
   return { path: pathname, type: 'blob', size: bytes.length, sha: gitBlobSha(bytes) };
@@ -19,6 +19,7 @@ function fixture(t, content = {}) {
     'html/index.html': Buffer.from('<!doctype html><script src="../build/app-renderer.js"></script>'),
     'css/Main.css': Buffer.from('body{}'),
     'css/Preset-overide.css': Buffer.from(':root{}'),
+    'css/theme-studio.css': Buffer.from('.theme-studio-modal{}'),
     'js/renderer/helpers.js': Buffer.from("'use strict';\n"),
     'js/renderer/startup.js': Buffer.from('window.startup = true;'),
     'js/renderer/library.js': Buffer.from('window.library = true;'),
@@ -28,6 +29,7 @@ function fixture(t, content = {}) {
     'js/renderer/views.js': Buffer.from('window.views = true;'),
     'js/renderer/find-music.js': Buffer.from('window.findMusic = true;'),
     'js/renderer/addons.js': Buffer.from('window.addons = true;'),
+    'js/renderer/theme-studio.js': Buffer.from('window.themeStudio = true;'),
     'js/main/network.js': Buffer.from('module.exports = { value: 1 };'),
     'js/main/downloads.js': Buffer.from('module.exports = {};'),
     'js/main/find-music.js': Buffer.from('module.exports = {};'),
@@ -81,9 +83,13 @@ test('activates renderer bundle and external Electron modules from a writable ve
   assert.ok(entry && fs.existsSync(entry));
   const active = service.getActiveResourcePaths();
   assert.ok(fs.existsSync(active.get('build/app-renderer.js')));
-  assert.ok(fs.readFileSync(active.get('build/app-renderer.js'), 'utf8').includes('window.__SLEEVE_RENDERER_READY__'));
+  const rendererBundle = fs.readFileSync(active.get('build/app-renderer.js'), 'utf8');
+  assert.ok(rendererBundle.includes('window.__SLEEVE_RENDERER_READY__'));
+  assert.ok(rendererBundle.includes('window.themeStudio = true;'), 'managed renderer bundle must include Theme Studio source');
+  assert.ok(RENDERER_FILES.includes('js/renderer/theme-studio.js'), 'Theme Studio must be a required managed renderer source');
   assert.ok(service.getActiveMainModulePath('network.js').endsWith(path.join('js','main','network.js')));
   assert.deepEqual(fs.readFileSync(active.get('css/Main.css')), files['css/Main.css']);
+  assert.deepEqual(fs.readFileSync(active.get('css/theme-studio.css')), files['css/theme-studio.css']);
 });
 
 test('re-downloads an active file if its local bytes no longer match the recorded Git object', async (t) => {
