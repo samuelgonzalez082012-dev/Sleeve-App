@@ -37,3 +37,12 @@ assert.match(css, /\.album-track-more/, 'detailed row action button styles must 
 assert.match(build, /'playlists\.js'[\s\S]*'views\.js'/, 'shared selection helpers must load before view event wiring');
 
 console.log('[Track actions] Multi-select, playlist drag/drop, detailed quick actions, and persistent removal checks passed.');
+
+assert.match(tracks, /Sort by album and artist/, 'playlist detail must expose artist/album sorting');
+assert.match(tracks, /sortByAlbumArtist = true/, 'playlist sort state must be persisted');
+assert.match(tracks, /playlist-track-group-label artist/, 'sorted playlists must visually group artists');
+assert.match(tracks, /playlist-track-group-label album/, 'sorted playlists must visually group albums');
+assert.match(tracks, /setupReorderHandle\(handle, row, playlistTrackTable, 'table'/, 'detailed playlist rows must support manual reordering');
+assert.match(tracks, /mode === 'table' \? '\.playlist-track-row'/, 'table reorder must target detailed playlist rows');
+assert.match(css, /\.playlist-track-drag-handle/, 'detailed playlist drag handles must be styled');
+assert.match(css, /\.playlist-sort-album-artist/, 'playlist organization control must be styled');
