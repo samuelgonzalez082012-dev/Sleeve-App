@@ -286,8 +286,23 @@ class ResourceUpdateService {
       const previousFiles = active ? active.files : [];
       const previousByPath = new Map(previousFiles.map((item) => [item.path, item]));
       const remoteByPath = new Map(remote.map((item) => [item.path, item]));
-      const changed = remote.filter((item) => !previousByPath.has(item.path) ||
-        previousByPath.get(item.path).blobSha !== item.blobSha);
+      const changed = [];
+      const bundled = [];
+      for (const item of remote) {
+        const installed = previousByPath.get(item.path);
+        if (installed && installed.blobSha === item.blobSha) continue;
+        // On first launch after the required bootstrap build, compare against the
+        // packaged files too. Matching files are copied into the managed version
+        // locally instead of being needlessly downloaded.
+        if (!active) {
+          const bundledBytes = readRegularFile(path.join(this.appResourcePath, item.path));
+          if (bundledBytes && bundledBytes.length === item.size && gitBlobSha(bundledBytes) === item.blobSha) {
+            bundled.push({ ...item, sha256: sha256(bundledBytes) });
+            continue;
+          }
+        }
+        changed.push(item);
+      }
       const deleted = previousFiles.filter((item) => item.path !== 'build/app-renderer.js' &&
         !remoteByPath.has(item.path) && getResourceType(item.path)).map((item) => item.path);
 
@@ -346,7 +361,7 @@ class ResourceUpdateService {
         const pointer = {
           schemaVersion: 2, stageDirectory, commit: snapshot.commit,
           generatedAt: new Date().toISOString(), files: remote,
-          changed: staged, deleted, bytes: bytesDownloaded
+          changed: staged, bundled, deleted, bytes: bytesDownloaded
         };
         atomicWrite(this.pendingPointerPath, Buffer.from(JSON.stringify(pointer, null, 2) + '\n'));
       } catch (error) {
@@ -372,7 +387,7 @@ class ResourceUpdateService {
     try { pointer = JSON.parse(bytes.toString('utf8')); } catch { return null; }
     if (!pointer || pointer.schemaVersion !== 2 ||
         !Array.isArray(pointer.files) || !Array.isArray(pointer.changed) ||
-        !Array.isArray(pointer.deleted) || pointer.files.length > MAX_FILES ||
+        !Array.isArray(pointer.deleted) || !Array.isArray(pointer.bundled) || pointer.files.length > MAX_FILES ||
         (kind === 'pending' && !/^stage-[a-f0-9-]{36}$/.test(pointer.stageDirectory || '')) ||
         (kind === 'active' && !/^version-[a-f0-9-]{36}$/.test(pointer.versionDirectory || ''))) return null;
     const seen = new Set();
@@ -383,8 +398,11 @@ class ResourceUpdateService {
       seen.add(item.path);
     }
     if (kind === 'pending') {
-      for (const item of pointer.changed) {
-        if (!item || !seen.has(item.path) || !/^[a-f0-9]{64}$/i.test(item.sha256 || '')) return null;
+      const prepared = new Set();
+      for (const item of [...pointer.changed, ...pointer.bundled]) {
+        if (!item || !seen.has(item.path) || prepared.has(item.path) ||
+            !/^[a-f0-9]{64}$/i.test(item.sha256 || '')) return null;
+        prepared.add(item.path);
       }
       if (pointer.deleted.some((item) => typeof item !== 'string' || !isSafeRelativePath(item))) return null;
     }
@@ -423,6 +441,18 @@ class ResourceUpdateService {
         }
       }
       const removed = new Set(pending.deleted);
+      for (const item of pending.bundled) {
+        const source = path.join(this.appResourcePath, item.path);
+        const bytes = readRegularFile(source);
+        if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
+            gitBlobSha(bytes) !== item.blobSha) {
+          throw new Error('Packaged baseline file failed integrity verification: ' + item.path);
+        }
+        const destination = path.join(versionPath, item.path);
+        ensureSafeDirectory(path.dirname(destination));
+        fs.writeFileSync(destination, bytes, { flag: 'w', mode: 0o600 });
+        removed.delete(item.path);
+      }
       for (const item of pending.changed) {
         const source = path.join(stagePath, item.path);
         const bytes = readRegularFile(source);
@@ -475,7 +505,8 @@ class ResourceUpdateService {
         generatedAt: pending.generatedAt,
         files: pending.files.map((item) => ({
           ...item,
-          sha256: item.sha256 || (previous && previous.files.find((old) => old.path === item.path && old.blobSha === item.blobSha)?.sha256)
+          sha256: item.sha256 || pending.bundled.find((base) => base.path === item.path)?.sha256 ||
+            (previous && previous.files.find((old) => old.path === item.path && old.blobSha === item.blobSha)?.sha256)
         })).map((item) => {
           if (!item.sha256) {
             const data = readRegularFile(path.join(versionPath, item.path));

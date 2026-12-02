@@ -102,6 +102,28 @@ test('detects repository deletions only for previously managed files and preserv
   assert.equal(fs.readFileSync(userFile, 'utf8'), 'keep');
 });
 
+test('compares the first scan with packaged files and downloads only the differences', async (t) => {
+  const { service, files, downloads, appResourcePath, userDataPath } = fixture(t);
+  for (const [name, bytes] of Object.entries(files)) {
+    const destination = path.join(appResourcePath, name);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, bytes);
+  }
+  const noChange = await service.checkForUpdates();
+  assert.equal(noChange.status, 'up-to-date');
+  assert.equal(downloads.length, 0);
+
+  files['css/Main.css'] = Buffer.from('body{color:blue}');
+  const changed = await service.checkForUpdates();
+  assert.equal(changed.status, 'staged');
+  assert.equal(changed.fileCount, 1);
+  assert.equal(downloads.length, 1);
+  const pending = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resource-updates', 'pending.json'), 'utf8'));
+  assert.equal(pending.bundled.length, Object.keys(files).length - 1);
+  service.applyPendingUpdates();
+  assert.deepEqual(fs.readFileSync(service.getActiveResourcePaths().get('css/Main.css')), files['css/Main.css']);
+});
+
 test('downloads only changed files on subsequent scans', async (t) => {
   const { service, files, downloads } = fixture(t);
   await service.checkForUpdates();
