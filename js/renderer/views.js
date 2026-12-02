@@ -1280,6 +1280,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       window.updatePaginationControls(paginationSource ? paginationSource.length : 0);
     }
     renderAmazonMusicHome(query);
+    renderTrackSelection();
   }
 
   let searchDebounceTimer = null;
