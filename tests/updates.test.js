@@ -108,6 +108,8 @@ test('detects repository deletions only for previously managed files and preserv
   service.applyPendingUpdates();
   const userFile = path.join(userDataPath, 'resources', 'my-own-file.txt');
   fs.writeFileSync(userFile, 'keep');
+  const active = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resources', 'active.json'), 'utf8'));
+  fs.rmSync(path.join(userDataPath, 'resources', 'versions', active.versionDirectory, 'js/main/downloads.js'));
   delete files['js/main/downloads.js'];
   const next = await service.checkForUpdates();
   assert.equal(next.status, 'staged');
