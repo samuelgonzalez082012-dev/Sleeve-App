@@ -402,6 +402,116 @@
     scheduleRender(searchInput.value);
   }
 
+  // Shift-click track selection. Selection is shared across cards and detailed rows.
+  const selectedTrackIds = new Set();
+  let selectionAnchorTrackId = null;
+  let selectionBar = null;
+  let selectedPlaylistMenu = null;
+
+  function clearTrackSelection(){
+    selectedTrackIds.clear();
+    selectionAnchorTrackId = null;
+    renderTrackSelection();
+  }
+
+  function renderTrackSelection(){
+    document.querySelectorAll('[data-track-id]').forEach(element => {
+      const id = Number(element.dataset.trackId);
+      element.classList.toggle('track-selected', selectedTrackIds.has(id));
+      element.setAttribute('aria-selected', selectedTrackIds.has(id) ? 'true' : 'false');
+    });
+    if (!selectionBar){
+      selectionBar = document.createElement('div');
+      selectionBar.className = 'track-selection-bar';
+      selectionBar.innerHTML = '<span class="track-selection-count"></span><button class="track-selection-add" type="button">Add to playlist</button><button class="track-selection-clear" type="button" aria-label="Clear selection" title="Clear selection">×</button>';
+      selectionBar.querySelector('.track-selection-add').addEventListener('click', e => openSelectedTracksPlaylistMenu(e.currentTarget));
+      selectionBar.querySelector('.track-selection-clear').addEventListener('click', clearTrackSelection);
+      document.body.appendChild(selectionBar);
+    }
+    selectionBar.querySelector('.track-selection-count').textContent = selectedTrackIds.size + (selectedTrackIds.size === 1 ? ' song selected' : ' songs selected');
+    selectionBar.classList.toggle('visible', selectedTrackIds.size > 0);
+  }
+
+  function handleTrackSelectionClick(trackId, event, row){
+    if (!event || event.button !== 0) return false;
+    const additive = event.ctrlKey || event.metaKey;
+    if (!event.shiftKey && !additive){
+      selectedTrackIds.clear();
+      selectionAnchorTrackId = trackId;
+      renderTrackSelection();
+      return false;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    const scope = row?.closest('.album-track-table, #trackListSidebar, #cardGrid') || row?.parentElement;
+    const scopeIds = scope ? Array.from(scope.querySelectorAll('[data-track-id]'))
+      .map(element => Number(element.dataset.trackId)).filter(Number.isFinite) : [trackId];
+    if (event.shiftKey && selectionAnchorTrackId != null){
+      const start = scopeIds.indexOf(selectionAnchorTrackId);
+      const end = scopeIds.indexOf(trackId);
+      if (start !== -1 && end !== -1){
+        const range = scopeIds.slice(Math.min(start, end), Math.max(start, end) + 1);
+        if (!additive) selectedTrackIds.clear();
+        range.forEach(id => selectedTrackIds.add(id));
+      } else selectedTrackIds.add(trackId);
+    } else if (selectedTrackIds.has(trackId)) selectedTrackIds.delete(trackId);
+    else selectedTrackIds.add(trackId);
+    selectionAnchorTrackId = trackId;
+    renderTrackSelection();
+    return true;
+  }
+
+  function closeSelectedTracksPlaylistMenu(){
+    if (selectedPlaylistMenu){ selectedPlaylistMenu.remove(); selectedPlaylistMenu = null; }
+  }
+
+  function openSelectedTracksPlaylistMenu(anchor){
+    closeSelectedTracksPlaylistMenu();
+    const tracks = Array.from(selectedTrackIds).map(id => playlist.find(track => track.id === id)).filter(Boolean);
+    if (!tracks.length) return;
+    const types = new Set(tracks.map(track => track.kind === 'video' ? 'video' : 'music'));
+    const compatible = playlists.filter(pl => types.has(pl.type || 'music'));
+    const menu = document.createElement('div');
+    menu.className = 'playlist-menu selected-playlist-menu';
+    menu.innerHTML = compatible.map(pl => '<button class="playlist-menu-new selected-playlist-option" type="button" data-pid="' + pl.id + '">Add to ' + escapeHtml(pl.name) + '</button>').join('')
+      + '<button class="playlist-menu-new" type="button" data-new>+ New playlist with selection</button>';
+    document.body.appendChild(menu);
+    const rect = anchor.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 270)) + 'px';
+    menu.style.top = Math.max(8, Math.min(rect.top - menu.offsetHeight - 8, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    menu.querySelectorAll('[data-pid]').forEach(button => button.addEventListener('click', async () => {
+      const target = playlists.find(pl => pl.id === Number(button.dataset.pid));
+      if (!target) return;
+      const kind = target.type || 'music';
+      tracks.filter(track => (track.kind === 'video' ? 'video' : 'music') === kind).forEach(track => {
+        if (!target.trackIds.includes(track.id)) target.trackIds.push(track.id);
+      });
+      await dbPutPlaylist(target);
+      closeSelectedTracksPlaylistMenu();
+      clearTrackSelection();
+      scheduleRender(searchInput.value);
+    }));
+    menu.querySelector('[data-new]').addEventListener('click', async () => {
+      closeSelectedTracksPlaylistMenu();
+      const kind = tracks.every(track => track.kind === 'video') ? 'video' : 'music';
+      const name = await showPrompt('Playlist name:', '');
+      if (!name || !name.trim()) return;
+      const ids = tracks.filter(track => (track.kind === 'video' ? 'video' : 'music') === kind).map(track => track.id);
+      const pl = { id: nextPlaylistId++, name: uniquePlaylistName(name.trim()), type: kind, trackIds: ids };
+      playlists.push(pl);
+      await dbPutPlaylist(pl);
+      clearTrackSelection();
+      scheduleRender(searchInput.value);
+    });
+    selectedPlaylistMenu = menu;
+    setTimeout(() => document.addEventListener('pointerdown', function closeSelectedMenu(e){
+      if (!selectedPlaylistMenu || selectedPlaylistMenu.contains(e.target) || e.target === anchor) return;
+      closeSelectedTracksPlaylistMenu();
+      document.removeEventListener('pointerdown', closeSelectedMenu, true);
+    }, true), 0);
+  }
+
   let menuEl = null;
   function closePlaylistMenu(){
     if (menuEl){ menuEl.remove(); menuEl = null; }
@@ -516,21 +626,35 @@
     if(window.electronAPI?.showItemInFolder && t.file?.path) { window.electronAPI.showItemInFolder(t.file.path); return; }
     alert(`Source:\n${p}\n\nIn a browser, the original folder cannot be opened directly. Electron can reveal it when the app exposes a file-location API.`);
   }
-  async function removeTrackFromLibrary(id){
+  async function removeTrackFromLibrary(id, options = {}){
     const t = playlist.find(x => x.id === id);
-if (!t) return false;
-    if (
-  !options.skipConfirm &&
-  !confirm(`Remove "${t.title}" from your library?`)
-) {
-  return false;
-}
-    if(currentIndex===playlist.indexOf(t)) stopEverything();
-    playlists.forEach(pl=>{pl.trackIds=pl.trackIds.filter(x=>x!==id);dbPutPlaylist(pl);});
-    queueIds=queueIds.filter(x=>x!==id); activeQueueIds=(activeQueueIds||[]).filter(x=>x!==id); manualQueueIds=manualQueueIds.filter(x=>x!==id);
-    playlist=playlist.filter(x=>x.id!==id);
-    const db=await openDB(); if(db){try{db.transaction(STORE,'readwrite').objectStore(STORE).delete(id);}catch(e){}}
-    currentIndex=-1; scheduleRender(searchInput.value); renderQueue();
+    if (!t) return false;
+    if (!options.skipConfirm && !confirm(`Remove "${t.title}" from your library?`)) return false;
+
+    const index = playlist.indexOf(t);
+    const wasCurrent = index === currentIndex;
+    if (wasCurrent) stopEverything();
+    else if (index < currentIndex) currentIndex -= 1;
+    if (typeof lyricsEditTrackId !== 'undefined' && lyricsEditTrackId === id && typeof closeLyricsEditor === 'function') closeLyricsEditor();
+    try { if (t.url && String(t.url).startsWith('blob:')) URL.revokeObjectURL(t.url); } catch (error) {}
+
+    playlists.forEach(pl => {
+      if (pl.trackIds.includes(id)) {
+        pl.trackIds = pl.trackIds.filter(trackId => trackId !== id);
+        dbPutPlaylist(pl);
+      }
+    });
+    queueIds = queueIds.filter(trackId => trackId !== id);
+    activeQueueIds = (activeQueueIds || []).filter(trackId => trackId !== id);
+    manualQueueIds = manualQueueIds.filter(trackId => trackId !== id);
+    selectedTrackIds.delete(id);
+    playlist = playlist.filter(track => track.id !== id);
+    await dbDeleteTrack(id);
+    if (wasCurrent) currentIndex = -1;
+    renderTrackSelection();
+    scheduleRender(searchInput.value);
+    renderQueue();
+    return true;
   }
 
 
