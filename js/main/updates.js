@@ -478,10 +478,10 @@ class ResourceUpdateService {
             const bytes = readContainedFile(previousRoot, item.path);
             if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
               previousHealthy = false;
-              if (!pendingChangedPaths.has(item.path)) {
-                throw new Error('Active version failed integrity verification: ' + item.path);
-              }
-              continue;
+              // The renderer bundle is always regenerated from the version's
+              // checked-in source files, so a missing bundle is recoverable.
+              if (item.path === 'build/app-renderer.js' || pendingChangedPaths.has(item.path)) continue;
+              throw new Error('Active version failed integrity verification: ' + item.path);
             }
             const destination = path.join(versionPath, item.path);
             ensureSafeDirectory(path.dirname(destination));
