@@ -57,12 +57,31 @@
   };
   const clone = value => JSON.parse(JSON.stringify(value));
   const validColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value)));
+  const clamp = (value, min, max) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : min;
+  };
 
   function ensureThemeSettings() {
     if (!Array.isArray(settings.customThemes)) settings.customThemes = [];
     const legacyThemes = { navy:'afterhours', charcoal:'obsidian', plum:'nocturne', forest:'evergreen', ocean:'afterhours', sunset:'analog', paper:'atelier', midnight:'obsidian' };
     if (legacyThemes[settings.theme]) settings.theme = legacyThemes[settings.theme];
+    settings.customThemes = settings.customThemes
+      .filter(theme => theme && typeof theme.id === 'string' && /^theme-[a-z0-9]+$/i.test(theme.id) &&
+        theme.palette && COLOR_KEYS.every(key => validColor(theme.palette[key])) && theme.design && typeof theme.design === 'object')
+      .map(theme => ({
+        id:theme.id,
+        name:typeof theme.name === 'string' ? theme.name.slice(0,32) : 'My Theme',
+        description:typeof theme.description === 'string' ? theme.description.slice(0,100) : 'A custom Sleeve look',
+        palette:Object.fromEntries(COLOR_KEYS.map(key => [key, theme.palette[key]])),
+        design:{
+          font:['sans','rounded','editorial','mono'].includes(theme.design.font) ? theme.design.font : 'sans',
+          heading:['sans','rounded','editorial','mono'].includes(theme.design.heading) ? theme.design.heading : 'editorial',
+          radius:clamp(theme.design.radius,0,28),
+          spacing:clamp(theme.design.spacing,8,36),
+          playback:['pill','soft','square'].includes(theme.design.playback) ? theme.design.playback : 'soft'
+        }
+      }));
     Object.values(BUILTIN_THEMES).forEach((theme, index) => {
       const key = Object.keys(BUILTIN_THEMES)[index];
       THEMES[key] = {
