@@ -21,7 +21,7 @@ const MAX_FILES = 500;
 const TIMEOUT_MS = 20000;
 const RENDERER_FILES = [
   'helpers.js', 'startup.js', 'library.js', 'settings.js', 'tracks.js',
-  'playlists.js', 'views.js', 'find-music.js', 'addons.js'
+  'playlists.js', 'views.js', 'find-music.js', 'addons.js', 'theme-studio.js'
 ].map((name) => 'js/renderer/' + name);
 const MAIN_MODULES = new Set(['network.js', 'downloads.js', 'find-music.js', 'preload.js']);
 const APP_SHELL_RESOURCES = new Set([
@@ -29,7 +29,8 @@ const APP_SHELL_RESOURCES = new Set([
   'css/Main.css',
   'css/Preset-overide.css',
   'css/find-music.css',
-  'css/spotdl-integration.css'
+  'css/spotdl-integration.css',
+  'css/theme-studio.css'
 ]);
 
 function isSafeRelativePath(value) {
