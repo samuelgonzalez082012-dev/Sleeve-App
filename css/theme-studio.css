@@ -48,3 +48,6 @@ body.player-controls-square .play-btn,body.player-controls-square .play-button,b
 body.player-controls-soft .play-btn,body.player-controls-soft .play-button,body.player-controls-soft .player-control,body.player-controls-soft .transport-btn { border-radius:12px !important; }
 body.theme-light .theme-studio-modal { color:var(--text); }
 @media(max-width:760px) { .theme-studio-layout { grid-template-columns:1fr; } .theme-studio-preview { position:static; } .theme-studio-footer { flex-wrap:wrap; } .theme-studio-footer span { flex-basis:100%; order:3; } }
+
+/* The Theme Studio collection replaces the legacy color-only swatches. */
+#themeSwatches { display:none !important; }
