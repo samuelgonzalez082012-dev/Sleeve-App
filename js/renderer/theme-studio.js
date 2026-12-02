@@ -61,6 +61,8 @@
 
   function ensureThemeSettings() {
     if (!Array.isArray(settings.customThemes)) settings.customThemes = [];
+    const legacyThemes = { navy:'afterhours', charcoal:'obsidian', plum:'nocturne', forest:'evergreen', ocean:'afterhours', sunset:'analog', paper:'atelier', midnight:'obsidian' };
+    if (legacyThemes[settings.theme]) settings.theme = legacyThemes[settings.theme];
     Object.values(BUILTIN_THEMES).forEach((theme, index) => {
       const key = Object.keys(BUILTIN_THEMES)[index];
       THEMES[key] = {
