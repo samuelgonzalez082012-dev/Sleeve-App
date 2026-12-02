@@ -806,7 +806,7 @@
     } else if (current.status === 'error') {
       resourceUpdatesStatus.textContent = current.message || 'The Sleeve update check failed. Please try again.';
     } else {
-      resourceUpdatesStatus.textContent = 'No resource update check has been completed yet.';
+      resourceUpdatesStatus.textContent = 'No Sleeve update check has been completed yet.';
     }
   }
 

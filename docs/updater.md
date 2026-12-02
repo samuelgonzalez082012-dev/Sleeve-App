@@ -25,7 +25,7 @@ The bundled `js/main/app.js` and `js/main/updates.js` are the bootstrap/recovery
 4. Verify each downloaded file against its Git blob SHA-1 and record SHA-256 for local integrity checks.
 5. Stage downloads under `userData/resource-updates/staging`; deletion candidates are derived only from files previously managed by Sleeve.
 6. On the next launch, build a new immutable version beside the application, apply deletions only inside that new managed version, and compile-check executable JavaScript.
-7. Atomically switch the active pointer while retaining the previous version for rollback.
-8. The main-process bootstrap loads managed Electron modules from the active version; the renderer startup marker triggers rollback to the previous version or bundled page if startup fails.
+7. Replace the active pointer using a recoverable backup-and-rename sequence while retaining the previous version for rollback.
+8. The main-process bootstrap loads managed Electron modules from the active version; the renderer and preload readiness checks trigger rollback to the previous version or bundled page if startup fails.
 
 Music, playlists, settings, downloaded media and arbitrary files in userData are outside the updater's managed set.

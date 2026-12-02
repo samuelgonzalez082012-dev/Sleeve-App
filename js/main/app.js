@@ -658,7 +658,7 @@ function createWindow () {
     mainWindow.webContents.once('did-finish-load', async () => {
       if (!mainWindow || fallbackStarted) return;
       const ready = await mainWindow.webContents
-        .executeJavaScript('window.__SLEEVE_RENDERER_READY__ === true')
+        .executeJavaScript('window.__SLEEVE_RENDERER_READY__ === true && typeof window.electronAPI?.checkResourceUpdates === "function"')
         .catch(() => false);
       if (!ready) fallbackToBundled();
     });
