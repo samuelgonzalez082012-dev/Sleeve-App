@@ -2485,3 +2485,13 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 .playlist-track-row.dragging{opacity:.45}
 .playlist-track-row.drag-over{outline:1px solid var(--accent-blue-bright);outline-offset:-1px}
 @media(max-width:760px){.playlist-sort-controls{align-items:flex-start;flex-direction:column;gap:5px}.playlist-track-drag-handle{width:20px}}
+
+
+/* Home library sort + flat/grouped view switch */
+.library-view-controls{display:flex;align-items:center;gap:9px;margin:10px 0 14px;padding:0 2px}
+.library-sort-control{display:inline-flex;align-items:center;gap:8px;color:var(--text-dimmer);font-size:11px;font-weight:700}
+.library-sort-control select{min-width:132px;border:1px solid var(--line-bright);border-radius:8px;background:var(--bg-elevated-2);color:var(--text);padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
+.library-mode-toggle{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line-bright);border-radius:9px;background:var(--bg-elevated-2);color:var(--text-dim);font:inherit;font-size:11px;cursor:pointer}
+.library-mode-option{padding:5px 9px;border-radius:6px;white-space:nowrap}
+.library-mode-option.active{background:var(--accent-blue);color:#fff;font-weight:750}
+@media(max-width:600px){.library-view-controls{flex-wrap:wrap}.library-sort-control{flex:1}.library-sort-control select{flex:1;min-width:0}}
