@@ -388,6 +388,19 @@
         </div>
         <p class="drawer-hint">When enabled, Sleeve checks when it starts and every 24 hours while it is open. Checks compare the GitHub file tree and verify application files. Sleeve never restarts itself without your approval.</p>
         <div class="drawer-hint">Renderer scripts, approved Electron modules, stylesheets, HTML, and passive resource-library files can be updated. The bundled app bootstrap and updater remain protected. Your music, playlists, stems, and settings are not changed.</div>
+        <div class="drawer-section-title" style="margin-top:18px;">Repository file browser</div>
+        <p class="drawer-hint">Browse every tracked file in the GitHub repository, including files excluded from automatic updates. Inspect text files and download any file without installing or executing it.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+          <button class="add-btn" id="repositoryFilesLoadBtn" type="button">Load all repository files</button>
+          <input id="repositoryFilesSearch" type="search" placeholder="Filter repository files…" aria-label="Filter repository files" style="min-width:0;flex:1;padding:9px;border-radius:8px;">
+        </div>
+        <div class="drawer-hint" id="repositoryFilesCount" role="status">Repository file list not loaded.</div>
+        <div id="repositoryFilesList" style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:6px;"></div>
+        <div id="repositoryFileDetails" style="margin-top:10px;display:none;">
+          <div class="drawer-hint" id="repositoryFileMeta"></div>
+          <pre id="repositoryFilePreview" style="max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:8px;background:var(--bg-elevated);font-size:11px;"></pre>
+          <button class="add-btn" id="repositoryFileDownloadBtn" type="button">Download selected file</button>
+        </div>
       </section>
 
       <div class="drawer-section-title settings-customize-heading">Local Network</div>
