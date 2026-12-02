@@ -459,7 +459,7 @@
       genre: document.getElementById('batchGenre').value.trim(),
       year: document.getElementById('batchYear').value.trim()
     };
-    if (values.year && !/^\\d{4}$/.test(values.year)) {
+    if (values.year && !/^\d{4}$/.test(values.year)) {
       alert('Year must be exactly four digits, such as 2026.');
       document.getElementById('batchYear').focus();
       return;
