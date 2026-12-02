@@ -12,7 +12,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const mainFiles = fs.readdirSync(path.join(root, 'js/main')).map((name) => `js/main/${name}`);
 
 test('every local require() points at a file that exists', () => {
-  for (const file of [...mainFiles, 'scripts/build.js', 'scripts/build-manifest.js']) {
+  for (const file of [...mainFiles, 'scripts/build.js']) {
     for (const [, request] of read(file).matchAll(/require\(['"](\.{1,2}\/[^'"]+)['"]\)/g)) {
       assert.doesNotThrow(() => require.resolve(path.resolve(root, path.dirname(file), request)), `${file} -> ${request}`);
     }

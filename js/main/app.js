@@ -35,7 +35,7 @@ function loadManagedMainModule(fileName) {
       try { resourceUpdateService.rollbackActiveUpdate(); } catch (_) {}
     }
   }
-  return require('./' + fileName.replace(/\\.js$/i, ''));
+  return require('./' + fileName.replace(/\.js$/i, ''));
 }
 
 const { LocalNetworkService, AUDIO_EXTENSIONS } = loadManagedMainModule('network.js');

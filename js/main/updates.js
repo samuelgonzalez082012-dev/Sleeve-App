@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
+const vm = require('node:vm');
 
 const REPOSITORY = 'samuelgonzalez082012-dev/Sleeve-App';
 const BRANCH = 'main';
@@ -34,10 +35,11 @@ const APP_SHELL_RESOURCES = new Set([
 function isSafeRelativePath(value) {
   if (typeof value !== 'string' || !value || value.length > 240 ||
       value.startsWith('/') || value.includes('\\') || path.posix.isAbsolute(value)) return false;
-  return value.split('/').every((part) =>
-    part && part !== '.' && part !== '..' &&
-    /^[A-Za-z0-9](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/.test(part)
-  );
+  return value.split('/').every((part) => {
+    if (!part || part === '.' || part === '..' ||
+        !/^[A-Za-z0-9](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/.test(part)) return false;
+    return !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$/i.test(part);
+  });
 }
 
 function getResourceType(resourcePath) {
@@ -159,12 +161,24 @@ function requestBuffer(rawUrl, maxBytes, redirects = 0) {
 function atomicWrite(filePath, bytes) {
   ensureSafeDirectory(path.dirname(filePath));
   const temporary = filePath + '.' + crypto.randomUUID() + '.tmp';
+  const backup = filePath + '.' + crypto.randomUUID() + '.bak';
+  let movedPrevious = false;
   fs.writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 });
   try {
+    if (fs.existsSync(filePath)) {
+      const stat = fs.lstatSync(filePath);
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Updater pointer is unsafe.');
+      fs.renameSync(filePath, backup);
+      movedPrevious = true;
+    }
     fs.renameSync(temporary, filePath);
+    if (movedPrevious) { try { fs.rmSync(backup, { force: true }); } catch (_) {} }
   } catch (error) {
-    try { fs.rmSync(filePath, { force: true }); } catch (_) {}
-    fs.renameSync(temporary, filePath);
+    if (movedPrevious && !fs.existsSync(filePath) && fs.existsSync(backup)) {
+      try { fs.renameSync(backup, filePath); } catch (_) {}
+    }
+    try { fs.rmSync(temporary, { force: true }); } catch (_) {}
+    throw error;
   }
 }
 
@@ -445,6 +459,13 @@ class ResourceUpdateService {
       }
       rendererParts.push('\n;window.__SLEEVE_RENDERER_READY__ = true;\n');
       const bundle = Buffer.from(rendererParts.join(''));
+      // Parse every downloaded executable module before making it active.
+      for (const moduleName of MAIN_MODULES) {
+        const modulePath = path.join(versionPath, 'js', 'main', moduleName);
+        const moduleBytes = readRegularFile(modulePath);
+        if (moduleBytes) new vm.Script(moduleBytes.toString('utf8'), { filename: modulePath });
+      }
+      new vm.Script(bundle.toString('utf8'), { filename: 'build/app-renderer.js' });
       const bundlePath = path.join(versionPath, 'build', 'app-renderer.js');
       ensureSafeDirectory(path.dirname(bundlePath));
       fs.writeFileSync(bundlePath, bundle, { flag: 'w', mode: 0o600 });
