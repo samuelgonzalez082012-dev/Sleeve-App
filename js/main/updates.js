@@ -1,8 +1,8 @@
 /*
  * Sleeve's transactional GitHub updater.
  *
- * The remote Git tree is the source of truth. Only allowlisted application
- * files are considered; app.js and this updater remain bundled bootstrap code.
+ * The remote Git tree is the source of truth. The managed update pipeline only
+ * accepts allowlisted application files; the separate repository browser is read-only.
  */
 'use strict';
 
@@ -313,8 +313,9 @@ class ResourceUpdateService {
   }
 
   async _getRepositoryFile(relativePath) {
-    if (typeof relativePath !== 'string' || !relativePath || relativePath.length > 1024) {
-      throw new TypeError('Choose a repository file first.');
+    if (typeof relativePath !== 'string' || !relativePath || relativePath.length > 4096 ||
+        relativePath.split('/').some((part) => !part || part === '.' || part === '..' || part.includes('\\\\') || /[\\x00-\\x1f]/.test(part))) {
+      throw new TypeError('Choose a valid repository file path.');
     }
     const snapshot = await this.fetchTree();
     if (!snapshot || !/^[a-f0-9]{40}$/i.test(snapshot.commit || '') || !Array.isArray(snapshot.entries)) {
