@@ -144,6 +144,8 @@
       : BUILTIN_THEMES[id];
     if (!theme) return;
     settings.theme = id;
+    settings.accent = 'custom';
+    settings.accentCustom = theme.palette.accent;
     settings.radius = clamp(theme.design.radius, 0, 28);
     settings.font = theme.design.font === 'sans' || theme.design.font === 'rounded' ? 'sans' : 'serif';
     settings.cardGap = clamp(theme.design.spacing, 5, 50);
@@ -274,6 +276,8 @@
     const stored = { id, ...theme };
     settings.customThemes.push(stored);
     settings.theme = 'custom-' + id;
+    settings.accent = 'custom';
+    settings.accentCustom = theme.palette.accent;
     settings.radius = theme.design.radius;
     settings.font = theme.design.font === 'sans' || theme.design.font === 'rounded' ? 'sans' : 'serif';
     settings.cardGap = theme.design.spacing;
