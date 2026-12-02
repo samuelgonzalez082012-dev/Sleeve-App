@@ -131,6 +131,9 @@ test('rejects unsupported executable paths and incomplete repository trees', asy
   assert.equal(getResourceType('js/main/app.js'), null);
   assert.equal(getResourceType('js/renderer/helpers.js'), 'renderer-script');
   assert.equal(getResourceType('../outside.js'), null);
+  assert.equal(getResourceType('js/main/app.js'), null);
+  assert.equal(getResourceType('js/main/updates.js'), null);
+  assert.equal(getResourceType('CON.css'), null);
   const { service } = fixture(t);
   service.fetchTree = async () => ({ commit: 'a'.repeat(40), entries: [] });
   await assert.rejects(service.checkForUpdates(), /missing required Sleeve application files/);
