@@ -9,6 +9,31 @@
  * - Restore saved library on start
  */
 
+  // ---------- Home library layout and sorting controls ----------
+  const libraryViewControls = document.getElementById('libraryViewControls');
+  const librarySortSelect = document.getElementById('librarySortSelect');
+  const libraryModeToggle = document.getElementById('libraryModeToggle');
+  function syncLibraryViewControls(){
+    if (!libraryViewControls || !librarySortSelect || !libraryModeToggle) return;
+    const grouped = settings.homeDisplayMode === 'grouped';
+    librarySortSelect.value = settings.homeSortBy || 'title';
+    libraryModeToggle.setAttribute('aria-pressed', grouped ? 'true' : 'false');
+    libraryModeToggle.querySelectorAll('.library-mode-option').forEach(option => {
+      option.classList.toggle('active', option.dataset.mode === (grouped ? 'grouped' : 'flat'));
+    });
+  }
+  librarySortSelect?.addEventListener('change', () => {
+    settings.homeSortBy = librarySortSelect.value;
+    saveSettings();
+    scheduleRender(searchInput.value);
+  });
+  libraryModeToggle?.addEventListener('click', () => {
+    settings.homeDisplayMode = settings.homeDisplayMode === 'grouped' ? 'flat' : 'grouped';
+    saveSettings();
+    syncLibraryViewControls();
+    scheduleRender(searchInput.value);
+  });
+
   // ---------- Performance: coalesce expensive UI renders ----------
   let renderFramePending = false;
   let pendingRenderQuery = null;
@@ -486,6 +511,9 @@ async function deleteAllDetectedDuplicateCopies(button) {
       viewBackBtn.style.display = 'none';
       viewBackBtn.onclick = null;
     }
+
+    if (libraryViewControls) libraryViewControls.style.display = currentView.type === 'home' ? 'flex' : 'none';
+    syncLibraryViewControls();
 
     // Filter-by switch, only shown on the top-level browse page.
     browseSwitch.style.display = isBrowse ? 'inline-flex' : 'none';
@@ -1241,7 +1269,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       virtualLastWindowStart = -1;
       virtualLastWindowEnd = -1;
       virtualLastMode = '';
-      const sections = groupVisibleForHome(visible, settings.homeGrouping);
+      const sections = groupVisibleForHome(visible, 'artist');
       sections.forEach(section => {
         const header = document.createElement('div');
         header.className = 'card-grid-section-header';
