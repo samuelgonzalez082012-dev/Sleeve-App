@@ -37,6 +37,8 @@
     thumbnailFit: 'cover',
     font: 'serif',
     view: 'grid',
+    homeDisplayMode: 'flat',
+    homeSortBy: 'title',
     cardSize: 160,
     cardGap: 18,
     sidebarWidth: 260,
