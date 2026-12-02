@@ -9,27 +9,47 @@ const https = require('node:https')
 const fs = require('node:fs')
 const crypto = require('node:crypto')
 const os = require('node:os')
-const { LocalNetworkService } = require('./network')
-const { AUDIO_EXTENSIONS } = require('./network');
 const { ResourceUpdateService } = require('./updates');
-const findMusic = require('./find-music');
-const downloads = require('./downloads');
+
+// Apply a verified pending version before loading replaceable Electron modules.
+// app.js and updates.js intentionally remain the small, bundled bootstrap.
+let resourceUpdateService = new ResourceUpdateService({
+  userDataPath: app.getPath('userData'),
+  appResourcePath: app.getAppPath()
+});
+try {
+  const bootActivation = resourceUpdateService.applyPendingUpdates();
+  if (bootActivation.status === 'applied') {
+    console.log('[Sleeve updater] Activated staged application files.');
+  }
+} catch (error) {
+  console.error('[Sleeve updater] Update activation failed; retaining the previous version:', error.message || error);
+}
+
+function loadManagedMainModule(fileName) {
+  const managedPath = resourceUpdateService.getActiveMainModulePath(fileName);
+  if (managedPath) {
+    try { return require(managedPath); }
+    catch (error) {
+      console.error('[Sleeve updater] Managed main module failed to load; rolling back:', fileName, error.message || error);
+      try { resourceUpdateService.rollbackActiveUpdate(); } catch (_) {}
+    }
+  }
+  return require('./' + fileName.replace(/\\.js$/i, ''));
+}
+
+const { LocalNetworkService, AUDIO_EXTENSIONS } = loadManagedMainModule('network.js');
+const findMusic = loadManagedMainModule('find-music.js');
+const downloads = loadManagedMainModule('downloads.js');
 
 // Top folder of the project (this file lives in js/main/).
 const APP_ROOT = path.join(__dirname, '..', '..');
 let mainWindow = null;
 
-let resourceUpdateService = null;
 let automaticResourceCheckStartupTimer = null;
 let automaticResourceCheckInterval = null;
 
 function getResourceUpdateService() {
-  if (!resourceUpdateService) {
-    resourceUpdateService = new ResourceUpdateService({
-      userDataPath: app.getPath('userData'),
-      appResourcePath: app.getAppPath()
-    });
-  }
   return resourceUpdateService;
 }
 
@@ -601,7 +621,7 @@ function createWindow () {
     height: 800,
     icon: path.join(APP_ROOT, 'assets', 'Icon.ico'),
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js')
+      preload: getResourceUpdateService().getActiveMainModulePath('preload.js') || path.join(__dirname, 'preload.js')
     }
   })
 
@@ -704,12 +724,6 @@ ipcMain.handle('spotify:login', async (_event, authUrl) => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  try {
-    const activation = getResourceUpdateService().applyPendingUpdates();
-    if (activation.status === 'applied') console.log('[Sleeve resources] Applied staged stylesheet update.');
-  } catch (error) {
-    console.error('[Sleeve resources] Could not apply staged update; keeping bundled stylesheets:', error.message || error);
-  }
   createWindow()
   startAutomaticResourceChecks()
 
