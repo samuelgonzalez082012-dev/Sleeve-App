@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.flac', '.wma', '.opus', '.aiff', '.aif', '.amr', '.mid', '.midi', '.mpc']);
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.flac', '.wma', '.opus', '.aiff', '.aif', '.amr', '.mid', '.midi']);
 const POLL_INTERVAL_MS = 3000;
 const STABLE_ROUNDS_REQUIRED = 2;
 const MAX_FILE_BYTES = 300 * 1024 * 1024;
