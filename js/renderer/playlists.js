@@ -634,6 +634,14 @@
     const t = playlist.find(x => x.id === id);
     if (!t) return false;
     if (!options.skipConfirm && !confirm(`Remove "${t.title}" from your library?`)) return false;
+    try {
+      const deleted = await dbDeleteTrack(id);
+      if (!deleted) throw new Error('Library storage is unavailable.');
+    } catch (error) {
+      console.warn('Sleeve: could not remove track from the library', error);
+      alert('Sleeve could not remove this song from its library database. Please try again.');
+      return false;
+    }
 
     const index = playlist.indexOf(t);
     const wasCurrent = index === currentIndex;
@@ -653,7 +661,6 @@
     manualQueueIds = manualQueueIds.filter(trackId => trackId !== id);
     selectedTrackIds.delete(id);
     playlist = playlist.filter(track => track.id !== id);
-    await dbDeleteTrack(id);
     if (wasCurrent) currentIndex = -1;
     renderTrackSelection();
     scheduleRender(searchInput.value);
