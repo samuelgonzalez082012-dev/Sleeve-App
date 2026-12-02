@@ -37,5 +37,7 @@ assert.match(html, /id="themeStudioOpen"/, 'Theme Studio launch control must exi
 assert.match(html, /theme-studio\.css/, 'Theme Studio stylesheet must be loaded');
 assert.match(build, /'theme-studio\.js'/, 'Theme Studio must be included in the renderer build');
 assert.match(css, /\.theme-studio-modal/, 'Theme Studio modal styles must exist');
+assert.match(css, /\.transport \.ctrl-btn/, 'actual Sleeve playback controls must receive theme styling');
+assert.match(css, /body\.theme-light/, 'light themes must receive a light contrast treatment');
 
 console.log('[Theme Studio] Syntax, theme catalog, safe token validation, persistence, import/export, and UI wiring checks passed.');
