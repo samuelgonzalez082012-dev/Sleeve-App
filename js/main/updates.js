@@ -50,6 +50,7 @@ function getResourceType(resourcePath) {
   if (/^resource-library\/.+\.json$/i.test(resourcePath)) return 'json';
   if (/^resource-library\/.+\.(?:png|jpe?g|webp)$/i.test(resourcePath)) return 'image';
   if (/^resource-library\/.+\.(?:woff2?|ttf|otf|mp3|wav|ogg|flac|m4a|mp4|webm|txt|md|csv|xml|ya?ml)$/i.test(resourcePath)) return 'asset';
+  if (resourcePath === 'build/app-renderer.js') return 'generated-renderer';
   return null;
 }
 
@@ -239,13 +240,18 @@ class ResourceUpdateService {
         throw new Error('GitHub returned an invalid repository tree.');
       }
       const remote = [];
+      const foldedPaths = new Set();
       let totalRemoteBytes = 0;
       for (const item of snapshot.entries) {
-        if (!item || item.type !== 'blob' || !getResourceType(item.path)) continue;
+        if (!item || item.type !== 'blob' || !getResourceType(item.path) || item.path === 'build/app-renderer.js') continue;
+        if (item.mode !== '100644' && item.mode !== '100755') throw new Error('Repository update contains a non-regular file: ' + item.path);
         if (!/^[a-f0-9]{40}$/i.test(item.sha || '') || !Number.isSafeInteger(item.size) ||
             item.size < 1 || item.size > MAX_FILE_BYTES) {
           throw new Error('Repository contains an invalid or oversized update file: ' + item.path);
         }
+        const folded = item.path.toLowerCase();
+        if (foldedPaths.has(folded)) throw new Error('Repository contains case-colliding update paths.');
+        foldedPaths.add(folded);
         totalRemoteBytes += item.size;
         if (totalRemoteBytes > MAX_TOTAL_BYTES || remote.length >= MAX_FILES) {
           throw new Error('Repository update exceeds Sleeve safety limits.');
@@ -268,8 +274,8 @@ class ResourceUpdateService {
       const remoteByPath = new Map(remote.map((item) => [item.path, item]));
       const changed = remote.filter((item) => !previousByPath.has(item.path) ||
         previousByPath.get(item.path).blobSha !== item.blobSha);
-      const deleted = previousFiles.filter((item) => !remoteByPath.has(item.path) &&
-        getResourceType(item.path)).map((item) => item.path);
+      const deleted = previousFiles.filter((item) => item.path !== 'build/app-renderer.js' &&
+        !remoteByPath.has(item.path) && getResourceType(item.path)).map((item) => item.path);
 
       const pending = this._readPointer(this.pendingPointerPath, 'pending');
       const pendingRoot = pending ? path.join(this.updateDataPath, 'staging', pending.stageDirectory) : null;
@@ -277,17 +283,13 @@ class ResourceUpdateService {
       if (pending) {
         for (const item of pending.changed) pendingByPath.set(item.path, item);
       }
-      const toDownload = [];
       for (const item of changed) {
         const stagedItem = pendingByPath.get(item.path);
         if (stagedItem && stagedItem.blobSha === item.blobSha) {
           const stagedBytes = readRegularFile(path.join(pendingRoot, item.path));
           if (stagedBytes && stagedBytes.length === item.size && gitBlobSha(stagedBytes) === item.blobSha) continue;
         }
-        toDownload.push(item);
       }
-      const allChanged = changed.filter((item) => !pendingByPath.has(item.path) ||
-        pendingByPath.get(item.path).blobSha !== item.blobSha);
       const finalChanged = [...changed];
       if (!finalChanged.length && !deleted.length) {
         if (pending) {

@@ -44,8 +44,7 @@ function fixture(t, content = {}) {
     fetchTree: async () => snapshot(),
     fetchResource: async (url) => {
       downloads.push(url);
-      const decoded = decodeURIComponent(new URL(url).pathname.split('/').slice(3).join('/'));
-      const name = decoded.replace(/^.*?\/main\//, '');
+      const name = decodeURIComponent(new URL(url).pathname.split('/').slice(4).join('/'));
       const item = Object.entries(files).find(([key]) => key === name);
       if (!item) throw new Error('Missing fixture ' + name);
       return item[1];
