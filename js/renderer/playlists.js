@@ -424,14 +424,83 @@
     if (!selectionBar){
       selectionBar = document.createElement('div');
       selectionBar.className = 'track-selection-bar';
-      selectionBar.innerHTML = '<span class="track-selection-count"></span><button class="track-selection-add" type="button">Add to playlist</button><button class="track-selection-clear" type="button" aria-label="Clear selection" title="Clear selection">×</button>';
+      selectionBar.innerHTML = '<span class="track-selection-count"></span><button class="track-selection-add" type="button">Add to playlist</button><button class="track-selection-edit" type="button">Edit details</button><button class="track-selection-delete" type="button">Delete selected</button><button class="track-selection-clear" type="button" aria-label="Clear selection" title="Clear selection">×</button>';
       selectionBar.querySelector('.track-selection-add').addEventListener('click', e => openSelectedTracksPlaylistMenu(e.currentTarget));
+      selectionBar.querySelector('.track-selection-edit').addEventListener('click', openBatchMetadataEditor);
+      selectionBar.querySelector('.track-selection-delete').addEventListener('click', deleteSelectedTracks);
       selectionBar.querySelector('.track-selection-clear').addEventListener('click', clearTrackSelection);
       document.body.appendChild(selectionBar);
     }
     selectionBar.querySelector('.track-selection-count').textContent = selectedTrackIds.size + (selectedTrackIds.size === 1 ? ' song selected' : ' songs selected');
+    selectionBar.querySelector('.track-selection-edit').disabled = selectedTrackIds.size === 0;
+    selectionBar.querySelector('.track-selection-delete').disabled = selectedTrackIds.size === 0;
     selectionBar.classList.toggle('visible', selectedTrackIds.size > 0);
   }
+
+
+  function openBatchMetadataEditor(){
+    const ids = Array.from(selectedTrackIds).filter(id => playlist.some(track => track.id === id));
+    if (!ids.length) return;
+    const backdrop = document.getElementById('batchMetadataBackdrop');
+    document.getElementById('batchMetadataCount').textContent = String(ids.length);
+    ['batchArtist', 'batchAlbum', 'batchGenre', 'batchYear'].forEach(id => { document.getElementById(id).value = ''; });
+    backdrop.classList.add('open');
+    document.getElementById('batchArtist').focus();
+  }
+
+  function closeBatchMetadataEditor(){
+    document.getElementById('batchMetadataBackdrop').classList.remove('open');
+  }
+
+  function applyBatchMetadata(){
+    const values = {
+      artist: document.getElementById('batchArtist').value.trim(),
+      album: document.getElementById('batchAlbum').value.trim(),
+      genre: document.getElementById('batchGenre').value.trim(),
+      year: document.getElementById('batchYear').value.trim()
+    };
+    if (values.year && !/^\\d{4}$/.test(values.year)) {
+      alert('Year must be exactly four digits, such as 2026.');
+      document.getElementById('batchYear').focus();
+      return;
+    }
+    const fields = Object.keys(values).filter(key => values[key]);
+    if (!fields.length) { closeBatchMetadataEditor(); return; }
+    let changed = 0;
+    Array.from(selectedTrackIds).forEach(id => {
+      const track = playlist.find(item => item.id === id);
+      if (!track) return;
+      track.manualMetadata = track.manualMetadata || {};
+      fields.forEach(key => {
+        track[key] = values[key];
+        track.manualMetadata[key] = true;
+      });
+      dbPut(track);
+      changed++;
+    });
+    closeBatchMetadataEditor();
+    clearTrackSelection();
+    scheduleRender(searchInput.value);
+    if (changed) console.info('[Sleeve] Updated metadata on ' + changed + ' selected tracks.');
+  }
+
+  async function deleteSelectedTracks(){
+    const ids = Array.from(selectedTrackIds).filter(id => playlist.some(track => track.id === id));
+    if (!ids.length) return;
+    if (!confirm('Remove ' + ids.length + ' selected ' + (ids.length === 1 ? 'song' : 'songs') + ' from your Sleeve library? The original files on disk will not be deleted.')) return;
+    let removed = 0;
+    for (const id of ids) {
+      if (await removeTrackFromLibrary(id, { skipConfirm: true })) removed++;
+    }
+    clearTrackSelection();
+    if (removed !== ids.length) alert('Removed ' + removed + ' of ' + ids.length + ' songs. Some could not be removed.');
+  }
+
+  document.getElementById('batchMetadataCancelBtn')?.addEventListener('click', closeBatchMetadataEditor);
+  document.getElementById('batchMetadataSaveBtn')?.addEventListener('click', applyBatchMetadata);
+  document.getElementById('batchMetadataBackdrop')?.addEventListener('click', event => {
+    if (event.target === event.currentTarget) closeBatchMetadataEditor();
+  });
 
   function handleTrackSelectionClick(trackId, event, row){
     if (!event || event.button !== 0) return false;
@@ -634,6 +703,9 @@
     const t = playlist.find(x => x.id === id);
     if (!t) return false;
     if (!options.skipConfirm && !confirm(`Remove "${t.title}" from your library?`)) return false;
+    if (t.sourcePath && window.electronAPI?.libraryFolderWatchExcludePath) {
+      try { await window.electronAPI.libraryFolderWatchExcludePath(t.sourcePath); } catch (error) { console.warn('Sleeve: could not save folder-sync exclusion', error); }
+    }
     try {
       const deleted = await dbDeleteTrack(id);
       if (!deleted) throw new Error('Library storage is unavailable.');
