@@ -405,6 +405,25 @@
   // Shift-click track selection. Selection is shared across cards and detailed rows.
   const selectedTrackIds = new Set();
   let selectionAnchorTrackId = null;
+
+  const FOLDER_IMPORT_EXCLUSIONS_KEY = 'sleeveWatchedFolderExcludedPaths';
+  function normalizeFolderImportPath(value){
+    return String(value || '').trim().replace(/\\/g, '/').replace(/\\/+$/, '').toLowerCase();
+  }
+  function getFolderImportExclusions(){
+    try {
+      const value = JSON.parse(localStorage.getItem(FOLDER_IMPORT_EXCLUSIONS_KEY) || '[]');
+      return new Set(Array.isArray(value) ? value.map(normalizeFolderImportPath).filter(Boolean) : []);
+    } catch (_) { return new Set(); }
+  }
+  function rememberFolderImportExclusion(track){
+    const sourcePath = String(track && (track.sourcePath || track.file?.path) || '').trim();
+    if (!sourcePath || !/^(?:[a-z]:[\\/]|\\\\|\/)/i.test(sourcePath)) return;
+    const exclusions = getFolderImportExclusions();
+    exclusions.add(normalizeFolderImportPath(sourcePath));
+    try { localStorage.setItem(FOLDER_IMPORT_EXCLUSIONS_KEY, JSON.stringify(Array.from(exclusions))); } catch (_) {}
+  }
+  window.__sleeveIsFolderImportExcluded = (filePath) => getFolderImportExclusions().has(normalizeFolderImportPath(filePath));
   let selectionBar = null;
   let selectedPlaylistMenu = null;
   let selectedPlaylistMenuDismiss = null;
@@ -424,8 +443,9 @@
     if (!selectionBar){
       selectionBar = document.createElement('div');
       selectionBar.className = 'track-selection-bar';
-      selectionBar.innerHTML = '<span class="track-selection-count"></span><button class="track-selection-add" type="button">Add to playlist</button><button class="track-selection-clear" type="button" aria-label="Clear selection" title="Clear selection">×</button>';
+      selectionBar.innerHTML = '<span class="track-selection-count"></span><button class="track-selection-add" type="button">Add to playlist</button><button class="track-selection-delete" type="button">Delete selected</button><button class="track-selection-clear" type="button" aria-label="Clear selection" title="Clear selection">×</button>';
       selectionBar.querySelector('.track-selection-add').addEventListener('click', e => openSelectedTracksPlaylistMenu(e.currentTarget));
+      selectionBar.querySelector('.track-selection-delete').addEventListener('click', () => removeTracksFromLibrary(Array.from(selectedTrackIds)));
       selectionBar.querySelector('.track-selection-clear').addEventListener('click', clearTrackSelection);
       document.body.appendChild(selectionBar);
     }
@@ -630,10 +650,26 @@
     if(window.electronAPI?.showItemInFolder && t.file?.path) { window.electronAPI.showItemInFolder(t.file.path); return; }
     alert(`Source:\n${p}\n\nIn a browser, the original folder cannot be opened directly. Electron can reveal it when the app exposes a file-location API.`);
   }
+  async function removeTracksFromLibrary(ids, options = {}){
+    const tracks = Array.from(new Set((ids || []).map(Number)))
+      .map(id => playlist.find(track => track.id === id)).filter(Boolean);
+    if (!tracks.length) return 0;
+    if (!options.skipConfirm && !confirm(`Remove ${tracks.length} selected song${tracks.length === 1 ? '' : 's'} from Sleeve's library? The original files on disk will not be deleted.`)) return 0;
+    let removed = 0;
+    for (const track of tracks){
+      if (await removeTrackFromLibrary(track.id, { skipConfirm: true, suppressRender: true })) removed += 1;
+    }
+    clearTrackSelection();
+    scheduleRender(searchInput.value);
+    renderQueue();
+    return removed;
+  }
+
   async function removeTrackFromLibrary(id, options = {}){
     const t = playlist.find(x => x.id === id);
     if (!t) return false;
-    if (!options.skipConfirm && !confirm(`Remove "${t.title}" from your library?`)) return false;
+    if (!options.skipConfirm && !confirm(`Remove "${t.title}" from your library? The original file will not be deleted.`)) return false;
+    rememberFolderImportExclusion(t);
     try {
       const deleted = await dbDeleteTrack(id);
       if (!deleted) throw new Error('Library storage is unavailable.');
@@ -662,9 +698,11 @@
     selectedTrackIds.delete(id);
     playlist = playlist.filter(track => track.id !== id);
     if (wasCurrent) currentIndex = -1;
-    renderTrackSelection();
-    scheduleRender(searchInput.value);
-    renderQueue();
+    if (!options.suppressRender){
+      renderTrackSelection();
+      scheduleRender(searchInput.value);
+      renderQueue();
+    }
     return true;
   }
 
