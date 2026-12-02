@@ -57,3 +57,16 @@ body.theme-light .theme-studio-modal { color:var(--text); }
 
 /* The Theme Studio collection replaces the legacy color-only swatches. */
 #themeSwatches { display:none !important; }
+
+/* Light palettes need a matching contrast system, not just light surfaces. */
+body.theme-light {
+  --line: rgba(32,38,50,.10);
+  --line-bright: rgba(32,38,50,.17);
+  --shadow-card: 0 10px 24px rgba(30,38,52,.12);
+  --shadow-lift: 0 18px 36px rgba(30,38,52,.18);
+}
+body.theme-light .player-bar { background:var(--bg-sidebar); border-top:1px solid var(--line-bright); }
+body.theme-light .play-btn { background:var(--accent-blue); color:#fff; }
+body.theme-light .play-btn:hover { background:var(--accent-blue-bright); color:#fff; }
+body.theme-light .transport .ctrl-btn { color:var(--text-dim); }
+body.theme-light .transport .ctrl-btn:hover { color:var(--text); }
