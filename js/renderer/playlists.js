@@ -407,6 +407,7 @@
   let selectionAnchorTrackId = null;
   let selectionBar = null;
   let selectedPlaylistMenu = null;
+  let selectedPlaylistMenuDismiss = null;
 
   function clearTrackSelection(){
     selectedTrackIds.clear();
@@ -464,6 +465,7 @@
 
   function closeSelectedTracksPlaylistMenu(){
     if (selectedPlaylistMenu){ selectedPlaylistMenu.remove(); selectedPlaylistMenu = null; }
+    if (selectedPlaylistMenuDismiss){ document.removeEventListener('pointerdown', selectedPlaylistMenuDismiss, true); selectedPlaylistMenuDismiss = null; }
   }
 
   function openSelectedTracksPlaylistMenu(anchor){
@@ -505,11 +507,13 @@
       scheduleRender(searchInput.value);
     });
     selectedPlaylistMenu = menu;
-    setTimeout(() => document.addEventListener('pointerdown', function closeSelectedMenu(e){
+    selectedPlaylistMenuDismiss = function closeSelectedMenu(e){
       if (!selectedPlaylistMenu || selectedPlaylistMenu.contains(e.target) || e.target === anchor) return;
       closeSelectedTracksPlaylistMenu();
-      document.removeEventListener('pointerdown', closeSelectedMenu, true);
-    }, true), 0);
+    };
+    setTimeout(() => {
+      if (selectedPlaylistMenuDismiss) document.addEventListener('pointerdown', selectedPlaylistMenuDismiss, true);
+    }, 0);
   }
 
   let menuEl = null;
