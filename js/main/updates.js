@@ -133,6 +133,22 @@ function readContainedFile(root, relativePath) {
   }
 }
 
+function readAppResourceFile(root, relativePath) {
+  if (!isSafeRelativePath(relativePath)) return null;
+  const resolvedRoot = path.resolve(root);
+  let rootStat;
+  try { rootStat = fs.lstatSync(resolvedRoot); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  if (rootStat.isSymbolicLink()) return null;
+  if (rootStat.isDirectory()) return readContainedFile(resolvedRoot, relativePath);
+  // In packaged Electron builds app.getAppPath() commonly resolves to app.asar.
+  // Electron's fs patch exposes archive members as virtual paths below that file.
+  if (rootStat.isFile() && /\\.asar$/i.test(resolvedRoot)) {
+    return readRegularFile(path.join(resolvedRoot, relativePath));
+  }
+  return null;
+}
+
 function requestBuffer(rawUrl, maxBytes, redirects = 0) {
   return new Promise((resolve, reject) => {
     let url;
@@ -331,7 +347,7 @@ class ResourceUpdateService {
         // packaged files too. Matching files are copied into the managed version
         // locally instead of being needlessly downloaded.
         if (!active) {
-          const bundledBytes = readContainedFile(this.appResourcePath, item.path);
+          const bundledBytes = readAppResourceFile(this.appResourcePath, item.path);
           if (bundledBytes && bundledBytes.length === item.size && gitBlobSha(bundledBytes) === item.blobSha) {
             bundled.push({ ...item, sha256: sha256(bundledBytes) });
             continue;
