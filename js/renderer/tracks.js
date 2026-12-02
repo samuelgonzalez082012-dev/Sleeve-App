@@ -762,11 +762,7 @@
       }
       if (activeQueueIds.length) playTrackAt(playlist.findIndex(track => track.id === activeQueueIds[0]), true);
     });
-    const playlistTrackTable = albumDetail.querySelector('.playlist-track-table');
-    albumDetail.querySelectorAll('.playlist-track-row').forEach(row => {
-      const handle = row.querySelector('.playlist-track-drag-handle');
-      handle?.addEventListener('click', event => event.stopPropagation());
-      if (handle) setupReorderHandle(handle, row, playlistTrackTable, 'table', Number(row.dataset.trackId), activePlaylist);
+    albumDetail.querySelectorAll('.album-track-row').forEach(row => {
       row.draggable = true;
       row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
       row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
@@ -901,7 +897,11 @@
       }
       if (activeQueueIds.length) playTrackAt(libraryIndices.get(activeQueueIds[0]), true);
     });
-    albumDetail.querySelectorAll('.album-track-row').forEach(row => {
+    const playlistTrackTable = albumDetail.querySelector('.playlist-track-table');
+    albumDetail.querySelectorAll('.playlist-track-row').forEach(row => {
+      const handle = row.querySelector('.playlist-track-drag-handle');
+      handle?.addEventListener('click', event => event.stopPropagation());
+      if (handle) setupReorderHandle(handle, row, playlistTrackTable, 'table', Number(row.dataset.trackId), activePlaylist);
       row.draggable = true;
       row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
       row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
