@@ -351,7 +351,7 @@ class ResourceUpdateService {
       for (const item of changed) {
         const stagedItem = pendingByPath.get(item.path);
         if (stagedItem && stagedItem.blobSha === item.blobSha) {
-          const stagedBytes = readRegularFile(path.join(pendingRoot, item.path));
+          const stagedBytes = readContainedFile(pendingRoot, item.path);
           if (stagedBytes && stagedBytes.length === item.size && gitBlobSha(stagedBytes) === item.blobSha) continue;
         }
       }
@@ -376,7 +376,7 @@ class ResourceUpdateService {
           const stagedItem = pendingByPath.get(item.path);
           let bytes = null;
           if (stagedItem && stagedItem.blobSha === item.blobSha && pendingRoot) {
-            bytes = readRegularFile(path.join(pendingRoot, item.path));
+            bytes = readContainedFile(pendingRoot, item.path);
             if (bytes && gitBlobSha(bytes) !== item.blobSha) bytes = null;
           }
           if (!bytes) {
@@ -421,11 +421,12 @@ class ResourceUpdateService {
     if (!bytes) return null;
     let pointer;
     try { pointer = JSON.parse(bytes.toString('utf8')); } catch { return null; }
-    if (!pointer || pointer.schemaVersion !== 2 ||
-        !Array.isArray(pointer.files) || !Array.isArray(pointer.changed) ||
-        !Array.isArray(pointer.deleted) || !Array.isArray(pointer.bundled) || pointer.files.length > MAX_FILES ||
-        (kind === 'pending' && !/^stage-[a-f0-9-]{36}$/.test(pointer.stageDirectory || '')) ||
-        (kind === 'active' && !/^version-[a-f0-9-]{36}$/.test(pointer.versionDirectory || ''))) return null;
+    if (!pointer || pointer.schemaVersion !== 2 || !Array.isArray(pointer.files) ||
+        pointer.files.length > MAX_FILES + (kind === 'active' ? 1 : 0)) return null;
+    if (kind === 'pending' && (!Array.isArray(pointer.changed) || !Array.isArray(pointer.deleted) ||
+        !Array.isArray(pointer.bundled) || !/^stage-[a-f0-9-]{36}$/.test(pointer.stageDirectory || '') ||
+        !/^[a-f0-9]{40}$/i.test(pointer.commit || ''))) return null;
+    if (kind === 'active' && !/^version-[a-f0-9-]{36}$/.test(pointer.versionDirectory || '')) return null;
     const seen = new Set();
     for (const item of pointer.files) {
       if (!item || !getResourceType(item.path) || item.type !== getResourceType(item.path) || seen.has(item.path) ||
@@ -462,21 +463,30 @@ class ResourceUpdateService {
     fs.mkdirSync(versionPath);
     let committed = false;
     try {
-      const previous = this._readPointer(this.activePointerPath, 'active');
-      const previousRoot = previous ? path.join(versionRoot, previous.versionDirectory) : null;
+      let previous = this._readPointer(this.activePointerPath, 'active');
+      let previousRoot = previous ? path.join(versionRoot, previous.versionDirectory) : null;
+      let previousHealthy = !!previous;
+      const pendingChangedPaths = new Set(pending.changed.map((item) => item.path));
       if (previous) {
-        const stat = fs.lstatSync(previousRoot);
-        if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Active version directory is unsafe.');
-        for (const item of previous.files) {
-          const bytes = readContainedFile(previousRoot, item.path);
-          if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
-            // Generated renderer bundle is rebuilt below and is not a remote tree entry.
-            if (item.path === 'build/app-renderer.js') continue;
-            throw new Error('Active version failed integrity verification: ' + item.path);
+        let stat = null;
+        try { stat = fs.lstatSync(previousRoot); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
+        if (stat && (!stat.isDirectory() || stat.isSymbolicLink())) throw new Error('Active version directory is unsafe.');
+        if (!stat) { previousHealthy = false; previous = null; previousRoot = null; }
+        else {
+          for (const item of this._readPointer(this.activePointerPath, 'active').files) {
+            const bytes = readContainedFile(previousRoot, item.path);
+            if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
+              previousHealthy = false;
+              if (!pendingChangedPaths.has(item.path)) {
+                throw new Error('Active version failed integrity verification: ' + item.path);
+              }
+              continue;
+            }
+            const destination = path.join(versionPath, item.path);
+            ensureSafeDirectory(path.dirname(destination));
+            fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
           }
-          const destination = path.join(versionPath, item.path);
-          ensureSafeDirectory(path.dirname(destination));
-          fs.writeFileSync(destination, bytes, { flag: 'wx', mode: 0o600 });
         }
       }
       const removed = new Set(pending.deleted);
@@ -556,7 +566,7 @@ class ResourceUpdateService {
           size: bundle.length, sha256: sha256(bundle), blobSha: gitBlobSha(bundle)
         }])
       };
-      if (previous) atomicWrite(this.previousPointerPath, Buffer.from(JSON.stringify(previous, null, 2) + '\n'));
+      if (previous && previousHealthy) atomicWrite(this.previousPointerPath, Buffer.from(JSON.stringify(previous, null, 2) + '\n'));
       else fs.rmSync(this.previousPointerPath, { force: true });
       atomicWrite(this.activePointerPath, Buffer.from(JSON.stringify(activePointer, null, 2) + '\n'));
       committed = true;
@@ -588,7 +598,9 @@ class ResourceUpdateService {
     const pointer = this._readPointer(this.activePointerPath, 'active');
     if (!pointer) return new Map();
     const root = path.join(this.resourceDataPath, 'versions', pointer.versionDirectory);
-    const stat = fs.lstatSync(root);
+    let stat;
+    try { stat = fs.lstatSync(root); }
+    catch (error) { if (error.code === 'ENOENT') return new Map(); throw error; }
     if (!stat.isDirectory() || stat.isSymbolicLink()) return new Map();
     const result = new Map();
     for (const item of pointer.files) {
