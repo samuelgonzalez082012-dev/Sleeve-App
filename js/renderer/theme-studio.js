@@ -363,6 +363,10 @@
   }
 
   ensureThemeSettings();
+  // Register the saved theme palette before applying persisted settings.
+  // settings.js runs earlier in the bundle, so its first applySettings() call
+  // cannot resolve Theme Studio themes yet; reapply now that THEMES is ready.
+  applySettings();
   createThemePicker();
   buildStudioDialog();
   document.getElementById('themeStudioOpen')?.addEventListener('click', openStudio);
