@@ -38,7 +38,7 @@ function isSafeRelativePath(value) {
   return value.split('/').every((part) => {
     if (!part || part === '.' || part === '..' ||
         !/^[A-Za-z0-9](?:[A-Za-z0-9._ -]*[A-Za-z0-9_-])?$/.test(part)) return false;
-    return !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$/i.test(part);
+    return !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i.test(part);
   });
 }
 
@@ -95,6 +95,38 @@ function readRegularFile(filePath) {
     const stat = fs.lstatSync(filePath);
     if (!stat.isFile() || stat.isSymbolicLink()) return null;
     return fs.readFileSync(filePath);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function readContainedFile(root, relativePath) {
+  if (!isSafeRelativePath(relativePath)) return null;
+  let current = path.resolve(root);
+  try {
+    const rootStat = fs.lstatSync(current);
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) return null;
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  const parts = relativePath.split('/');
+  for (const part of parts.slice(0, -1)) {
+    current = path.join(current, part);
+    try {
+      const stat = fs.lstatSync(current);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) return null;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  const target = path.join(current, parts[parts.length - 1]);
+  try {
+    const stat = fs.lstatSync(target);
+    if (!stat.isFile() || stat.isSymbolicLink()) return null;
+    return fs.readFileSync(target);
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
@@ -290,7 +322,11 @@ class ResourceUpdateService {
       const bundled = [];
       for (const item of remote) {
         const installed = previousByPath.get(item.path);
-        if (installed && installed.blobSha === item.blobSha) continue;
+        if (installed && installed.blobSha === item.blobSha && active) {
+          const activeRoot = path.join(this.resourceDataPath, 'versions', active.versionDirectory);
+          const installedBytes = readContainedFile(activeRoot, item.path);
+          if (installedBytes && installedBytes.length === item.size && gitBlobSha(installedBytes) === item.blobSha) continue;
+        }
         // On first launch after the required bootstrap build, compare against the
         // packaged files too. Matching files are copied into the managed version
         // locally instead of being needlessly downloaded.
@@ -392,19 +428,22 @@ class ResourceUpdateService {
         (kind === 'active' && !/^version-[a-f0-9-]{36}$/.test(pointer.versionDirectory || ''))) return null;
     const seen = new Set();
     for (const item of pointer.files) {
-      if (!item || !getResourceType(item.path) || seen.has(item.path) ||
+      if (!item || !getResourceType(item.path) || item.type !== getResourceType(item.path) || seen.has(item.path) ||
           !/^[a-f0-9]{40}$/i.test(item.blobSha || '') ||
-          !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_FILE_BYTES) return null;
+          !Number.isSafeInteger(item.size) || item.size < 1 || item.size > MAX_FILE_BYTES ||
+          (kind === 'active' && !/^[a-f0-9]{64}$/i.test(item.sha256 || ''))) return null;
       seen.add(item.path);
     }
     if (kind === 'pending') {
       const prepared = new Set();
       for (const item of [...pointer.changed, ...pointer.bundled]) {
-        if (!item || !seen.has(item.path) || prepared.has(item.path) ||
+        const remoteItem = item && pointer.files.find((entry) => entry.path === item.path);
+        if (!item || !remoteItem || item.type !== remoteItem.type || item.size !== remoteItem.size ||
+            item.blobSha !== remoteItem.blobSha || prepared.has(item.path) ||
             !/^[a-f0-9]{64}$/i.test(item.sha256 || '')) return null;
         prepared.add(item.path);
       }
-      if (pointer.deleted.some((item) => typeof item !== 'string' || !isSafeRelativePath(item))) return null;
+      if (pointer.deleted.some((item) => typeof item !== 'string' || !getResourceType(item) || seen.has(item))) return null;
     }
     return pointer;
   }
@@ -429,7 +468,7 @@ class ResourceUpdateService {
         if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Active version directory is unsafe.');
         for (const item of previous.files) {
           const source = path.join(previousRoot, item.path);
-          const bytes = readRegularFile(source);
+          const bytes = readContainedFile(previousRoot, item.path);
           if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
             // Generated renderer bundle is rebuilt below and is not a remote tree entry.
             if (item.path === 'build/app-renderer.js') continue;
@@ -443,7 +482,7 @@ class ResourceUpdateService {
       const removed = new Set(pending.deleted);
       for (const item of pending.bundled) {
         const source = path.join(this.appResourcePath, item.path);
-        const bytes = readRegularFile(source);
+        const bytes = readContainedFile(this.appResourcePath, item.path);
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
             gitBlobSha(bytes) !== item.blobSha) {
           throw new Error('Packaged baseline file failed integrity verification: ' + item.path);
@@ -455,7 +494,7 @@ class ResourceUpdateService {
       }
       for (const item of pending.changed) {
         const source = path.join(stagePath, item.path);
-        const bytes = readRegularFile(source);
+        const bytes = readContainedFile(stagePath, item.path);
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
             gitBlobSha(bytes) !== item.blobSha) {
           throw new Error('Staged file failed integrity verification: ' + item.path);
@@ -556,7 +595,7 @@ class ResourceUpdateService {
     const result = new Map();
     for (const item of pointer.files) {
       const fullPath = path.join(root, item.path);
-      const bytes = readRegularFile(fullPath);
+      const bytes = readContainedFile(root, item.path);
       if (bytes && bytes.length === item.size && sha256(bytes) === item.sha256) result.set(item.path, fullPath);
     }
     return result;
