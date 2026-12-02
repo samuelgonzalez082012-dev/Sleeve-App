@@ -881,6 +881,7 @@
       });
       activePlaylist.sortByAlbumArtist = true;
       await dbPutPlaylist(activePlaylist);
+      queueIds = activePlaylist.trackIds.slice();
       if (activeQueueIds) activeQueueIds = activePlaylist.trackIds.slice();
       scheduleRender(searchInput.value);
     });
@@ -1470,7 +1471,10 @@ const titleVariants = [...new Set([
               pl.trackIds.splice(insertAt, 0, trackId);
               pl.sortByAlbumArtist = false;
               dbPutPlaylist(pl);
-              if (activeQueueIds) activeQueueIds = pl.trackIds.slice();
+              if (currentView.type === 'playlist' && currentView.id === pl.id){
+                queueIds = pl.trackIds.slice();
+                activeQueueIds = pl.trackIds.slice();
+              } else if (activeQueueIds) activeQueueIds = pl.trackIds.slice();
               scheduleRender(searchInput.value);
             }
           }
