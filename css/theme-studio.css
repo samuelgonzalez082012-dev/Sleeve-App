@@ -70,3 +70,17 @@ body.theme-light .play-btn { background:var(--accent-blue); color:#fff; }
 body.theme-light .play-btn:hover { background:var(--accent-blue-bright); color:#fff; }
 body.theme-light .transport .ctrl-btn { color:var(--text-dim); }
 body.theme-light .transport .ctrl-btn:hover { color:var(--text); }
+
+/* Theme Studio launch action */
+.theme-studio-launch {
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  width:100%; min-height:42px; margin-top:10px; padding:10px 14px;
+  color:#fff; font:600 12px var(--sans);
+  background:linear-gradient(115deg,var(--accent-blue),var(--accent-blue-bright));
+  border:1px solid color-mix(in srgb,var(--accent-blue-bright) 72%,white 28%);
+  border-radius:12px; box-shadow:0 7px 18px rgba(0,0,0,.18);
+  cursor:pointer; transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+}
+.theme-studio-launch::before { content:"✦"; font-size:14px; }
+.theme-studio-launch:hover { filter:brightness(1.12); transform:translateY(-1px); box-shadow:0 10px 24px rgba(0,0,0,.24); }
+.theme-studio-launch:focus-visible { outline:2px solid var(--accent-ice); outline-offset:3px; }
