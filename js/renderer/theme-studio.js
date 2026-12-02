@@ -45,6 +45,11 @@
       name: 'Aurora', description: 'Deep neutral glass with a vivid orchid-to-cyan atmosphere.',
       palette: { bg:'#11121c', bgSidebar:'#090b13', bgElevated:'#1c2030', bgElevated2:'#292e43', bgCard:'#171a29', bgCardHover:'#252b40', text:'#f3f4ff', textDim:'#b0b5d0', textDimmer:'#777f9e', accent:'#b28cff' },
       design: { font:'sans', heading:'rounded', radius:17, spacing:20, playback:'pill' }
+    },
+    kinetic: {
+      name: 'Kinetic', description: 'Modern graphite surfaces, crisp mint accents and clean rounded controls.',
+      palette: { bg:'#111820', bgSidebar:'#0b1118', bgElevated:'#1a2630', bgElevated2:'#243541', bgCard:'#16222b', bgCardHover:'#20313d', text:'#f1f7f6', textDim:'#a8bbb9', textDimmer:'#718985', accent:'#65e6c2' },
+      design: { font:'sans', heading:'sans', radius:18, spacing:21, playback:'pill' }
     }
   };
 
