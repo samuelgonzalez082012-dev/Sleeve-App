@@ -804,7 +804,7 @@
     } else if (current.status === 'active') {
       resourceUpdatesStatus.textContent = 'Managed Sleeve updates are active.';
     } else if (current.status === 'error') {
-      resourceUpdatesStatus.textContent = current.message || 'The resource update check failed. Please try again.';
+      resourceUpdatesStatus.textContent = current.message || 'The Sleeve update check failed. Please try again.';
     } else {
       resourceUpdatesStatus.textContent = 'No resource update check has been completed yet.';
     }
@@ -818,7 +818,7 @@
     } catch (error) {
       renderResourceUpdateStatus({
         status: 'error',
-        message: error && error.message ? error.message : 'Could not read resource update status.'
+        message: error && error.message ? error.message : 'Could not read Sleeve update status.'
       });
     }
   }
@@ -838,7 +838,7 @@
       } catch (error) {
         renderResourceUpdateStatus({
           status: 'error',
-          message: error && error.message ? error.message : 'Could not check for resource updates.'
+          message: error && error.message ? error.message : 'Could not check for Sleeve updates.'
         });
       } finally {
         resourceUpdatesCheckBtn.disabled = false;
