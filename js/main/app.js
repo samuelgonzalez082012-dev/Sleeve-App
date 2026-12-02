@@ -634,7 +634,12 @@ function createWindow () {
   // Prefer a complete, hash-verified managed page. The bundled page remains
   // the recovery target if the updated renderer fails its startup check.
   const bundledEntry = path.join(APP_ROOT, 'html', 'index.html');
-  const managedEntry = getResourceUpdateService().getActiveAppEntryPath();
+  // Development runs must use the checked-out source tree and freshly built
+  // renderer bundle. A managed production version can otherwise mask local
+  // renderer changes after running "npm start".
+  const managedEntry = app.isPackaged
+    ? getResourceUpdateService().getActiveAppEntryPath()
+    : null;
   let fallbackStarted = false;
   const fallbackToBundled = () => {
     if (!managedEntry || fallbackStarted || !mainWindow) return;
