@@ -910,7 +910,7 @@
       repositoryFileMeta.textContent = detail.path + ' · ' + formatResourceUpdateBytes(detail.size) +
         ' · Git blob ' + detail.blobSha + (detail.objectType === 'symlink' ? ' · symbolic-link entry' : '');
       repositoryFilePreview.textContent = detail.isText
-        ? detail.preview + (detail.previewTruncated ? '\\n\\n[Preview truncated at 64,000 characters. Download to inspect the complete file.]' : '')
+        ? detail.preview + (detail.previewTruncated ? '\n\n[Preview truncated at 64,000 characters. Download to inspect the complete file.]' : '')
         : 'This file is binary or larger than the inline preview limit. Download it to inspect its contents.';
       repositoryFileDownloadBtn.disabled = false;
     } catch (error) {
