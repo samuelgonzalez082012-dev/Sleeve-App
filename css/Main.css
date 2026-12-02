@@ -2451,3 +2451,21 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
   .sp-import-actions { flex-direction: column-reverse; }
   .sp-import-button { width: 100%; }
 }
+
+
+/* Track multi-selection and quick actions in detailed album/playlist tables */
+.track-selected{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 13%,var(--bg-card))!important}
+.track-selection-bar{position:fixed;z-index:10020;left:50%;bottom:calc(var(--player-height, 88px) + 18px);transform:translate(-50%,18px);display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line-bright);border-radius:14px;background:var(--bg-elevated);color:var(--text);box-shadow:0 12px 36px rgba(0,0,0,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s ease,transform .16s ease,visibility .16s ease}
+.track-selection-bar.visible{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0)}
+.track-selection-count{font-size:12px;font-weight:700;white-space:nowrap}
+.track-selection-bar button{border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg-elevated-2);color:var(--text);font:inherit;font-size:11px;cursor:pointer}
+.track-selection-bar .track-selection-add{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.track-selection-bar .track-selection-clear{width:28px;height:28px;padding:0;font-size:18px}
+.selected-playlist-menu{z-index:10030;max-height:min(60vh,420px);overflow:auto}
+.selected-playlist-option{text-align:left}
+.album-track-row{position:relative}
+.album-track-more{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--text-dim);font-size:21px;line-height:1;opacity:0;cursor:pointer}
+.album-track-row:hover .album-track-more,.album-track-more:focus-visible{opacity:1}
+.album-track-more:hover{background:var(--bg-elevated-2);color:var(--text)}
+.album-track-duration{padding-right:30px}
+@media(max-width:700px){.track-selection-bar{max-width:calc(100vw - 24px);gap:6px;padding:8px}.track-selection-count{font-size:10px}.album-track-more{opacity:1}}
