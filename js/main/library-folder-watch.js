@@ -87,6 +87,7 @@ function registerLibraryFolderWatch({ ipcMain, app, BrowserWindow }) {
           continue;
         }
         const signature = String(entry.size) + ':' + String(entry.mtimeMs);
+        if (known.get(key) === signature) continue;
         const current = pending.get(key);
         if (!current || current.signature !== signature) {
           pending.set(key, { signature, rounds: 0, entry });
