@@ -33,6 +33,12 @@ function loadManagedMainModule(fileName) {
     catch (error) {
       console.error('[Sleeve updater] Managed main module failed to load; rolling back:', fileName, error.message || error);
       try { resourceUpdateService.rollbackActiveUpdate(); } catch (_) {}
+      const previousPath = resourceUpdateService.getActiveMainModulePath(fileName);
+      if (previousPath) {
+        try { return require(previousPath); } catch (previousError) {
+          console.error('[Sleeve updater] Previous managed module also failed:', previousError.message || previousError);
+        }
+      }
     }
   }
   return require('./' + fileName.replace(/\.js$/i, ''));
@@ -635,13 +641,17 @@ function createWindow () {
     fallbackStarted = true;
     try {
       const rollback = getResourceUpdateService().rollbackActiveUpdate();
-      console.warn('[Sleeve resources] Managed page did not start; using bundled page:', rollback.status);
+      console.warn('[Sleeve updater] Managed startup failed; restarting with the previous version:', rollback.status);
+      // A process restart is required so externally loaded Electron main/preload
+      // modules are re-required from the rolled-back version, not kept in cache.
+      app.relaunch();
+      app.exit(0);
     } catch (error) {
-      console.error('[Sleeve resources] Could not roll back managed page:', error.message || error);
+      console.error('[Sleeve updater] Could not roll back managed startup:', error.message || error);
+      mainWindow.loadFile(bundledEntry).catch((loadError) => {
+        console.error('[Sleeve] Bundled page failed to load:', loadError.message || loadError);
+      });
     }
-    mainWindow.loadFile(bundledEntry).catch((error) => {
-      console.error('[Sleeve] Bundled page failed to load:', error.message || error);
-    });
   };
 
   if (managedEntry) {
