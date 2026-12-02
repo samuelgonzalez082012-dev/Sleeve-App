@@ -740,6 +740,7 @@
             <span class="album-track-year">${escapeHtml(t.year || '—')}</span>
             <span class="album-track-genre">${escapeHtml(t.genre || '—')}</span>
             <span class="album-track-duration">${t.duration ? formatTime(t.duration) : '--:--'}</span>
+            <button class="album-track-more" type="button" title="More options" aria-label="More options">…</button>
           </div>`;
         }).join('')}
       </section>`;
@@ -761,10 +762,18 @@
       }
       if (activeQueueIds.length) playTrackAt(playlist.findIndex(track => track.id === activeQueueIds[0]), true);
     });
-    albumDetail.querySelectorAll('.album-track-row').forEach(row => row.addEventListener('click', () => {
-      activeQueueIds = albumTracks.map(track => track.id);
-      playTrackAt(playlist.findIndex(track => track.id === Number(row.dataset.trackId)), true);
-    }));
+    albumDetail.querySelectorAll('.album-track-row').forEach(row => {
+      row.draggable = true;
+      row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
+      row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
+      row.addEventListener('click', event => {
+        if (event.target.closest('.album-track-more')) return;
+        const id = Number(row.dataset.trackId);
+        if (handleTrackSelectionClick(id, event, row)) return;
+        activeQueueIds = albumTracks.map(track => track.id);
+        playTrackAt(playlist.findIndex(track => track.id === id), true);
+      });
+    });
   }
 
   function renderPlaylistDetail(activePlaylist, visible){
@@ -822,6 +831,7 @@
           <span class="album-track-year">${escapeHtml(t.year || '—')}</span>
           <span class="album-track-genre">${escapeHtml(t.genre || '—')}</span>
           <span class="album-track-duration">${t.duration ? formatTime(t.duration) : '--:--'}</span>
+          <button class="album-track-more" type="button" title="More options" aria-label="More options">…</button>
         </div>`;
         }).join('')}
       </section>`;
@@ -858,10 +868,18 @@
       }
       if (activeQueueIds.length) playTrackAt(libraryIndices.get(activeQueueIds[0]), true);
     });
-    albumDetail.querySelectorAll('.album-track-row').forEach(row => row.addEventListener('click', () => {
-      activeQueueIds = playlistTracks.map(track => track.id);
-      playTrackAt(libraryIndices.get(Number(row.dataset.trackId)), true);
-    }));
+    albumDetail.querySelectorAll('.album-track-row').forEach(row => {
+      row.draggable = true;
+      row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
+      row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
+      row.addEventListener('click', event => {
+        if (event.target.closest('.album-track-more')) return;
+        const id = Number(row.dataset.trackId);
+        if (handleTrackSelectionClick(id, event, row)) return;
+        activeQueueIds = playlistTracks.map(track => track.id);
+        playTrackAt(libraryIndices.get(id), true);
+      });
+    });
   }
 
   fileInput.addEventListener('change', (e) => {
