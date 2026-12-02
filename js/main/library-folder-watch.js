@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.oga', '.m4a', '.aac', '.flac', '.wma', '.opus', '.aiff', '.aif', '.amr', '.mid', '.midi']);
 const POLL_INTERVAL_MS = 3000;
@@ -44,12 +45,23 @@ async function scanFolder(root) {
   return files;
 }
 
+function hashFile(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', chunk => hash.update(chunk));
+    stream.on('error', reject);
+    stream.on('end', () => resolve(hash.digest('hex')));
+  });
+}
+
 function registerLibraryFolderWatch({ ipcMain, app, BrowserWindow }) {
   const { dialog } = require('electron');
   const stateFile = path.join(app.getPath('userData'), 'library-folder-watch.json');
   let folderPath = '';
   let enabled = false;
   let excludedPaths = new Set();
+  let excludedHashes = new Set();
   let timer = null;
   let scanning = false;
   let pending = new Map();
@@ -58,7 +70,7 @@ function registerLibraryFolderWatch({ ipcMain, app, BrowserWindow }) {
   function saveState() {
     try {
       fs.mkdirSync(path.dirname(stateFile), { recursive: true });
-      fs.writeFileSync(stateFile, JSON.stringify({ folderPath, enabled, excludedPaths: Array.from(excludedPaths) }, null, 2), 'utf8');
+      fs.writeFileSync(stateFile, JSON.stringify({ folderPath, enabled, excludedPaths: Array.from(excludedPaths), excludedHashes: Array.from(excludedHashes) }, null, 2), 'utf8');
     } catch (error) {
       console.warn('[Sleeve library folder] Could not save watch settings:', error.message);
     }
@@ -96,9 +108,19 @@ function registerLibraryFolderWatch({ ipcMain, app, BrowserWindow }) {
         current.rounds += 1;
         current.entry = entry;
         if (current.rounds >= STABLE_ROUNDS_REQUIRED) {
-          discovered.push(entry);
           pending.delete(key);
           known.set(key, signature);
+          try {
+            const digest = await hashFile(entry.path);
+            if (excludedHashes.has(digest)) {
+              excludedPaths.add(key);
+              saveState();
+              continue;
+            }
+          } catch (_) {
+            continue;
+          }
+          discovered.push(entry);
         }
       }
       for (const key of pending.keys()) if (!present.has(key)) pending.delete(key);
@@ -135,6 +157,7 @@ function registerLibraryFolderWatch({ ipcMain, app, BrowserWindow }) {
   try {
     const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     if (Array.isArray(saved.excludedPaths)) excludedPaths = new Set(saved.excludedPaths.map(normalizePath));
+    if (Array.isArray(saved.excludedHashes)) excludedHashes = new Set(saved.excludedHashes.filter(value => typeof value === 'string'));
     if (saved.enabled && typeof saved.folderPath === 'string' && saved.folderPath) {
       void start(saved.folderPath).catch(error => {
         enabled = false;
@@ -171,6 +194,10 @@ function registerLibraryFolderWatch({ ipcMain, app, BrowserWindow }) {
     if (!isInside(folderPath, resolved)) return { excluded: false };
     excludedPaths.add(normalizePath(resolved));
     pending.delete(normalizePath(resolved));
+    try {
+      const stat = await fs.promises.stat(resolved);
+      if (stat.isFile() && stat.size > 0 && stat.size <= MAX_FILE_BYTES) excludedHashes.add(await hashFile(resolved));
+    } catch (_) {}
     saveState();
     return { excluded: true };
   });
