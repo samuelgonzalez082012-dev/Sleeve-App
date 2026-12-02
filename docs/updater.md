@@ -17,6 +17,12 @@ directory. It does not consume a generated manifest or a committed renderer bund
 
 The bundled `js/main/app.js` and `js/main/updates.js` are the bootstrap/recovery boundary and are deliberately not remotely replaceable. Updating that boundary requires a new packaged build.
 
+## Repository file browser
+
+Settings also includes a read-only repository browser. It lists every Git blob in the configured repository tree, including files outside the application updater allowlist such as the bundled bootstrap, updater implementation, package metadata, workflow files and binary assets. Selecting a file fetches it from the immutable commit URL and verifies its Git blob SHA-1 before showing a UTF-8 text preview (when practical) or enabling a native Save dialog download.
+
+Repository browsing is deliberately separate from update staging and activation. Browsed files are never copied into the managed application version or executed. Symlink entries are exposed as their Git blob contents; submodules are not files and are not included. GitHub's per-file size ceiling applies to downloads.
+
 ## Transaction model
 
 1. Resolve the current Git commit and complete recursive tree from GitHub.
