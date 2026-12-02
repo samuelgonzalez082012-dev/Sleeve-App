@@ -331,7 +331,7 @@ class ResourceUpdateService {
         // packaged files too. Matching files are copied into the managed version
         // locally instead of being needlessly downloaded.
         if (!active) {
-          const bundledBytes = readRegularFile(path.join(this.appResourcePath, item.path));
+          const bundledBytes = readContainedFile(this.appResourcePath, item.path);
           if (bundledBytes && bundledBytes.length === item.size && gitBlobSha(bundledBytes) === item.blobSha) {
             bundled.push({ ...item, sha256: sha256(bundledBytes) });
             continue;
@@ -443,7 +443,8 @@ class ResourceUpdateService {
             !/^[a-f0-9]{64}$/i.test(item.sha256 || '')) return null;
         prepared.add(item.path);
       }
-      if (pointer.deleted.some((item) => typeof item !== 'string' || !getResourceType(item) || seen.has(item))) return null;
+      if (pointer.deleted.some((item) => typeof item !== 'string' || !getResourceType(item) ||
+          item === 'build/app-renderer.js' || seen.has(item))) return null;
     }
     return pointer;
   }
@@ -467,7 +468,6 @@ class ResourceUpdateService {
         const stat = fs.lstatSync(previousRoot);
         if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Active version directory is unsafe.');
         for (const item of previous.files) {
-          const source = path.join(previousRoot, item.path);
           const bytes = readContainedFile(previousRoot, item.path);
           if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256) {
             // Generated renderer bundle is rebuilt below and is not a remote tree entry.
@@ -481,7 +481,6 @@ class ResourceUpdateService {
       }
       const removed = new Set(pending.deleted);
       for (const item of pending.bundled) {
-        const source = path.join(this.appResourcePath, item.path);
         const bytes = readContainedFile(this.appResourcePath, item.path);
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
             gitBlobSha(bytes) !== item.blobSha) {
@@ -493,7 +492,6 @@ class ResourceUpdateService {
         removed.delete(item.path);
       }
       for (const item of pending.changed) {
-        const source = path.join(stagePath, item.path);
         const bytes = readContainedFile(stagePath, item.path);
         if (!bytes || bytes.length !== item.size || sha256(bytes) !== item.sha256 ||
             gitBlobSha(bytes) !== item.blobSha) {

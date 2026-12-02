@@ -86,6 +86,20 @@ test('activates renderer bundle and external Electron modules from a writable ve
   assert.deepEqual(fs.readFileSync(active.get('css/Main.css')), files['css/Main.css']);
 });
 
+test('re-downloads an active file if its local bytes no longer match the recorded Git object', async (t) => {
+  const { service, downloads, userDataPath } = fixture(t);
+  await service.checkForUpdates();
+  service.applyPendingUpdates();
+  const active = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resources', 'active.json'), 'utf8'));
+  const activeFile = path.join(userDataPath, 'resources', 'versions', active.versionDirectory, 'css/Main.css');
+  fs.writeFileSync(activeFile, 'tampered local copy');
+  const before = downloads.length;
+  const result = await service.checkForUpdates();
+  assert.equal(result.status, 'staged');
+  assert.equal(result.fileCount, 1);
+  assert.equal(downloads.length, before + 1);
+});
+
 test('detects repository deletions only for previously managed files and preserves unrelated user files', async (t) => {
   const { service, files, userDataPath } = fixture(t);
   await service.checkForUpdates();
