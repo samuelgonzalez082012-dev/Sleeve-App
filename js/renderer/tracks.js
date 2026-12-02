@@ -785,20 +785,14 @@
     const playlistTrackNumbers = new Map(playlistTracks.map((track, index) => [track.id, index + 1]));
     const visibleTracks = visible.map(({ t }) => t);
 
-    const visibleTrackMarkup = visibleTracks.map((t, index) => {
+    const visibleTrackMarkup = visibleTracks.map(t => {
       const artist = (t.artist || '').trim() || 'Unknown Artist';
       const album = (t.album || '').trim() || 'Unknown Album';
-      const previous = index > 0 ? visibleTracks[index - 1] : null;
-      const previousArtist = previous ? ((previous.artist || '').trim() || 'Unknown Artist') : null;
-      const previousAlbum = previous ? ((previous.album || '').trim() || 'Unknown Album') : null;
-      // Keep the playlist as one continuous list. The sort action still groups
-      // tracks by artist and album, but the section headings stay hidden.
-      const groupLabels = '';
       const albumArt = albumThumbs.get(albumKey(artist, album));
       const trackArt = t.thumbUrl
         ? (t.thumbKind === 'video' ? '<video src="' + escapeHtml(t.thumbUrl) + '" muted loop autoplay playsinline preload="metadata"></video>' : '<img src="' + escapeHtml(t.thumbUrl) + '" loading="lazy" decoding="async" alt="">')
         : (albumArt ? albumArtMarkup(albumArt, t.title) : iconFor(t.kind));
-      return groupLabels + '<div class="album-track-row playlist-track-row' + (libraryIndices.get(t.id) === currentIndex ? ' active' : '') + '" data-track-id="' + t.id + '">'
+      return '<div class="album-track-row playlist-track-row' + (libraryIndices.get(t.id) === currentIndex ? ' active' : '') + '" data-track-id="' + t.id + '">'
         + '<button class="playlist-track-drag-handle" type="button" title="Drag to reorder" aria-label="Drag to reorder">☷</button>'
         + '<span class="playlist-track-cover" aria-hidden="true">' + trackArt + '</span>'
         + '<span class="album-track-num">' + playlistTrackNumbers.get(t.id) + '</span>'
