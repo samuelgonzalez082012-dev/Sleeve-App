@@ -16,7 +16,7 @@ new vm.Script(source, { filename: 'theme-studio.js' });
 
 const expectedThemes = [
   'obsidian', 'atelier', 'afterhours', 'nocturne',
-  'lucent', 'analog', 'evergreen', 'aurora'
+  'lucent', 'analog', 'evergreen', 'aurora', 'kinetic'
 ];
 for (const id of expectedThemes) {
   assert.match(source, new RegExp('^    ' + id + ':', 'm'), 'missing built-in theme ' + id);
