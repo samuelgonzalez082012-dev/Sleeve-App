@@ -791,10 +791,9 @@
       const previous = index > 0 ? visibleTracks[index - 1] : null;
       const previousArtist = previous ? ((previous.artist || '').trim() || 'Unknown Artist') : null;
       const previousAlbum = previous ? ((previous.album || '').trim() || 'Unknown Album') : null;
-      const groupLabels = activePlaylist.sortByAlbumArtist
-        ? (artist !== previousArtist ? '<div class="playlist-track-group-label artist">' + escapeHtml(artist) + '</div>' : '')
-          + (artist !== previousArtist || album !== previousAlbum ? '<div class="playlist-track-group-label album">' + escapeHtml(album) + '</div>' : '')
-        : '';
+      // Keep the playlist as one continuous list. The sort action still groups
+      // tracks by artist and album, but the section headings stay hidden.
+      const groupLabels = '';
       const albumArt = albumThumbs.get(albumKey(artist, album));
       const trackArt = t.thumbUrl
         ? (t.thumbKind === 'video' ? '<video src="' + escapeHtml(t.thumbUrl) + '" muted loop autoplay playsinline preload="metadata"></video>' : '<img src="' + escapeHtml(t.thumbUrl) + '" loading="lazy" decoding="async" alt="">')
