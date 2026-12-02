@@ -143,7 +143,7 @@ function readAppResourceFile(root, relativePath) {
   if (rootStat.isDirectory()) return readContainedFile(resolvedRoot, relativePath);
   // In packaged Electron builds app.getAppPath() commonly resolves to app.asar.
   // Electron's fs patch exposes archive members as virtual paths below that file.
-  if (rootStat.isFile() && /\\.asar$/i.test(resolvedRoot)) {
+  if (rootStat.isFile() && /\.asar$/i.test(resolvedRoot)) {
     return readRegularFile(path.join(resolvedRoot, relativePath));
   }
   return null;
@@ -483,6 +483,7 @@ class ResourceUpdateService {
       let previousRoot = previous ? path.join(versionRoot, previous.versionDirectory) : null;
       let previousHealthy = !!previous;
       const pendingChangedPaths = new Set(pending.changed.map((item) => item.path));
+      const pendingDeletedPaths = new Set(pending.deleted);
       if (previous) {
         let stat = null;
         try { stat = fs.lstatSync(previousRoot); }
@@ -496,7 +497,8 @@ class ResourceUpdateService {
               previousHealthy = false;
               // The renderer bundle is always regenerated from the version's
               // checked-in source files, so a missing bundle is recoverable.
-              if (item.path === 'build/app-renderer.js' || pendingChangedPaths.has(item.path)) continue;
+              if (item.path === 'build/app-renderer.js' || pendingChangedPaths.has(item.path) ||
+                  pendingDeletedPaths.has(item.path)) continue;
               throw new Error('Active version failed integrity verification: ' + item.path);
             }
             const destination = path.join(versionPath, item.path);

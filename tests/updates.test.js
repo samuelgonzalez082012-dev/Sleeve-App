@@ -98,6 +98,8 @@ test('re-downloads an active file if its local bytes no longer match the recorde
   assert.equal(result.status, 'staged');
   assert.equal(result.fileCount, 1);
   assert.equal(downloads.length, before + 1);
+  service.applyPendingUpdates();
+  assert.deepEqual(fs.readFileSync(service.getActiveResourcePaths().get('css/Main.css')), files['css/Main.css']);
 });
 
 test('detects repository deletions only for previously managed files and preserves unrelated user files', async (t) => {
