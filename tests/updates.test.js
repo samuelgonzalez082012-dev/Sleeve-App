@@ -56,6 +56,30 @@ function fixture(t, content = {}) {
   return { service, files, downloads, userDataPath, snapshot };
 }
 
+test('repository browser lists, inspects and downloads files outside the updater allowlist', async (t) => {
+  const extra = {
+    'js/main/app.js': Buffer.from('module.exports = "bootstrap";'),
+    'js/main/updates.js': Buffer.from('module.exports = "updater";'),
+    'package.json': Buffer.from('{"name":"sleeve"}'),
+    'assets/example.bin': Buffer.from([0, 1, 2, 255])
+  };
+  const { service, files } = fixture(t, extra);
+  const listing = await service.listRepositoryFiles();
+  assert.equal(listing.fileCount, Object.keys(files).length);
+  assert.ok(listing.files.some((item) => item.path === 'js/main/app.js' && !item.updateSupported));
+  assert.ok(listing.files.some((item) => item.path === 'js/main/updates.js' && !item.updateSupported));
+  assert.ok(listing.files.some((item) => item.path === 'assets/example.bin' && item.downloadable));
+
+  const inspected = await service.inspectRepositoryFile('js/main/app.js');
+  assert.equal(inspected.isText, true);
+  assert.equal(inspected.preview, 'module.exports = "bootstrap";');
+  const binary = await service.inspectRepositoryFile('assets/example.bin');
+  assert.equal(binary.isText, false);
+  const downloaded = await service.downloadRepositoryFile('assets/example.bin');
+  assert.deepEqual(downloaded.bytes, extra['assets/example.bin']);
+  await assert.rejects(service.inspectRepositoryFile('../outside.txt'), /unavailable/);
+});
+
 test('automatic check preferences persist', (t) => {
   const { service, userDataPath, appResourcePath } = fixture(t);
   assert.deepEqual(service.getPreferences(), { automaticChecks: false });
