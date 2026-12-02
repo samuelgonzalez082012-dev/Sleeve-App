@@ -762,7 +762,11 @@
       }
       if (activeQueueIds.length) playTrackAt(playlist.findIndex(track => track.id === activeQueueIds[0]), true);
     });
-    albumDetail.querySelectorAll('.album-track-row').forEach(row => {
+    const playlistTrackTable = albumDetail.querySelector('.playlist-track-table');
+    albumDetail.querySelectorAll('.playlist-track-row').forEach(row => {
+      const handle = row.querySelector('.playlist-track-drag-handle');
+      handle?.addEventListener('click', event => event.stopPropagation());
+      if (handle) setupReorderHandle(handle, row, playlistTrackTable, 'table', Number(row.dataset.trackId), activePlaylist);
       row.draggable = true;
       row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
       row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
@@ -784,6 +788,32 @@
       .filter(Boolean);
     const playlistTrackNumbers = new Map(playlistTracks.map((track, index) => [track.id, index + 1]));
     const visibleTracks = visible.map(({ t }) => t);
+
+    const visibleTrackMarkup = visibleTracks.map((t, index) => {
+      const artist = (t.artist || '').trim() || 'Unknown Artist';
+      const album = (t.album || '').trim() || 'Unknown Album';
+      const previous = index > 0 ? visibleTracks[index - 1] : null;
+      const previousArtist = previous ? ((previous.artist || '').trim() || 'Unknown Artist') : null;
+      const previousAlbum = previous ? ((previous.album || '').trim() || 'Unknown Album') : null;
+      const groupLabels = activePlaylist.sortByAlbumArtist
+        ? (artist !== previousArtist ? '<div class="playlist-track-group-label artist">' + escapeHtml(artist) + '</div>' : '')
+          + (artist !== previousArtist || album !== previousAlbum ? '<div class="playlist-track-group-label album">' + escapeHtml(album) + '</div>' : '')
+        : '';
+      const albumArt = albumThumbs.get(albumKey(artist, album));
+      const trackArt = t.thumbUrl
+        ? (t.thumbKind === 'video' ? '<video src="' + escapeHtml(t.thumbUrl) + '" muted loop autoplay playsinline preload="metadata"></video>' : '<img src="' + escapeHtml(t.thumbUrl) + '" loading="lazy" decoding="async" alt="">')
+        : (albumArt ? albumArtMarkup(albumArt, t.title) : iconFor(t.kind));
+      return groupLabels + '<div class="album-track-row playlist-track-row' + (libraryIndices.get(t.id) === currentIndex ? ' active' : '') + '" data-track-id="' + t.id + '">'
+        + '<button class="playlist-track-drag-handle" type="button" title="Drag to reorder" aria-label="Drag to reorder">☷</button>'
+        + '<span class="playlist-track-cover" aria-hidden="true">' + trackArt + '</span>'
+        + '<span class="album-track-num">' + playlistTrackNumbers.get(t.id) + '</span>'
+        + '<span class="album-track-title" title="' + escapeHtml(t.title) + '">' + escapeHtml(t.title) + '</span>'
+        + '<span class="album-track-artist">' + escapeHtml(t.artist || '—') + '</span>'
+        + '<span class="album-track-year">' + escapeHtml(t.year || '—') + '</span>'
+        + '<span class="album-track-genre">' + escapeHtml(t.genre || '—') + '</span>'
+        + '<span class="album-track-duration">' + (t.duration ? formatTime(t.duration) : '--:--') + '</span>'
+        + '<button class="album-track-more" type="button" title="More options" aria-label="More options">…</button></div>';
+    }).join('');
     const totalDuration = playlistTracks.reduce((sum, track) => sum + (track.duration || 0), 0);
     const meta = [`${playlistTracks.length} track${playlistTracks.length === 1 ? '' : 's'}`, totalDuration ? formatTime(totalDuration) : 'Runtime pending']
       .join('  •  ');
@@ -816,24 +846,10 @@
           </div>
         </div>
       </section>
+      <div class="playlist-sort-controls"><button class="playlist-sort-album-artist" type="button">Sort by album and artist</button><span>Artists A–Z, then albums A–Z</span></div>
       <section class="album-track-table playlist-track-table" aria-label="Playlist tracks">
-        <div class="album-track-header playlist-track-header"><span aria-hidden="true"></span><span>#</span><span>Title</span><span>Artist</span><span>Year</span><span>Genre</span><span>Time</span></div>
-        ${visibleTracks.map(t => {
-          const albumArt = albumThumbs.get(albumKey((t.artist || '').trim() || 'Unknown Artist', (t.album || '').trim() || 'Unknown Album'));
-          const trackArt = t.thumbUrl
-            ? (t.thumbKind === 'video' ? `<video src="${t.thumbUrl}" muted loop autoplay playsinline preload="metadata"></video>` : `<img src="${t.thumbUrl}" loading="lazy" decoding="async" alt="">`)
-            : (albumArt ? albumArtMarkup(albumArt, t.title) : iconFor(t.kind));
-          return `<div class="album-track-row playlist-track-row${libraryIndices.get(t.id) === currentIndex ? ' active' : ''}" data-track-id="${t.id}">
-          <span class="playlist-track-cover" aria-hidden="true">${trackArt}</span>
-          <span class="album-track-num">${playlistTrackNumbers.get(t.id)}</span>
-          <span class="album-track-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
-          <span class="album-track-artist">${escapeHtml(t.artist || '—')}</span>
-          <span class="album-track-year">${escapeHtml(t.year || '—')}</span>
-          <span class="album-track-genre">${escapeHtml(t.genre || '—')}</span>
-          <span class="album-track-duration">${t.duration ? formatTime(t.duration) : '--:--'}</span>
-          <button class="album-track-more" type="button" title="More options" aria-label="More options">…</button>
-        </div>`;
-        }).join('')}
+        <div class="album-track-header playlist-track-header"><span aria-hidden="true"></span><span aria-hidden="true"></span><span>#</span><span>Title</span><span>Artist</span><span>Year</span><span>Genre</span><span>Time</span></div>
+        ${visibleTrackMarkup}
       </section>`;
 
     const playlistHero = albumDetail.querySelector('.album-detail-hero.spotify-playlist-artwork-enabled');
@@ -855,6 +871,23 @@
       }, { once: true });
       if (playlistBackdrop.complete && playlistBackdrop.naturalWidth) applyPlaylistPalette();
     }
+
+    albumDetail.querySelector('.playlist-sort-album-artist').addEventListener('click', async () => {
+      const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+      activePlaylist.trackIds.sort((leftId, rightId) => {
+        const left = tracksById.get(leftId), right = tracksById.get(rightId);
+        if (!left || !right) return left ? -1 : right ? 1 : 0;
+        const artistOrder = collator.compare((left.artist || '').trim() || 'Unknown Artist', (right.artist || '').trim() || 'Unknown Artist');
+        if (artistOrder) return artistOrder;
+        const albumOrder = collator.compare((left.album || '').trim() || 'Unknown Album', (right.album || '').trim() || 'Unknown Album');
+        if (albumOrder) return albumOrder;
+        return (left.trackNum || Number.MAX_SAFE_INTEGER) - (right.trackNum || Number.MAX_SAFE_INTEGER) || collator.compare(left.title || '', right.title || '');
+      });
+      activePlaylist.sortByAlbumArtist = true;
+      await dbPutPlaylist(activePlaylist);
+      if (activeQueueIds) activeQueueIds = activePlaylist.trackIds.slice();
+      scheduleRender(searchInput.value);
+    });
     albumDetail.querySelector('.album-detail-art').addEventListener('click', () => openPlaylistThumbPicker(activePlaylist));
     albumDetail.querySelector('.album-detail-play').addEventListener('click', () => {
       activeQueueIds = playlistTracks.map(track => track.id);
@@ -1349,7 +1382,7 @@ const titleVariants = [...new Set([
       el.classList.add('dragging');
 
       let indicator = null;
-      if (mode === 'list'){
+      if (mode === 'list' || mode === 'table'){
         indicator = document.createElement('div');
         indicator.className = 'reorder-line';
         container.appendChild(indicator);
@@ -1378,7 +1411,7 @@ const titleVariants = [...new Set([
       function itemFromPoint(x, y){
         const under = document.elementFromPoint(x, y);
         if (!under) return null;
-        const sel = mode === 'list' ? '.track-item' : '.card';
+        const sel = mode === 'list' ? '.track-item' : (mode === 'table' ? '.playlist-track-row' : '.card');
         const found = under.closest(sel);
         return (found && container.contains(found)) ? found : null;
       }
@@ -1387,7 +1420,7 @@ const titleVariants = [...new Set([
         const itemEl = itemFromPoint(ev.clientX, ev.clientY);
         if (itemEl && itemEl !== el){
           currentTarget = itemEl;
-          if (mode === 'list'){
+          if (mode === 'list' || mode === 'table'){
             const rect = itemEl.getBoundingClientRect();
             const isTop = ev.clientY < rect.top + rect.height / 2;
             currentPos = isTop ? 'top' : 'bottom';
@@ -1433,8 +1466,9 @@ const titleVariants = [...new Set([
               pl.trackIds.splice(fromIdx, 1);
               toIdx = pl.trackIds.indexOf(toId);
               let insertAt = toIdx;
-              if (mode === 'list' && currentPos === 'bottom') insertAt = toIdx + 1;
+              if ((mode === 'list' || mode === 'table') && currentPos === 'bottom') insertAt = toIdx + 1;
               pl.trackIds.splice(insertAt, 0, trackId);
+              pl.sortByAlbumArtist = false;
               dbPutPlaylist(pl);
               if (activeQueueIds) activeQueueIds = pl.trackIds.slice();
               scheduleRender(searchInput.value);
