@@ -981,7 +981,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
                   ? `<p class="artist-profile-muted">${escapeHtml(profileState.error || 'Artist details are unavailable right now.')}</p><button class="artist-profile-inline-action" type="button" data-profile-retry>Retry metadata lookup</button>`
                   : profileState.status === 'empty'
                     ? '<p class="artist-profile-muted">No matching verified MusicBrainz artist profile was found. Sleeve will not guess profile details.</p>'
-                    : `<div class="artist-profile-facts">${profileState.status === 'stale' ? '<p class="artist-profile-muted">Showing saved profile details while offline. Reconnect and refresh to update them.</p>' : ''}${profileData.country ? `<span><strong>Country</strong>${escapeHtml(profileData.country)}</span>` : ''}${profileData.origin ? `<span><strong>Origin</strong>${escapeHtml(profileData.origin)}</span>` : ''}</div>${profileData.biography ? `<p class="artist-profile-biography">${escapeHtml(profileData.biography)}</p>${profileData.biographyUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.biographyUrl)}" target="_blank" rel="noopener noreferrer">Biography source · Wikipedia</a>` : ''}` : '<p class="artist-profile-muted">No linked biography is available for this artist. Verified location and timeline details are shown when available.</p>'}${currentView.artist ? `<a class="artist-profile-source" href="https://open.spotify.com/search/${encodeURIComponent(currentView.artist)}" target="_blank" rel="noopener noreferrer">Find artist on Spotify</a>` : ''}`}
+                    : `<div class="artist-profile-facts">${profileState.status === 'stale' ? '<p class="artist-profile-muted">Showing saved profile details while offline. Reconnect and refresh to update them.</p>' : ''}${profileData.country ? `<span><strong>Country</strong>${escapeHtml(profileData.country)}</span>` : ''}${profileData.origin ? `<span><strong>Origin</strong>${escapeHtml(profileData.origin)}</span>` : ''}</div>${profileData.biography ? `<p class="artist-profile-biography">${escapeHtml(profileData.biography)}</p>${profileData.biographyUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.biographyUrl)}" target="_blank" rel="noopener noreferrer">Biography source · Wikipedia</a>` : ''}` : '<p class="artist-profile-muted">No linked biography is available for this artist. Verified location and timeline details are shown when available.</p>'}${currentView.artist ? `<a class="artist-profile-source" href="https://open.spotify.com/search/${encodeURIComponent(currentView.artist)}" data-open-spotify-artist target="_blank" rel="noopener noreferrer">Find artist on Spotify</a>` : ''}`}
           </section>
           <section class="artist-profile-panel">
             <div class="artist-profile-panel-heading">Genres in your library</div>
@@ -1002,8 +1002,8 @@ async function deleteAllDetectedDuplicateCopies(button) {
             <div class="artist-profile-panel-heading">Similar artists</div>
             ${(profileState.status === 'loaded' || profileState.status === 'stale') && profileData.similarArtists && profileData.similarArtists.length
               ? `<div class="artist-profile-similar-list">${profileData.similarArtists.map(artist => {
-                  const inLibrary = getArtists().some(item => normalizeArtistCredit(item.name) === normalizeArtistCredit(artist.name));
-                  return `<button class="artist-profile-similar-artist" type="button" data-similar-artist="${escapeHtml(artist.name)}" data-similar-url="${escapeHtml(artist.musicBrainzUrl)}"><span>${escapeHtml(artist.name)}</span><small>${inLibrary ? 'In your library' : 'MusicBrainz artist'}</small></button>`;
+                  const spotifyUrl = `https://open.spotify.com/search/${encodeURIComponent(artist.name)}`;
+                  return `<button class="artist-profile-similar-artist" type="button" data-similar-artist="${escapeHtml(artist.name)}" data-similar-url="${escapeHtml(spotifyUrl)}"><span>${escapeHtml(artist.name)}</span><small>Spotify</small></button>`;
                 }).join('')}</div><p class="artist-profile-muted artist-profile-provider-note">Recommendations from ListenBrainz</p>`
               : profileState.status === 'loading' || profileState.status === 'searching'
                 ? '<p class="artist-profile-muted">Finding related artists…</p>'
@@ -1099,21 +1099,19 @@ async function deleteAllDetectedDuplicateCopies(button) {
         });
         timelineContainer.querySelectorAll('.artist-timeline-release-art img').forEach(image => image.addEventListener('error', () => { image.hidden = true; }, { once: true }));
       }
-      profile.querySelectorAll('[data-similar-artist]').forEach(button => {
-        button.addEventListener('click', async () => {
-          const similarName = button.dataset.similarArtist || '';
-          const localArtist = getArtists().find(item => normalizeArtistCredit(item.name) === normalizeArtistCredit(similarName));
-          if (localArtist) {
-            currentView = { type: 'artistAlbums', artist: localArtist.name };
-            scheduleRender(searchInput.value);
-            return;
-          }
-          const url = button.dataset.similarUrl || '';
-          if (url && window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
-            try { await window.electronAPI.findMusicOpenUrl(url); }
-            catch (error) { console.warn('Could not open similar artist:', error); }
-          }
+      const openSpotifyExternally = async url => {
+        if (!url || !window.electronAPI || typeof window.electronAPI.findMusicOpenUrl !== 'function') return;
+        try { await window.electronAPI.findMusicOpenUrl(url); }
+        catch (error) { console.warn('Could not open Spotify link:', error); }
+      };
+      profile.querySelectorAll('[data-open-spotify-artist]').forEach(link => {
+        link.addEventListener('click', event => {
+          event.preventDefault();
+          openSpotifyExternally(link.href);
         });
+      });
+      profile.querySelectorAll('[data-similar-artist]').forEach(button => {
+        button.addEventListener('click', () => openSpotifyExternally(button.dataset.similarUrl || ''));
       });
       profile.querySelectorAll('.artist-release-filter:not(:disabled)').forEach(button => {
         const filter = button.dataset.releaseFilter;
