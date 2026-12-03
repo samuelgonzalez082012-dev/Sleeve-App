@@ -901,7 +901,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
                 const releaseDate = String(release.firstReleaseDate || '').trim();
                 const localMatch = getLocalAlbumMatchForRelease(currentView.artist, release);
                 const type = String(release.primaryType || 'Release');
-                return `<article class="artist-timeline-release" data-timeline-date="${escapeHtml(releaseDate || 'Date unavailable')}" title="${escapeHtml([releaseDate || 'Date unavailable', release.title, type].join(' · '))}">
+                return `<article class="artist-timeline-release" tabindex="0" data-timeline-date="${escapeHtml(releaseDate || 'Date unavailable')}" title="${escapeHtml([releaseDate || 'Date unavailable', release.title, type].join(' · '))}">
                   <span class="artist-timeline-marker" aria-hidden="true"></span>
                   <div class="artist-timeline-release-card">
                     <div class="artist-timeline-release-art">${release.coverArtUrl ? `<img src="${escapeHtml(release.coverArtUrl)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">♫</span>'}</div>
@@ -912,6 +912,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
                 </article>`;
               }).join('')}</div>
               <div class="artist-timeline-hover-date" aria-live="polite">Hover over a release to see its date</div>
+              ${profileCatalogState.truncated ? '<p class="artist-profile-muted">MusicBrainz marked this catalog as larger than the 500-release display limit, so this timeline shows the first 500 catalog entries returned.</p>' : ''}
             </div>`
           : '<p class="artist-profile-muted">No album or single release groups were found in this catalog.</p>')
         : `<p class="artist-profile-muted">Load the artist catalog to build a complete timeline of albums and singles.</p><button class="artist-profile-inline-action" type="button" data-timeline-load>Load full timeline</button>`;
