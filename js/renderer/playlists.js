@@ -176,6 +176,7 @@
     if (track.playHistory.length > 500) track.playHistory = track.playHistory.slice(-500);
     track._activePlayHistoryId = event.id;
     if (!track.remoteNetworkTrack) dbPut(track);
+    if (typeof refreshRuleSmartPlaylists === 'function' && refreshRuleSmartPlaylists()) scheduleRender(searchInput.value);
     if (typeof refreshStatisticsIfOpen === 'function') refreshStatisticsIfOpen();
   }
 
@@ -451,13 +452,16 @@
   }
 
   function refreshRuleSmartPlaylists(){
+    let changed = false;
     playlists.forEach(pl => {
       if (!pl.isSmart || !pl.smartRules) return;
       const nextIds = evaluateSmartPlaylistRules(pl.smartRules, pl.id).map(track => track.id);
       if (JSON.stringify(nextIds) === JSON.stringify(pl.trackIds || [])) return;
       pl.trackIds = nextIds;
       dbPutPlaylist(pl);
+      changed = true;
     });
+    return changed;
   }
 
   function createSmartRuleRow(rule, onChange){
@@ -494,7 +498,10 @@
     const updateOperators = () => {
       const field = SMART_RULE_FIELDS.find(item => item.key === fieldSelect.value) || SMART_RULE_FIELDS[0];
       operatorSelect.innerHTML = '';
-      SMART_RULE_OPERATORS[field.type].forEach(([value,label]) => {
+      const operators = field.key === 'addedAt'
+        ? SMART_RULE_OPERATORS.date.filter(([value]) => value !== 'never')
+        : SMART_RULE_OPERATORS[field.type];
+      operators.forEach(([value,label]) => {
         const option = document.createElement('option');
         option.value = value;
         option.textContent = label;
