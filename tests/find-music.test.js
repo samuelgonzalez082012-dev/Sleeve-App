@@ -790,3 +790,58 @@ assert.equal(converter.progressPercent(10, null), null);
 const files = new Set([path.join('out', 'Song (Sleeve).mp3')]);
 assert.equal(converter.uniqueOutputPath('out', 'Song (Sleeve)', 'mp3', p => files.has(p)), path.join('out', 'Song (Sleeve) (2).mp3'));
 });
+
+
+// ========== Artist profile metadata ==========
+test('loads verified artist facts, Wikipedia biography, and ListenBrainz similar artists', async () => {
+  const assert = require('node:assert/strict');
+  const { getArtistProfile } = require('../js/main/find-music').search;
+  const artistId = '55555555-5555-4555-8555-555555555555';
+  const similarId = '66666666-6666-4666-8666-666666666666';
+  const calls = [];
+  const result = await getArtistProfile({ artistId, forceRefresh: true }, {
+    minIntervalMs: 0,
+    timeoutMs: 1000,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), headers: options.headers });
+      if (String(url).includes('/ws/2/artist/')) {
+        return {
+          ok: true, status: 200, json: async () => ({
+            id: artistId, name: 'Profile Test Artist', country: 'US',
+            area: { name: 'New York' },
+            'life-span': { begin: '1998', end: '', ended: false },
+            relations: [{ type: 'wikipedia', url: { resource: 'https://en.wikipedia.org/wiki/Profile_Test_Artist' } }]
+          })
+        };
+      }
+      if (String(url).includes('en.wikipedia.org/api/rest_v1/page/summary/')) {
+        return {
+          ok: true, status: 200, json: async () => ({
+            type: 'standard', extract: 'A short verified biography.',
+            content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Profile_Test_Artist' } }
+          })
+        };
+      }
+      if (String(url).includes('api.listenbrainz.org/1/lb-radio/artist/')) {
+        return {
+          ok: true, status: 200, json: async () => ({
+            [artistId]: [],
+            [similarId]: [{ similar_artist_name: 'Related Test Artist', total_listen_count: 42 }]
+          })
+        };
+      }
+      throw new Error('Unexpected metadata URL: ' + url);
+    }
+  });
+  assert.equal(result.name, 'Profile Test Artist');
+  assert.equal(result.country, 'United States');
+  assert.equal(result.origin, 'New York');
+  assert.equal(result.beginDate, '1998');
+  assert.equal(result.biography, 'A short verified biography.');
+  assert.equal(result.similarArtists[0].name, 'Related Test Artist');
+  assert.equal(calls.length, 3);
+  await assert.rejects(
+    getArtistProfile({ artistId: 'not-a-valid-mbid' }),
+    /valid MusicBrainz artist/
+  );
+});
