@@ -2535,3 +2535,26 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
   overflow-wrap: anywhere;
 }
 #stopLibraryFolderWatchBtn[hidden] { display: none !important; }
+
+
+/* Phase 6.3 — artist profile metadata panels */
+.artist-profile-about{grid-column:span 2}
+.artist-profile-facts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.artist-profile-facts>span{display:flex;flex-direction:column;gap:3px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.025);color:var(--text-dim);font-size:11px}
+.artist-profile-facts strong{color:var(--text-dimmer);font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.artist-profile-biography{margin:0;color:var(--text-dim);font-size:12px;line-height:1.7;white-space:pre-line}
+.artist-profile-source{display:inline-block;margin:9px 10px 0 0;color:var(--accent-ice);font-size:10px;text-decoration:none}
+.artist-profile-source:hover{text-decoration:underline}
+.artist-profile-timeline{display:flex;flex-direction:column;gap:5px}
+.artist-profile-timeline strong{font-size:19px;letter-spacing:-.02em}
+.artist-profile-timeline span,.artist-profile-provider-note{color:var(--text-dimmer);font-size:10px;line-height:1.5}
+.artist-profile-tag small{margin-left:6px;color:var(--text-dimmer);font-size:9px}
+.artist-profile-candidates,.artist-profile-similar-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.artist-profile-candidate,.artist-profile-similar-artist,.artist-profile-inline-action{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg-elevated-2);color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.artist-profile-candidate:hover,.artist-profile-similar-artist:hover,.artist-profile-inline-action:hover{border-color:var(--accent-ice);background:var(--bg-card-hover)}
+.artist-profile-candidate strong,.artist-profile-similar-artist span{font-size:11px}
+.artist-profile-candidate span,.artist-profile-similar-artist small{color:var(--text-dimmer);font-size:9px;line-height:1.4}
+.artist-profile-inline-action{display:inline-flex;margin-top:8px;color:var(--accent-ice);font-size:10px}
+.artist-profile-similar-artist{min-width:120px;flex:1 1 120px}
+.artist-profile-provider-note{margin:9px 0 0}
+@media(max-width:620px){.artist-profile-about{grid-column:auto}}
