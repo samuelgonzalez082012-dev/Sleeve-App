@@ -416,45 +416,6 @@ async function deleteAllDetectedDuplicateCopies(button) {
 
   function renderAll(query, opts){
     if (settings.appPreset === 'amazonMusic') currentView = { type: 'home' };
-    if (activePlaylist && Array.isArray(activePlaylist.externalTracks) && activePlaylist.externalTracks.length) {
-      const discoverySection = document.createElement('section');
-      discoverySection.className = 'taste-discovery-tracks';
-      discoverySection.setAttribute('aria-label', 'Discovered songs');
-      discoverySection.innerHTML = '<div class="artist-section-heading"><div><span class="artist-profile-eyebrow">NEW DISCOVERIES</span><h3>Recommended for your taste</h3></div><span class="artist-popular-caption">Opens in Spotify</span></div>';
-      activePlaylist.externalTracks.forEach(track => {
-        if (!track || !track.title || !track.artist) return;
-        const row = document.createElement('div');
-        row.className = 'artist-popular-row taste-discovery-row';
-        const meta = document.createElement('span');
-        meta.className = 'artist-popular-track-meta';
-        const title = document.createElement('strong');
-        title.textContent = track.title;
-        const artist = document.createElement('span');
-        artist.textContent = [track.artist, track.album].filter(Boolean).join(' · ');
-        meta.append(title, artist);
-        const source = document.createElement('span');
-        source.className = 'artist-popular-duration';
-        source.textContent = 'Discovery';
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'artist-profile-inline-action';
-        open.textContent = 'Play on Spotify ↗';
-        open.addEventListener('click', async event => {
-          event.stopPropagation();
-          const url = track.spotifyUrl || 'https://open.spotify.com/search/' + encodeURIComponent(track.title + ' ' + track.artist);
-          if (window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
-            try { await window.electronAPI.findMusicOpenUrl(url); }
-            catch (error) { console.warn('[Sleeve Taste Mix] Could not open Spotify:', error); }
-          }
-        });
-        row.append(meta, source, open);
-        discoverySection.appendChild(row);
-      });
-      cardGrid.appendChild(discoverySection);
-      cardGrid.style.display = 'grid';
-      emptyMain.style.display = 'none';
-    }
-
     renderPlaylistList();
     const skipSidebar = !!(opts && opts.skipSidebar);
     query = (query || '').toLowerCase();
@@ -1501,6 +1462,45 @@ async function deleteAllDetectedDuplicateCopies(button) {
     renderVisible.forEach(({ t, i }) => {
       cardGrid.appendChild(buildFlatTrackCard(t, i, !!activePlaylist));
     });
+    }
+
+    if (activePlaylist && Array.isArray(activePlaylist.externalTracks) && activePlaylist.externalTracks.length) {
+      const discoverySection = document.createElement('section');
+      discoverySection.className = 'taste-discovery-tracks';
+      discoverySection.setAttribute('aria-label', 'Discovered songs');
+      discoverySection.innerHTML = '<div class="artist-section-heading"><div><span class="artist-profile-eyebrow">NEW DISCOVERIES</span><h3>Recommended for your taste</h3></div><span class="artist-popular-caption">Opens in Spotify</span></div>';
+      activePlaylist.externalTracks.forEach(track => {
+        if (!track || !track.title || !track.artist) return;
+        const row = document.createElement('div');
+        row.className = 'artist-popular-row taste-discovery-row';
+        const meta = document.createElement('span');
+        meta.className = 'artist-popular-track-meta';
+        const title = document.createElement('strong');
+        title.textContent = track.title;
+        const artist = document.createElement('span');
+        artist.textContent = [track.artist, track.album].filter(Boolean).join(' · ');
+        meta.append(title, artist);
+        const source = document.createElement('span');
+        source.className = 'artist-popular-duration';
+        source.textContent = 'Discovery';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'artist-profile-inline-action';
+        open.textContent = 'Play on Spotify ↗';
+        open.addEventListener('click', async event => {
+          event.stopPropagation();
+          const url = track.spotifyUrl || 'https://open.spotify.com/search/' + encodeURIComponent(track.title + ' ' + track.artist);
+          if (window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
+            try { await window.electronAPI.findMusicOpenUrl(url); }
+            catch (error) { console.warn('[Sleeve Taste Mix] Could not open Spotify:', error); }
+          }
+        });
+        row.append(meta, source, open);
+        discoverySection.appendChild(row);
+      });
+      cardGrid.appendChild(discoverySection);
+      cardGrid.style.display = 'grid';
+      emptyMain.style.display = 'none';
     }
 
     renderPlaylistList();
