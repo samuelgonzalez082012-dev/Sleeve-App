@@ -2952,29 +2952,3 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 .history-empty{padding:22px;border:1px dashed var(--line-bright);border-radius:11px;color:var(--text-dimmer);font-size:12px;text-align:center;background:var(--bg-card)}
 @media(max-width:850px){.history-track-header{display:none}.history-track-row{grid-template-columns:minmax(0,1fr) 70px 32px;gap:8px}.history-track-album{display:none}.history-track-date{grid-column:2}.history-track-duration{display:none}.history-play-icon{opacity:1}.history-session-card{grid-template-columns:1fr auto}.history-session-date{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}.history-session-main{grid-column:1}.history-session-play{grid-column:2;grid-row:2}}
 @media(max-width:560px){.history-section-heading{align-items:flex-start;flex-direction:column}.history-section-heading>small{text-align:left}.history-toolbar-actions{width:100%}.history-toolbar-actions .statistics-range{flex:1}.history-toolbar-actions .statistics-range button{padding:7px 8px}.history-session-card{padding:12px;gap:10px}.history-continue-grid{grid-template-columns:1fr}}
-
-/* Expanded album detail experience */
-.album-detail-art-wrap{display:flex;flex-direction:column;gap:9px;flex:0 0 auto;max-width:220px}
-.album-art-tools{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
-.album-art-tools button{border:1px solid var(--line-bright);background:var(--bg-card);color:var(--text-dim);border-radius:6px;padding:5px 7px;font-size:9px;cursor:pointer}
-.album-art-tools button:hover:not(:disabled){color:var(--text);border-color:var(--accent-blue-bright)}
-.album-art-tools button:disabled{opacity:.4;cursor:not-allowed}
-.album-detail-actions{flex-wrap:wrap}
-.album-detail-queue,.album-detail-favorite{border:1px solid var(--line-bright);background:var(--bg-card);color:var(--text);border-radius:8px;padding:9px 12px;font-size:11px;cursor:pointer}
-.album-detail-queue:hover,.album-detail-favorite:hover{border-color:var(--accent-blue-bright)}
-.album-detail-favorite.active{color:#ed7892;border-color:rgba(237,120,146,.45)}
-.album-about-panel{border:1px solid var(--line);border-radius:var(--radius-card);background:var(--bg-card);padding:18px}
-.album-about-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
-.album-about-heading>div>span{font-size:9px;letter-spacing:.17em;font-weight:800;color:var(--accent-blue-bright)}
-.album-about-heading h3{font-family:var(--serif);font-size:20px;margin:4px 0 0}
-.album-about-heading>small{font-size:10px;color:var(--text-dimmer)}
-.album-about-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
-.album-about-item{display:flex;flex-direction:column;gap:4px;min-width:0}
-.album-about-item span{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dimmer)}
-.album-about-item strong{font-size:12px;font-weight:600;overflow-wrap:anywhere}
-.album-disc-heading{padding:8px 3px 5px;border-bottom:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.13em;color:var(--text-dim)}
-.album-track-header,.album-track-row{grid-template-columns:30px minmax(120px,1.6fr) minmax(85px,1fr) 48px minmax(85px,1fr) 82px 48px 55px 24px;gap:9px}
-.album-track-rating{border:0;background:transparent;color:#e8b85d;white-space:nowrap;letter-spacing:-1px;font-size:11px;padding:3px 0;cursor:pointer}
-.album-track-plays{font-size:11px;color:var(--text-dimmer);text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:950px){.album-track-header,.album-track-row{grid-template-columns:24px minmax(100px,1.5fr) 48px 70px 40px 44px 22px;gap:6px}.album-track-artist,.album-track-genre{display:none}}
-@media(max-width:760px){.album-detail-art-wrap{max-width:none;width:100%}.album-art-tools{justify-content:flex-start}.album-track-header,.album-track-row{grid-template-columns:22px minmax(100px,1fr) 68px 22px}.album-track-year,.album-track-rating,.album-track-plays{display:none}.album-track-duration{text-align:right}}
