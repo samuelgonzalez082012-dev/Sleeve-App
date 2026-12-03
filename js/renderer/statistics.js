@@ -58,6 +58,32 @@
     });
     return Array.from(map.values()).sort((a,b)=>b.plays-a.plays || b.listened-a.listened || a.name.localeCompare(b.name));
   }
+  function statSessions(events) {
+    const ordered=events.slice().sort((a,b)=>a.startedAt-b.startedAt), sessions=[];
+    ordered.forEach(event=>{
+      let session=sessions[sessions.length-1];
+      if(!session||event.startedAt-session.lastPlayedAt>30*60*1000){session={events:[],startedAt:event.startedAt,lastPlayedAt:event.startedAt,listened:0,artists:new Set(),genres:new Set()};sessions.push(session);}
+      session.events.push(event);session.lastPlayedAt=event.startedAt;session.listened+=event.listenedSeconds;session.artists.add(event.artist);if(event.genre&&event.genre!=='Unknown Genre')session.genres.add(event.genre);
+    });
+    return sessions;
+  }
+  function statGenrePairs(events) {
+    const pairs=new Map();
+    statSessions(events).forEach(session=>{
+      const names=Array.from(session.genres).sort();
+      for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+        const key=names[i]+' + '+names[j];pairs.set(key,(pairs.get(key)||0)+1);
+      }
+    });
+    return Array.from(pairs,([name,sessions])=>({name,sessions})).sort((a,b)=>b.sessions-a.sessions).slice(0,8);
+  }
+  function statArtistMomentum(events) {
+    if(!events.length)return [];
+    const ordered=events.slice().sort((a,b)=>a.startedAt-b.startedAt), midpoint=ordered[Math.floor(ordered.length/2)].startedAt;
+    const map=new Map();
+    ordered.forEach(e=>{let row=map.get(e.artist);if(!row)map.set(e.artist,row={name:e.artist,earlier:0,recent:0,first:e.startedAt,last:e.startedAt,plays:0});row.plays++;row.last=e.startedAt;row.first=Math.min(row.first,e.startedAt);if(e.startedAt<midpoint)row.earlier++;else row.recent++;});
+    return Array.from(map.values()).sort((a,b)=>(b.recent-b.earlier)-(a.recent-a.earlier)).slice(0,6);
+  }
   function statTopTracks(events) {
     return statGroup(events, e => e.title + ' · ' + e.artist).map(row => ({...row, title:row.name.split(' · ')[0], artist:row.name.split(' · ').slice(1).join(' · ')}));
   }
@@ -125,6 +151,11 @@
     const partialAlbums=Array.from(albumMap.values()).filter(a=>a.played>0&&a.played<a.total).sort((a,b)=>(b.played/b.total)-(a.played/a.total));
     const fullyExplored=Array.from(albumMap.values()).filter(a=>a.total>0&&a.played===a.total).length;
     const discoveries=statInsights(events,tracks);
+    const sessions=statSessions(events), averageSession=sessions.length?sessions.reduce((n,x)=>n+x.listened,0)/sessions.length:0;
+    const averageTracksPerSession=sessions.length?sessions.reduce((n,x)=>n+x.events.length,0)/sessions.length:0;
+    const completed=events.filter(e=>e.completed).length;
+    const partialAlbumsForRange=statGroup(events,e=>e.artist+' · '+e.album).map(row=>({name:row.name,plays:row.plays,tracks:row.tracks.size,completed:row.events.filter(e=>e.completed).length}));
+    const crossovers=statGenrePairs(events), momentum=statArtistMomentum(events);
     const maxHour=Math.max(1,...hourBuckets);
     const hourChart='<div class="statistics-hour-grid">'+hourBuckets.map((n,i)=>'<button type="button" data-stat-detail="hour" data-stat-value="'+i+'" title="'+new Date(2000,0,1,i).toLocaleTimeString([], {hour:'numeric'})+': '+n+' plays"><i style="height:'+Math.max(3,n/maxHour*100)+'%"></i><span>'+i+'</span></button>').join('')+'</div>';
     root.innerHTML=
@@ -146,7 +177,14 @@
         '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>LIBRARY EXPLORATION</span><h3>How much have you explored?</h3></div></div><div class="statistics-explore-number">'+playedIds.size+' <small>of '+tracks.length+' tracks played at least once</small></div><div class="statistics-progress"><i style="width:'+(tracks.length?playedIds.size/tracks.length*100:0)+'%"></i></div><div class="statistics-explore-stats"><span>'+unplayed.length+' never played</span><span>'+fullyExplored+' fully explored albums</span><span>'+partialAlbums.length+' partly explored albums</span></div><button class="statistics-text-action" type="button" data-stat-detail="unplayed" data-stat-value="all">Explore unplayed tracks</button></section>'+
       '</div>'+
       '<section class="statistics-panel statistics-insights"><div class="statistics-panel-head"><div><span>THINGS YOU MIGHT NOT HAVE NOTICED</span><h3>Listening discoveries</h3></div><small>Based on your actual library data</small></div><div class="statistics-insight-grid">'+discoveries.map((x,i)=>'<article><span>0'+(i+1)+'</span><h4>'+statEscape(x.title)+'</h4><p>'+statEscape(x.body)+'</p></article>').join('')+'</div></section>'+
-      '<section class="statistics-panel statistics-library-detail"><div class="statistics-panel-head"><div><span>YOUR COLLECTION</span><h3>Library exploration</h3></div></div><div class="statistics-library-columns"><div><strong>'+unplayed.length+'</strong><span>Tracks never played</span><button type="button" data-stat-detail="unplayed" data-stat-value="all">See tracks</button></div><div><strong>'+partialAlbums.length+'</strong><span>Albums partly explored</span><button type="button" data-stat-detail="partialAlbums" data-stat-value="all">See albums</button></div><div><strong>'+legacyPlays.toLocaleString()+'</strong><span>Lifetime play counter</span><small>Includes older plays that do not have individual timestamps</small></div><div><strong>'+allEvents.length.toLocaleString()+'</strong><span>Detailed play records</span><small>Recorded since this Statistics update</small></div></div></section>';
+      '<section class="statistics-panel statistics-library-detail"><div class="statistics-panel-head"><div><span>YOUR COLLECTION</span><h3>Library exploration</h3></div></div><div class="statistics-library-columns"><div><strong>'+unplayed.length+'</strong><span>Tracks never played</span><button type="button" data-stat-detail="unplayed" data-stat-value="all">See tracks</button></div><div><strong>'+partialAlbums.length+'</strong><span>Albums partly explored</span><button type="button" data-stat-detail="partialAlbums" data-stat-value="all">See albums</button></div><div><strong>'+legacyPlays.toLocaleString()+'</strong><span>Lifetime play counter</span><small>Includes older plays that do not have individual timestamps</small></div><div><strong>'+allEvents.length.toLocaleString()+'</strong><span>Detailed play records</span><small>Recorded since this Statistics update</small></div></div></section>'+
+      '<div class="statistics-section-grid">'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>HOW YOU LISTEN</span><h3>Listening sessions</h3></div><small>30-minute gaps define a new session</small></div><div class="statistics-session-metrics"><div><strong>'+sessions.length+'</strong><span>Sessions</span></div><div><strong>'+averageTracksPerSession.toFixed(1)+'</strong><span>Tracks per session</span></div><div><strong>'+statDuration(averageSession)+'</strong><span>Measured time per session</span></div></div><div class="statistics-chart-caption">A session groups nearby play starts. This is a useful estimate, not a claim that every track was played continuously.</div></section>'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>GENRE CROSSOVERS</span><h3>Sounds you combine</h3></div><small>Genres heard in the same session</small></div>'+(crossovers.length?crossovers.map(x=>'<div class="statistics-detail-row"><span>'+statEscape(x.name)+'</span><strong>'+x.sessions+' sessions</strong></div>').join(''):'<div class="statistics-empty">More sessions with multiple tagged genres are needed to find crossovers.</div>')+'</section>'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>ARTIST MOMENTUM</span><h3>Who is rising lately?</h3></div><small>Earlier half vs. recent half of this range</small></div>'+(momentum.length?momentum.map(x=>'<div class="statistics-detail-row"><span>'+statEscape(x.name)+'<small>'+x.earlier+' earlier · '+x.recent+' recent</small></span><strong>'+(x.recent>x.earlier?'↑ gaining':x.recent<x.earlier?'↓ quieter':'→ steady')+'</strong></div>').join(''):'<div class="statistics-empty">Artist momentum appears after a few plays.</div>')+'</section>'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>TRACK COMPLETION</span><h3>Finished listens</h3></div><small>Only full playback endings count</small></div><div class="statistics-explore-number">'+completed+' <small>of '+plays+' recorded starts completed</small></div><div class="statistics-progress"><i style="width:'+(plays?completed/plays*100:0)+'%"></i></div><div class="statistics-chart-caption">Sleeve records completion when playback reaches the end. A manual stop or skip is not treated as a completed listen.</div></section>'+
+      '</div>'+
+      '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>DATA TRANSPARENCY</span><h3>What Sleeve can and cannot know yet</h3></div></div><div class="statistics-data-capabilities"><div><strong>Recorded</strong><span>Play start time, track/artist/album/genre snapshot, measured playback progress, and natural completion.</span></div><div><strong>Not reconstructed</strong><span>Older play dates, past listening durations, and historical skip reasons are not available from the old lifetime counters.</span></div><div><strong>Skip analysis</strong><span>Skip-specific patterns are not shown as facts yet. A track change can happen for several reasons, so Sleeve avoids guessing why.</span></div></div></section>';
     root.querySelectorAll('[data-stat-range]').forEach(btn=>btn.classList.toggle('active',btn.dataset.statRange===range));
     const custom=document.getElementById('statisticsCustomRange'); if(custom) custom.hidden=range!=='custom';
   }
@@ -211,7 +249,7 @@
       if(Date.now()-lastPersistAt>15000){lastPersistAt=Date.now();if(!track.remoteNetworkTrack)dbPut(track);refreshStatisticsIfOpen();}
     });
     mediaEl.addEventListener('play',()=>{lastProgressTime=Number(mediaEl.currentTime)||0;activeTrackId=typeof currentIndex==='number'&&currentIndex>=0?playlist[currentIndex]?.id:null;});
-    mediaEl.addEventListener('pause',()=>{lastProgressTime=null;});
+    mediaEl.addEventListener('pause',()=>{if(typeof currentIndex==='number'&&currentIndex>=0){const track=playlist[currentIndex];if(track&&!track.remoteNetworkTrack&&Array.isArray(track.playHistory))dbPut(track);}lastProgressTime=null;});
     mediaEl.addEventListener('ended',()=>{
       if(typeof currentIndex!=='number'||currentIndex<0)return;
       const track=playlist[currentIndex];if(!track)return;

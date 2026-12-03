@@ -1792,7 +1792,7 @@ const titleVariants = [...new Set([
     else { renderStats(); openDrawer(); document.getElementById('settingsStatsSection')?.scrollIntoView({ block:'start' }); }
   }
   function closeStats(){document.getElementById('statsOverlay').classList.remove('open');}
-  document.getElementById('navStats')?.addEventListener('click',openStats); document.getElementById('statsClose')?.addEventListener('click',closeStats);
+  document.getElementById('statsClose')?.addEventListener('click',closeStats);
   document.getElementById('statsOverlay').addEventListener('click',e=>{if(e.target.id==='statsOverlay')closeStats();});
   function renderStats(){
     const tracks=playlist.filter(t=>t.kind!=='video'), artists=new Set(tracks.map(t=>t.artist||'Unknown Artist')), albums=new Set(tracks.map(t=>t.album||'Unknown Album'));
