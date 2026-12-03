@@ -613,6 +613,86 @@
     return artistDiscographyCache.get(normalizeArtistCredit(artistName)) || { status: 'idle' };
   }
 
+  const artistProfileCache = new Map();
+
+  function getArtistProfileState(artistName){
+    return artistProfileCache.get(normalizeArtistCredit(artistName)) || { status: 'idle' };
+  }
+
+  function refreshArtistProfileIfVisible(artistName){
+    if (currentView.type === 'artistAlbums'
+      && normalizeArtistCredit(currentView.artist) === normalizeArtistCredit(artistName)){
+      scheduleRender(searchInput.value);
+    }
+  }
+
+  async function fetchArtistProfile(artistName, candidate, forceRefresh = false){
+    const key = normalizeArtistCredit(artistName);
+    if (!candidate || !candidate.id) return;
+    artistProfileCache.set(key, { status: 'loading', candidates: [], selectedArtist: candidate });
+    refreshArtistProfileIfVisible(artistName);
+    try{
+      if (!window.electronAPI || typeof window.electronAPI.findMusicGetArtistProfile !== 'function'){
+        throw new Error('Artist profile metadata is unavailable in this version of Sleeve.');
+      }
+      const result = await window.electronAPI.findMusicGetArtistProfile({ artistId: candidate.id, forceRefresh });
+      artistProfileCache.set(key, {
+        status: 'loaded',
+        selectedArtist: candidate,
+        profile: result || {},
+        candidates: []
+      });
+    }catch(error){
+      artistProfileCache.set(key, {
+        status: 'error',
+        error: String(error && error.message || 'Could not load verified artist details.'),
+        selectedArtist: candidate,
+        candidates: []
+      });
+    }
+    refreshArtistProfileIfVisible(artistName);
+  }
+
+  async function loadArtistProfile(artistName, forceRefresh = false){
+    const key = normalizeArtistCredit(artistName);
+    if (!key) return;
+    const previous = artistProfileCache.get(key);
+    if (previous && ['searching', 'loading'].includes(previous.status)) return;
+    if (previous && previous.status === 'loaded' && !forceRefresh) return;
+    const catalog = artistDiscographyCache.get(key);
+    if (catalog && catalog.selectedArtist && catalog.selectedArtist.id){
+      await fetchArtistProfile(artistName, catalog.selectedArtist, forceRefresh);
+      return;
+    }
+    artistProfileCache.set(key, { status: 'searching', candidates: [] });
+    refreshArtistProfileIfVisible(artistName);
+    try{
+      if (!window.electronAPI || typeof window.electronAPI.findMusicSearchArtistCatalog !== 'function'){
+        throw new Error('Artist metadata lookup is unavailable in this version of Sleeve.');
+      }
+      const result = await window.electronAPI.findMusicSearchArtistCatalog({ artistName, forceRefresh });
+      const candidates = Array.isArray(result && result.artists) ? result.artists : [];
+      if (!candidates.length){
+        artistProfileCache.set(key, { status: 'empty', candidates: [] });
+      } else {
+        const exactCandidates = candidates.filter(candidate => candidate.exactName);
+        if (exactCandidates.length === 1){
+          await fetchArtistProfile(artistName, exactCandidates[0], forceRefresh);
+          return;
+        }
+        artistProfileCache.set(key, { status: 'chooseArtist', candidates, forceRefresh });
+      }
+    }catch(error){
+      artistProfileCache.set(key, {
+        status: 'error',
+        error: String(error && error.message || 'Could not find this artist in MusicBrainz.'),
+        candidates: []
+      });
+    }
+    refreshArtistProfileIfVisible(artistName);
+  }
+
+
   function refreshArtistDiscographyIfVisible(artistName){
     if (currentView.type === 'artistAlbums'
       && normalizeArtistCredit(currentView.artist) === normalizeArtistCredit(artistName)){
