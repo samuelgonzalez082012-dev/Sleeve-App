@@ -2688,3 +2688,30 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
  .artist-profile-timeline-panel:fullscreen .artist-timeline-release,.artist-profile-timeline-panel.is-expanded .artist-timeline-release{flex-basis:176px}
  .artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card{left:8px;right:8px;padding:9px}
 }
+
+
+/* The named visual presets have their own palette tokens because Spotify's
+   layout intentionally uses a near-black canvas and its signature green. */
+body.preset-sleeve .artist-profile-timeline-panel:fullscreen,
+body.preset-sleeve .artist-profile-timeline-panel.is-expanded{
+  --bg:var(--preset-bg,#0b0d0f);
+  --bg-elevated:var(--preset-panel,#111417);
+  --bg-elevated-2:var(--preset-panel-soft,#171a1e);
+  --bg-card:var(--preset-card,#15181c);
+  --text:var(--preset-text,#f4f6f8);
+  --text-dim:var(--preset-muted,#9ba3aa);
+  --timeline-accent:var(--preset-accent,#fff);
+}
+body.preset-spotify .artist-profile-timeline-panel:fullscreen,
+body.preset-spotify .artist-profile-timeline-panel.is-expanded{
+  --bg:#121212;
+  --bg-elevated:#181818;
+  --bg-elevated-2:#202020;
+  --bg-card:#181818;
+  --text:#fff;
+  --text-dim:#b3b3b3;
+  --text-dimmer:#777;
+  --line:rgba(255,255,255,.08);
+  --line-bright:rgba(255,255,255,.14);
+  --timeline-accent:#1ed760;
+}
