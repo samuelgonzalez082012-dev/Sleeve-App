@@ -229,7 +229,7 @@
         if (changed){
           dbPut(track);
           scheduleDuplicateScan();
-          if (currentView.type === 'artists' || currentView.type === 'artistAlbums' || currentView.type === 'album'){
+          if (currentView.type === 'artists' || currentView.type === 'artistAlbums' || currentView.type === 'album' || playlists.some(item => item.isSmart)){
             scheduleRender(searchInput.value);
           }
         }
@@ -251,7 +251,7 @@
       if (Number.isFinite(probe.duration)){
         track.duration = probe.duration;
         dbPut(track);
-        if (currentView.type === 'album' || currentView.type === 'playlist') scheduleRender(searchInput.value);
+        if (currentView.type === 'album' || currentView.type === 'playlist' || playlists.some(item => item.isSmart)) scheduleRender(searchInput.value);
       }
     }, { once: true });
     probe.addEventListener('error', () => {}, { once: true });
