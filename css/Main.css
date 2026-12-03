@@ -1039,6 +1039,11 @@
     transition: color 0.2s var(--ease), opacity 0.2s var(--ease);
     opacity:0.55; line-height:1.5;
   }
+  .lyrics-panel-lines.timed .lyrics-line[role="button"]{ cursor:pointer; border-radius:6px; }
+  .lyrics-panel-lines.timed .lyrics-line[role="button"]:hover,
+  .lyrics-panel-lines.timed .lyrics-line[role="button"]:focus-visible{
+    color:var(--text); opacity:1; outline:2px solid color-mix(in srgb,var(--accent-blue-bright) 55%,transparent); outline-offset:4px;
+  }
   .lyrics-line.active{ color: var(--text); opacity:1; font-weight:600; }
   .lyrics-empty{ color: var(--text-dimmer); font-size:13px; text-align:center; padding:20px; }
   .lyrics-empty a{ color: var(--accent-blue-bright); cursor:pointer; text-decoration:underline; }
