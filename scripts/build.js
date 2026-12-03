@@ -17,7 +17,8 @@ const rendererFiles = [
   'views.js',
   'find-music.js',
   'addons.js',
-  'theme-studio.js'
+  'theme-studio.js',
+  'statistics.js'
 ].map((name) => `js/renderer/${name}`);
 
 function buildRuntime() {

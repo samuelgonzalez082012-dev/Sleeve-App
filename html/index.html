@@ -33,6 +33,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11.5 12 4l9 7.5M5 10v10h14V10"/></svg>
           Home
         </button>
+        <button class="nav-item" id="navStats" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
+          Statistics
+        </button>
         <button class="nav-item" id="navCustomize">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Settings
@@ -122,6 +126,20 @@
         </div>
         <h2 id="greeting">Your shelf</h2>
         <div class="subhead" id="subhead">Add audio or video files from your computer to start playing</div>
+        <section class="statistics-page" id="statisticsPage" aria-labelledby="statisticsTitle" hidden>
+          <div class="statistics-page-head">
+            <div><div class="statistics-eyebrow">YOUR LISTENING, DECODED</div><h2 id="statisticsTitle">Listening statistics</h2><p>Explore the patterns, discoveries and little surprises hidden in your music library.</p></div>
+            <button class="statistics-close" id="statisticsClose" type="button">Back to your shelf</button>
+          </div>
+          <div class="statistics-toolbar">
+            <div class="statistics-range" role="group" aria-label="Statistics date range">
+              <button type="button" data-stat-range="7d">7 days</button><button type="button" data-stat-range="30d" class="active">30 days</button><button type="button" data-stat-range="90d">3 months</button><button type="button" data-stat-range="year">This year</button><button type="button" data-stat-range="all">All time</button><button type="button" data-stat-range="custom">Custom</button>
+            </div>
+            <div class="statistics-custom-range" id="statisticsCustomRange" hidden><label>From <input type="date" id="statisticsDateFrom"></label><label>To <input type="date" id="statisticsDateTo"></label></div>
+          </div>
+          <div id="statisticsContent" aria-live="polite"></div>
+          <div class="statistics-drilldown" id="statisticsDrilldown" hidden><div class="statistics-drilldown-head"><div><span>DEEP DIVE</span><h3 id="statisticsDrilldownTitle">Details</h3></div><button type="button" id="statisticsDrilldownClose" aria-label="Close details">×</button></div><div id="statisticsDrilldownContent"></div></div>
+        </section>
         <div class="library-view-controls" id="libraryViewControls" style="display:none;">
           <label class="library-sort-control" for="librarySortSelect"><span>Sort</span><select id="librarySortSelect" aria-label="Sort music"><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option><option value="recent">Recently added</option><option value="played">Most played</option></select></label>
           <button class="library-mode-toggle" id="libraryModeToggle" type="button" aria-pressed="false" title="Switch between flat and grouped library views"><span class="library-mode-option active" data-mode="flat">List</span><span class="library-mode-option" data-mode="grouped">Grouped</span></button>

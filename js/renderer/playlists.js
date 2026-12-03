@@ -153,9 +153,28 @@
   function markPlayed(track){
     if (!track || track._playMarkedForSession) return;
     track._playMarkedForSession = true;
+    const startedAt = Date.now();
     track.playCount = (track.playCount || 0) + 1;
-    track.lastPlayedAt = Date.now();
+    track.lastPlayedAt = startedAt;
+    track.playHistory = Array.isArray(track.playHistory) ? track.playHistory : [];
+    const event = {
+      id: 'play-' + startedAt + '-' + String(track.id),
+      trackId: track.id,
+      title: track.title || 'Untitled',
+      artist: track.artist || 'Unknown Artist',
+      album: track.album || 'Unknown Album',
+      genre: track.genre || 'Unknown Genre',
+      year: track.year || null,
+      duration: Number(track.duration) || 0,
+      startedAt,
+      listenedSeconds: 0,
+      completed: false
+    };
+    track.playHistory.push(event);
+    if (track.playHistory.length > 500) track.playHistory = track.playHistory.slice(-500);
+    track._activePlayHistoryId = event.id;
     if (!track.remoteNetworkTrack) dbPut(track);
+    if (typeof refreshStatisticsIfOpen === 'function') refreshStatisticsIfOpen();
   }
 
   // ---------- Playlists ----------

@@ -1788,9 +1788,8 @@ const titleVariants = [...new Set([
 
   // ---------- Smart features ----------
   function openStats(){
-    renderStats();
-    openDrawer();
-    document.getElementById('settingsStatsSection')?.scrollIntoView({ block:'start' });
+    if (typeof openStatisticsPage === 'function') openStatisticsPage();
+    else { renderStats(); openDrawer(); document.getElementById('settingsStatsSection')?.scrollIntoView({ block:'start' }); }
   }
   function closeStats(){document.getElementById('statsOverlay').classList.remove('open');}
   document.getElementById('navStats')?.addEventListener('click',openStats); document.getElementById('statsClose')?.addEventListener('click',closeStats);
