@@ -2729,6 +2729,7 @@ console.log("SLEEVE RENDERER LOADED");
     historySearch='';
     const search=document.getElementById('historySearch');if(search)search.value='';
     renderListeningHistoryPage();
+    if(typeof refreshRuleSmartPlaylists==='function' && refreshRuleSmartPlaylists()) scheduleRender(searchInput.value);
     if(typeof refreshStatisticsIfOpen==='function')refreshStatisticsIfOpen();
   });
   window.openSleeveListeningHistory = openListeningHistoryPage;
