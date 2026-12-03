@@ -37,6 +37,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>
           Statistics
         </button>
+        <button class="nav-item" id="navHistory" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          Listening History
+        </button>
         <button class="nav-item" id="navCustomize">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Settings
@@ -139,6 +143,22 @@
           </div>
           <div id="statisticsContent" aria-live="polite"></div>
           <div class="statistics-drilldown" id="statisticsDrilldown" hidden><div class="statistics-drilldown-head"><div><span>DEEP DIVE</span><h3 id="statisticsDrilldownTitle">Details</h3></div><button type="button" id="statisticsDrilldownClose" aria-label="Close details">×</button></div><div id="statisticsDrilldownContent"></div></div>
+        </section>
+        <section class="listening-history-page" id="listeningHistoryPage" aria-labelledby="listeningHistoryTitle" hidden>
+          <div class="statistics-page-head">
+            <div><div class="statistics-eyebrow">YOUR MUSIC, RECENTLY PLAYED</div><h2 id="listeningHistoryTitle">Listening History</h2><p>Pick up where you left off, revisit a session, or find a track you remember.</p></div>
+            <button class="statistics-close" id="historyClose" type="button">Back to your shelf</button>
+          </div>
+          <div class="history-toolbar">
+            <label class="history-search"><span class="sr-only">Search listening history</span><input id="historySearch" type="search" placeholder="Search tracks, artists, albums or playlists…" autocomplete="off"></label>
+            <div class="history-toolbar-actions">
+              <div class="statistics-range" role="group" aria-label="Listening history date range">
+                <button type="button" data-history-range="all" class="active">All time</button><button type="button" data-history-range="today">Today</button><button type="button" data-history-range="week">This week</button><button type="button" data-history-range="month">This month</button>
+              </div>
+              <button class="history-clear-btn" id="historyClear" type="button">Clear history</button>
+            </div>
+          </div>
+          <div id="listeningHistoryContent" aria-live="polite"></div>
         </section>
         <div class="library-view-controls" id="libraryViewControls" style="display:none;">
           <label class="library-sort-control" for="librarySortSelect"><span>Sort</span><select id="librarySortSelect" aria-label="Sort music"><option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option><option value="recent">Recently added</option><option value="played">Most played</option></select></label>
