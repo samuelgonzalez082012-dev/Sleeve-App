@@ -2642,9 +2642,8 @@ console.log("SLEEVE RENDERER LOADED");
       const ids = [...new Set(card.events.slice().sort((a,b)=>a.startedAt-b.startedAt).map(e=>String(e.trackId)))];
       const last = card.last;
       const track = card.track;
-      const totalSeconds = card.events.reduce((sum,e)=>sum+e.listenedSeconds,0);
-      const duration = Number(track && track.duration) || Number(last.duration) || 0;
-      const progress = duration ? Math.max(0,Math.min(100,totalSeconds/duration*100)) : 0;
+      const totalTracks = tracks.filter(item => (item.artist || 'Unknown Artist') === card.artist && (item.album || 'Unknown Album') === card.name).length;
+      const progress = totalTracks ? Math.max(0,Math.min(100,new Set(card.events.map(e=>String(e.trackId))).size/totalTracks*100)) : 0;
       return '<article class="history-continue-card"><div class="history-art">'+historyArtwork(track)+'</div><div class="history-continue-copy"><strong>'+statEscape(card.name)+'</strong><span>'+statEscape(card.artist)+'</span><small>Last played '+statDate(last.startedAt,{month:'short',day:'numeric'})+'</small>'+(progress>0&&progress<100?'<i class="history-progress"><b style="width:'+progress+'%"></b></i>':'')+'</div><button type="button" class="history-card-play" data-history-play-collection="'+statEscape(ids.join(','))+'" aria-label="Play '+statEscape(card.name)+'">▶</button></article>';
     }).join('') : '<div class="history-empty">Albums you play will appear here.</div>';
     const playlistMarkup = playlistCards.map(card => {
@@ -2712,6 +2711,8 @@ console.log("SLEEVE RENDERER LOADED");
     if(rangeButton){historyRange=rangeButton.dataset.historyRange;renderListeningHistoryPage();return;}
     const trackButton=event.target.closest('[data-history-play-track]');
     if(trackButton){const index=playlist.findIndex(track=>String(track.id)===String(trackButton.dataset.historyPlayTrack));if(index>=0)playTrackAt(index,true);return;}
+    const trackRow=event.target.closest('[data-history-row]');
+    if(trackRow){const index=playlist.findIndex(track=>String(track.id)===String(trackRow.dataset.historyRow));if(index>=0)playTrackAt(index,true);return;}
     const collectionButton=event.target.closest('[data-history-play-collection]');
     if(collectionButton){playHistoryCollection(collectionButton.dataset.historyPlayCollection);return;}
   });
