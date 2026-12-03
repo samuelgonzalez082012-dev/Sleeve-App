@@ -18,6 +18,15 @@ for (const [name, source] of Object.entries({ playlists, views, tracks, library 
   new vm.Script(source, { filename: name + '.js' });
 }
 
+assert.match(tracks, /discRaw = \(tags\.disk \|\| tags\.disc \|\| tags\.discnumber/, 'album tags must preserve disc numbers');
+assert.match(tracks, /album-disc-heading/, 'multi-disc albums must be grouped by disc');
+assert.match(tracks, /album-detail-queue/, 'album pages must add the full album to the queue');
+assert.match(tracks, /album-detail-favorite/, 'album pages must support persistent favorites');
+assert.match(tracks, /album-track-rating/, 'album tracks must expose saved ratings');
+assert.match(tracks, /Apply artwork to tracks/, 'album artwork can be applied to every album track');
+assert.match(tracks, /Restore embedded/, 'album artwork can be restored from embedded file art');
+assert.match(tracks, /About This Album/, 'album pages must show an album information section');
+
 assert.match(playlists, /const selectedTrackIds = new Set\(\)/, 'multi-select state must exist');
 assert.match(playlists, /event\.shiftKey/, 'shift-click must select a range');
 assert.match(playlists, /scopeIds\.slice\(Math\.min\(start, end\), Math\.max\(start, end\) \+ 1\)/, 'range selection must include every track between the anchor and clicked track');
