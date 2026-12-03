@@ -2589,3 +2589,87 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 .artist-profile-timeline-panel:fullscreen .artist-timeline-release-card>span,.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card>small,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card>span,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card>small{font-size:11px}
 .artist-profile-timeline-panel:fullscreen .artist-timeline-release-art,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-art{max-height:190px}
 @media(max-width:620px){.artist-timeline-release{flex-basis:142px}.artist-profile-similar-artist{flex-basis:142px;min-width:142px}}
+
+
+/* Full-screen artist timeline: cinematic backdrop and alternating chronology */
+.artist-timeline-actions{display:flex;align-items:center;gap:8px}
+.artist-timeline-close{display:none}
+.artist-profile-timeline-panel:fullscreen,.artist-profile-timeline-panel.is-expanded{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;
+  width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:clamp(24px,4vw,64px);
+  border:0;border-radius:0;color:var(--text);
+  background:radial-gradient(ellipse at 12% 15%,rgba(97,112,210,.22),transparent 42%),
+    radial-gradient(ellipse at 88% 82%,rgba(38,166,154,.17),transparent 38%),
+    linear-gradient(135deg,#101522 0%,#171c2b 48%,#111925 100%);
+}
+.artist-profile-timeline-panel:fullscreen:before,.artist-profile-timeline-panel.is-expanded:before{
+  position:absolute;z-index:-1;inset:0;pointer-events:none;content:"";
+  background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 90%);
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-heading,.artist-profile-timeline-panel.is-expanded .artist-timeline-heading{
+  flex:0 0 auto;margin-bottom:18px;color:#f4f6ff;font-size:clamp(20px,2vw,30px)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-fullscreen,.artist-profile-timeline-panel.is-expanded .artist-timeline-fullscreen{display:none}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-close,.artist-profile-timeline-panel.is-expanded .artist-timeline-close{
+  display:inline-flex;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#f4f6ff
+}
+.artist-profile-timeline-panel:fullscreen .artist-full-timeline,.artist-profile-timeline-panel.is-expanded .artist-full-timeline{
+  display:flex;flex:1;flex-direction:column;justify-content:center;min-height:0;max-height:none;width:100%;margin:0
+}
+.artist-profile-timeline-panel:fullscreen .artist-full-timeline-track,.artist-profile-timeline-panel.is-expanded .artist-full-timeline-track{
+  position:relative;display:flex;align-items:stretch;flex:1;min-height:470px;max-height:calc(100vh - 210px);
+  gap:0;overflow-x:auto;overflow-y:hidden;padding:0 20px;scroll-snap-type:x mandatory
+}
+.artist-profile-timeline-panel:fullscreen .artist-full-timeline-track:before,.artist-profile-timeline-panel.is-expanded .artist-full-timeline-track:before{
+  position:absolute;top:50%;left:0;right:0;height:3px;content:"";background:linear-gradient(90deg,transparent,rgba(139,158,255,.9) 8%,rgba(98,211,203,.9) 92%,transparent);box-shadow:0 0 18px rgba(120,157,255,.28)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release,.artist-profile-timeline-panel.is-expanded .artist-timeline-release{
+  position:relative;display:flex;flex:0 0 220px;align-items:center;justify-content:center;min-height:100%;padding:0 14px
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:before,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:before{display:none}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-marker,.artist-profile-timeline-panel.is-expanded .artist-timeline-marker{
+  position:absolute;top:calc(50% - 7px);left:calc(50% - 7px);width:14px;height:14px;border:3px solid #9eafff;background:#171d2c;box-shadow:0 0 0 6px rgba(142,160,255,.13),0 0 20px rgba(142,160,255,.65)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card{
+  position:absolute;left:14px;right:14px;display:flex;min-height:0;height:auto;gap:9px;padding:12px;
+  border:1px solid rgba(255,255,255,.13);border-radius:15px;
+  background:linear-gradient(155deg,rgba(42,51,73,.96),rgba(25,32,49,.96));box-shadow:0 16px 42px rgba(0,0,0,.3);
+  backdrop-filter:blur(12px);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:nth-child(odd) .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:nth-child(odd) .artist-timeline-release-card{
+  bottom:calc(50% + 25px);transform-origin:bottom center
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:nth-child(even) .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:nth-child(even) .artist-timeline-release-card{
+  top:calc(50% + 25px);transform-origin:top center
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:nth-child(odd) .artist-timeline-release-card:after,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:nth-child(odd) .artist-timeline-release-card:after{
+  position:absolute;bottom:-26px;left:calc(50% - 1px);width:2px;height:25px;content:"";background:rgba(158,175,255,.65)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:nth-child(even) .artist-timeline-release-card:after,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:nth-child(even) .artist-timeline-release-card:after{
+  position:absolute;top:-26px;left:calc(50% - 1px);width:2px;height:25px;content:"";background:rgba(158,175,255,.65)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:hover .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:hover .artist-timeline-release-card{
+  border-color:rgba(158,175,255,.85);box-shadow:0 22px 48px rgba(0,0,0,.42),0 0 0 1px rgba(158,175,255,.18)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:nth-child(odd):hover .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:nth-child(odd):hover .artist-timeline-release-card{transform:translateY(-5px)}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release:nth-child(even):hover .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release:nth-child(even):hover .artist-timeline-release-card{transform:translateY(5px)}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-art,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-art{width:100%;max-height:145px;aspect-ratio:1;border-radius:9px;background:rgba(255,255,255,.07)}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card strong,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card strong{color:#f7f8ff;font-size:13px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card>span,.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card>small,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card>span,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card>small{color:#b8c2dc;font-size:10px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-date-chip,.artist-profile-timeline-panel.is-expanded .artist-timeline-date-chip{color:#b8c8ff;font-weight:700}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-hover-date,.artist-profile-timeline-panel.is-expanded .artist-timeline-hover-date{
+  align-self:center;position:relative;left:auto;margin-top:12px;padding:10px 18px;border:1px solid rgba(170,188,255,.28);border-radius:999px;
+  background:rgba(255,255,255,.08);color:#f4f6ff;font-size:13px;letter-spacing:.02em;box-shadow:0 8px 26px rgba(0,0,0,.2)
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-hover-date.is-active,.artist-profile-timeline-panel.is-expanded .artist-timeline-hover-date.is-active{background:rgba(119,144,255,.2);border-color:rgba(170,188,255,.65)}
+@media(max-height:720px){
+ .artist-profile-timeline-panel:fullscreen .artist-full-timeline-track,.artist-profile-timeline-panel.is-expanded .artist-full-timeline-track{min-height:390px}
+ .artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card{max-height:calc(50% - 38px);overflow:hidden}
+ .artist-profile-timeline-panel:fullscreen .artist-timeline-release-art,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-art{max-height:105px}
+}
+@media(max-width:680px){
+ .artist-profile-timeline-panel:fullscreen,.artist-profile-timeline-panel.is-expanded{padding:18px 10px}
+ .artist-profile-timeline-panel:fullscreen .artist-timeline-release,.artist-profile-timeline-panel.is-expanded .artist-timeline-release{flex-basis:176px}
+ .artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card{left:8px;right:8px;padding:9px}
+}
