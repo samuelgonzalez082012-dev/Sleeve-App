@@ -2714,3 +2714,53 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
   .artist-profile-timeline-panel.is-expanded .artist-timeline-theme-label {gap:5px}
   .artist-timeline-theme-select {max-width:130px}
 }
+
+
+/* Artist view density: keep the zoom local to artist content, not the app shell. */
+.artist-profile,
+.artist-discography,
+.artist-related-sections {
+  zoom: .92;
+}
+
+/* Keep both alternating timeline card rows fully inside the visible rail.
+   Each card is limited to its half of the timeline and can scroll internally
+   when a release has unusually long metadata. */
+.artist-profile-timeline-panel:fullscreen .artist-full-timeline-track,
+.artist-profile-timeline-panel.is-expanded .artist-full-timeline-track {
+  min-height: 520px;
+  max-height: calc(100dvh - 190px);
+  overflow-y: hidden;
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,
+.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card {
+  box-sizing: border-box;
+  max-height: calc(50% - 44px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-art,
+.artist-profile-timeline-panel.is-expanded .artist-timeline-release-art {
+  flex: 0 0 auto;
+  max-height: clamp(88px, 15vh, 138px);
+}
+@media(max-height:720px) {
+  .artist-profile-timeline-panel:fullscreen .artist-full-timeline-track,
+  .artist-profile-timeline-panel.is-expanded .artist-full-timeline-track {
+    min-height: 460px;
+    max-height: calc(100dvh - 150px);
+  }
+  .artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,
+  .artist-profile-timeline-panel.is-expanded .artist-timeline-release-card {
+    max-height: calc(50% - 36px);
+  }
+  .artist-profile-timeline-panel:fullscreen .artist-timeline-release-art,
+  .artist-profile-timeline-panel.is-expanded .artist-timeline-release-art {
+    max-height: clamp(72px, 13vh, 105px);
+  }
+}
+@media(max-width:620px) {
+  .artist-profile,
+  .artist-discography,
+  .artist-related-sections { zoom: .96; }
+}
