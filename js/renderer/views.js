@@ -2511,6 +2511,7 @@ console.log("SLEEVE RENDERER LOADED");
     return rows.length?rows.slice(0,100).map(t=>'<div class="statistics-detail-row"><span>'+statEscape(t.title)+'<small>'+statEscape(t.artist||'Unknown Artist')+' · '+statEscape(t.album||'Unknown Album')+'</small></span><strong>Never played</strong></div>').join(''):'<div class="statistics-empty">Every track has a recorded play.</div>';
   }
   function openStatisticsPage() {
+    closeListeningHistoryPage();
     document.body.classList.add('statistics-page-active');
     document.getElementById('statisticsPage').hidden=false;
     document.getElementById('navStats')?.classList.add('active');
@@ -2557,5 +2558,173 @@ console.log("SLEEVE RENDERER LOADED");
       lastProgressTime=null;refreshStatisticsIfOpen();
     });
   }
+
+  // Listening History is built from the same per-play records used by Statistics.
+  // Older lifetime counters remain available in Statistics but have no timestamps,
+  // so they are intentionally not presented as dated history entries.
+  let historyRange = 'all';
+  let historySearch = '';
+
+  function historyFilteredEvents() {
+    const now = new Date();
+    let from = 0;
+    if (historyRange === 'today') from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    else if (historyRange === 'week') {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      from = start.getTime();
+    } else if (historyRange === 'month') from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const query = historySearch.trim().toLocaleLowerCase();
+    return statEvents()
+      .filter(event => event.startedAt >= from)
+      .filter(event => !query || [event.title,event.artist,event.album,event.genre,event.playlistName].some(value => String(value || '').toLocaleLowerCase().includes(query)))
+      .sort((a,b) => b.startedAt - a.startedAt);
+  }
+
+  function historyArtwork(track) {
+    if (track && track.thumbUrl) return '<img src="'+statEscape(track.thumbUrl)+'" alt="" loading="lazy">';
+    const label = track && (track.album || track.title) || '♪';
+    return '<span class="history-art-fallback">'+statEscape(String(label).trim().charAt(0).toUpperCase() || '♪')+'</span>';
+  }
+
+  function historyTrackButton(event, label) {
+    return '<button type="button" class="history-play-icon" data-history-play-track="'+statEscape(event.trackId)+'" aria-label="'+statEscape(label || ('Play '+event.title))+'">▶</button>';
+  }
+
+  function historyDuration(seconds) {
+    const value = Math.max(0, Math.round(Number(seconds) || 0));
+    if (value < 60) return value+'s';
+    const minutes = Math.floor(value/60), remainder = value%60;
+    return minutes+'m'+(remainder ? ' '+remainder+'s' : '');
+  }
+
+  function renderListeningHistoryPage() {
+    const root = document.getElementById('listeningHistoryContent');
+    if (!root) return;
+    const events = historyFilteredEvents();
+    const tracks = statTracks();
+    const trackById = new Map(tracks.map(track => [String(track.id), track]));
+    const allEvents = statEvents();
+    const datedHistoryCount = allEvents.length;
+
+    const albums = new Map();
+    const listenedPlaylists = new Map();
+    events.forEach(event => {
+      const track = trackById.get(String(event.trackId));
+      const albumKey = (event.artist || 'Unknown Artist')+' · '+(event.album || 'Unknown Album');
+      if (!albums.has(albumKey)) albums.set(albumKey, {name:event.album || 'Unknown Album',artist:event.artist || 'Unknown Artist',events:[],last:event,track});
+      albums.get(albumKey).events.push(event);
+      if (event.playlistId && event.playlistName) {
+        const key = String(event.playlistId);
+        if (!listenedPlaylists.has(key)) listenedPlaylists.set(key,{id:event.playlistId,name:event.playlistName,events:[],last:event});
+        listenedPlaylists.get(key).events.push(event);
+      }
+    });
+    const albumCards = Array.from(albums.values()).sort((a,b)=>b.last.startedAt-a.last.startedAt).slice(0,8);
+    const playlistCards = Array.from(listenedPlaylists.values()).sort((a,b)=>b.last.startedAt-a.last.startedAt).slice(0,4);
+    const sessions = [];
+    events.slice().sort((a,b)=>a.startedAt-b.startedAt).forEach(event => {
+      let session = sessions[sessions.length-1];
+      if (!session || event.startedAt-session.lastAt > 30*60*1000) {
+        session = {events:[],firstAt:event.startedAt,lastAt:event.startedAt,seconds:0,genres:new Map()};
+        sessions.push(session);
+      }
+      session.events.push(event);
+      session.lastAt = event.startedAt;
+      session.seconds += event.listenedSeconds;
+      const genre = event.genre || 'Unknown Genre';
+      session.genres.set(genre,(session.genres.get(genre)||0)+1);
+    });
+    sessions.reverse();
+    const recent = events.slice(0,100);
+
+    const albumMarkup = albumCards.length ? albumCards.map(card => {
+      const ids = [...new Set(card.events.slice().sort((a,b)=>a.startedAt-b.startedAt).map(e=>String(e.trackId)))];
+      const last = card.last;
+      const track = card.track;
+      const totalSeconds = card.events.reduce((sum,e)=>sum+e.listenedSeconds,0);
+      const duration = Number(track && track.duration) || Number(last.duration) || 0;
+      const progress = duration ? Math.max(0,Math.min(100,totalSeconds/duration*100)) : 0;
+      return '<article class="history-continue-card"><div class="history-art">'+historyArtwork(track)+'</div><div class="history-continue-copy"><strong>'+statEscape(card.name)+'</strong><span>'+statEscape(card.artist)+'</span><small>Last played '+statDate(last.startedAt,{month:'short',day:'numeric'})+'</small>'+(progress>0&&progress<100?'<i class="history-progress"><b style="width:'+progress+'%"></b></i>':'')+'</div><button type="button" class="history-card-play" data-history-play-collection="'+statEscape(ids.join(','))+'" aria-label="Play '+statEscape(card.name)+'">▶</button></article>';
+    }).join('') : '<div class="history-empty">Albums you play will appear here.</div>';
+    const playlistMarkup = playlistCards.map(card => {
+      const ids = [...new Set(card.events.slice().sort((a,b)=>a.startedAt-b.startedAt).map(e=>String(e.trackId)))];
+      const firstTrack = trackById.get(String(card.events[card.events.length-1].trackId));
+      return '<article class="history-continue-card history-playlist-card"><div class="history-art">'+historyArtwork(firstTrack)+'</div><div class="history-continue-copy"><strong>'+statEscape(card.name)+'</strong><span>Playlist · '+ids.length+' tracks heard</span><small>Last played '+statDate(card.last.startedAt,{month:'short',day:'numeric'})+'</small></div><button type="button" class="history-card-play" data-history-play-collection="'+statEscape(ids.join(','))+'" aria-label="Play '+statEscape(card.name)+'">▶</button></article>';
+    }).join('');
+
+    const recentMarkup = recent.length ? '<div class="history-track-table"><div class="history-track-header"><span>Track</span><span>Album</span><span>Date played</span><span>Duration</span><span></span></div>'+recent.map(event => {
+      const track = trackById.get(String(event.trackId));
+      return '<div class="history-track-row" data-history-row="'+statEscape(event.trackId)+'"><div class="history-track-main"><div class="history-track-art">'+historyArtwork(track)+'</div><div><strong>'+statEscape(event.title)+'</strong><small>'+statEscape(event.artist)+'</small></div></div><span class="history-track-album">'+statEscape(event.album)+'</span><span class="history-track-date">'+statDate(event.startedAt,{month:'short',day:'numeric',year:'numeric'})+' · '+new Date(event.startedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'</span><span class="history-track-duration">'+(event.listenedSeconds ? historyDuration(event.listenedSeconds) : '—')+'</span>'+historyTrackButton(event,'Play '+event.title)+'</div>';
+    }).join('')+'</div>' : '<div class="history-empty">No dated plays match this filter yet. Older lifetime play counts are still included in Statistics, but they do not contain individual dates.</div>';
+
+    const sessionMarkup = sessions.length ? sessions.slice(0,12).map((session,index) => {
+      const genre = Array.from(session.genres.entries()).sort((a,b)=>b[1]-a[1])[0]?.[0];
+      const ids = [...new Set(session.events.map(e=>String(e.trackId)))];
+      const day = statDate(session.firstAt,{weekday:'long',month:'long',day:'numeric'});
+      const sameDay = new Date(session.firstAt).toDateString() === new Date(session.lastAt).toDateString();
+      const time = new Date(session.firstAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      const endTime = new Date(session.lastAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+      return '<article class="history-session-card"><div class="history-session-date"><span>'+statEscape(day)+'</span><strong>'+(index===0?'MOST RECENT':'SESSION')+'</strong></div><div class="history-session-main"><h4>'+statEscape(sameDay ? time+' listening' : time+' – '+endTime)+'</h4><p>'+session.events.length+' plays · '+historyDuration(session.seconds)+(genre && genre!=='Unknown Genre'?' · Mostly '+statEscape(genre):'')+'</p><div class="history-session-tracks">'+session.events.slice(0,5).map(e=>'<span>'+statEscape(e.title)+'</span>').join('')+(session.events.length>5?'<span>+'+(session.events.length-5)+' more</span>':'')+'</div></div><button type="button" class="history-session-play" data-history-play-collection="'+statEscape(ids.join(','))+'">Play session</button></article>';
+    }).join('') : '<div class="history-empty">Listening sessions will appear after Sleeve records dated plays.</div>';
+
+    root.innerHTML =
+      '<div class="history-data-note">'+datedHistoryCount.toLocaleString()+' dated play records available. Your older lifetime counters remain preserved in Statistics; Sleeve cannot reconstruct dates for those plays.</div>'+
+      '<section class="history-section"><div class="history-section-heading"><div><span>BACK INTO THE GROOVE</span><h3>Continue Listening</h3></div><small>Albums and playlists you have played recently</small></div><div class="history-continue-grid">'+albumMarkup+playlistMarkup+'</div></section>'+
+      '<section class="history-section"><div class="history-section-heading"><div><span>YOUR RECENT ACTIVITY</span><h3>Recently Played</h3></div><small>Newest first · up to 100 plays</small></div>'+recentMarkup+'</section>'+
+      '<section class="history-section"><div class="history-section-heading"><div><span>THE BIG PICTURE</span><h3>Your Listening Sessions</h3></div><small>A new session starts after a 30-minute gap</small></div><div class="history-session-list">'+sessionMarkup+'</div></section>';
+
+    document.querySelectorAll('[data-history-range]').forEach(button=>button.classList.toggle('active',button.dataset.historyRange===historyRange));
+  }
+
+  function playHistoryCollection(rawIds) {
+    const ids = String(rawIds || '').split(',').filter(Boolean);
+    const indices = ids.map(id=>playlist.findIndex(track=>String(track.id)===id)).filter(index=>index>=0);
+    if (!indices.length) return;
+    playTrackAt(indices[0],true,indices.map(index=>playlist[index].id));
+  }
+
+  function openListeningHistoryPage() {
+    closeStatisticsPage();
+    document.body.classList.add('listening-history-page-active');
+    const page=document.getElementById('listeningHistoryPage');
+    if(page) page.hidden=false;
+    document.getElementById('navHistory')?.classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(button=>{if(button.id!=='navHistory')button.classList.remove('active');});
+    renderListeningHistoryPage();
+  }
+
+  function closeListeningHistoryPage() {
+    document.body.classList.remove('listening-history-page-active');
+    const page=document.getElementById('listeningHistoryPage');
+    if(page) page.hidden=true;
+    document.getElementById('navHistory')?.classList.remove('active');
+    document.getElementById('navHome')?.classList.add('active');
+  }
+
+  document.getElementById('navHistory')?.addEventListener('click',openListeningHistoryPage);
+  document.getElementById('historyClose')?.addEventListener('click',closeListeningHistoryPage);
+  document.getElementById('navHome')?.addEventListener('click',closeListeningHistoryPage);
+  document.querySelectorAll('.nav-item:not(#navHistory)').forEach(button=>button.addEventListener('click',()=>{if(document.body.classList.contains('listening-history-page-active'))closeListeningHistoryPage();}));
+  document.getElementById('historySearch')?.addEventListener('input',event=>{historySearch=event.target.value||'';renderListeningHistoryPage();const input=document.getElementById('historySearch');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}});
+  document.getElementById('listeningHistoryPage')?.addEventListener('click',event=>{
+    const rangeButton=event.target.closest('[data-history-range]');
+    if(rangeButton){historyRange=rangeButton.dataset.historyRange;renderListeningHistoryPage();return;}
+    const trackButton=event.target.closest('[data-history-play-track]');
+    if(trackButton){const index=playlist.findIndex(track=>String(track.id)===String(trackButton.dataset.historyPlayTrack));if(index>=0)playTrackAt(index,true);return;}
+    const collectionButton=event.target.closest('[data-history-play-collection]');
+    if(collectionButton){playHistoryCollection(collectionButton.dataset.historyPlayCollection);return;}
+  });
+  document.getElementById('historyClear')?.addEventListener('click',()=>{
+    const confirmed=confirm('Clear all dated listening history and lifetime play counters? This cannot be undone. Your music files and playlists will stay in your library.');
+    if(!confirmed)return;
+    statTracks().forEach(track=>{track.playHistory=[];track.playCount=0;track.lastPlayedAt=null;delete track._activePlayHistoryId;delete track._playMarkedForSession;if(!track.remoteNetworkTrack)dbPut(track);});
+    historySearch='';
+    const search=document.getElementById('historySearch');if(search)search.value='';
+    renderListeningHistoryPage();
+    if(typeof refreshStatisticsIfOpen==='function')refreshStatisticsIfOpen();
+  });
+  window.openSleeveListeningHistory = openListeningHistoryPage;
+
   window.openSleeveStatistics = openStatisticsPage;
 })();
