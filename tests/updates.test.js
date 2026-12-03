@@ -30,6 +30,7 @@ function fixture(t, content = {}) {
     'js/renderer/find-music.js': Buffer.from('window.findMusic = true;'),
     'js/renderer/addons.js': Buffer.from('window.addons = true;'),
     'js/renderer/theme-studio.js': Buffer.from('window.themeStudio = true;'),
+    'js/renderer/statistics.js': Buffer.from('window.statisticsPage = true;'),
     'js/main/network.js': Buffer.from('module.exports = { value: 1 };'),
     'js/main/downloads.js': Buffer.from('module.exports = {};'),
     'js/main/find-music.js': Buffer.from('module.exports = {};'),
@@ -111,6 +112,8 @@ test('activates renderer bundle and external Electron modules from a writable ve
   assert.ok(rendererBundle.includes('window.__SLEEVE_RENDERER_READY__'));
   assert.ok(rendererBundle.includes('window.themeStudio = true;'), 'managed renderer bundle must include Theme Studio source');
   assert.ok(RENDERER_FILES.includes('js/renderer/theme-studio.js'), 'Theme Studio must be a required managed renderer source');
+  assert.ok(rendererBundle.includes('window.statisticsPage = true;'), 'managed renderer bundle must include Statistics source');
+  assert.ok(RENDERER_FILES.includes('js/renderer/statistics.js'), 'Statistics must be a required managed renderer source');
   assert.ok(service.getActiveMainModulePath('network.js').endsWith(path.join('js','main','network.js')));
   assert.deepEqual(fs.readFileSync(active.get('css/Main.css')), files['css/Main.css']);
   assert.deepEqual(fs.readFileSync(active.get('css/theme-studio.css')), files['css/theme-studio.css']);
