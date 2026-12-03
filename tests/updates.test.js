@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const { ResourceUpdateService, gitBlobSha, getResourceType, RENDERER_FILES } = require('../js/main/updates');
 
 function blob(pathname, bytes) {
-  return { path: pathname, type: 'blob', size: bytes.length, sha: gitBlobSha(bytes) };
+  return { path: pathname, type: 'blob', mode: '100644', size: bytes.length, sha: gitBlobSha(bytes) };
 }
 function fixture(t, content = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sleeve-updater-'));
@@ -53,7 +53,7 @@ function fixture(t, content = {}) {
     }
   });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  return { service, files, downloads, userDataPath, snapshot };
+  return { service, files, downloads, userDataPath, appResourcePath, snapshot };
 }
 
 test('repository browser lists, inspects and downloads files outside the updater allowlist', async (t) => {
