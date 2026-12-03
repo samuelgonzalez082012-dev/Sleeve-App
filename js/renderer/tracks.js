@@ -1791,6 +1791,7 @@ const titleVariants = [...new Set([
     if (typeof openStatisticsPage === 'function') openStatisticsPage();
     else { renderStats(); openDrawer(); document.getElementById('settingsStatsSection')?.scrollIntoView({ block:'start' }); }
   }
+  document.getElementById('navStats')?.addEventListener('click', openStats);
   function closeStats(){document.getElementById('statsOverlay').classList.remove('open');}
   document.getElementById('statsClose')?.addEventListener('click',closeStats);
   document.getElementById('statsOverlay').addEventListener('click',e=>{if(e.target.id==='statsOverlay')closeStats();});

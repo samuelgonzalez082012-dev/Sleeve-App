@@ -226,7 +226,6 @@
   function refreshStatisticsIfOpen() { if(document.body.classList.contains('statistics-page-active')) renderStatisticsPage(); }
   document.getElementById('statisticsClose')?.addEventListener('click',closeStatisticsPage);
   document.getElementById('statisticsDrilldownClose')?.addEventListener('click',()=>{document.getElementById('statisticsDrilldown').hidden=true;});
-  document.getElementById('navStats')?.addEventListener('click',openStatisticsPage);
   document.getElementById('navHome')?.addEventListener('click',closeStatisticsPage);
   document.querySelectorAll('.nav-item:not(#navStats)').forEach(btn=>btn.addEventListener('click',()=>{if(document.body.classList.contains('statistics-page-active'))closeStatisticsPage();}));
   document.getElementById('statisticsPage')?.addEventListener('click',event=>{
