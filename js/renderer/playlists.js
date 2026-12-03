@@ -368,6 +368,249 @@
     return `${baseName} ${n}`;
   }
 
+  const SMART_RULE_FIELDS = [
+    { key: 'title', label: 'Track title', type: 'text' },
+    { key: 'artist', label: 'Artist', type: 'text' },
+    { key: 'album', label: 'Album', type: 'text' },
+    { key: 'genre', label: 'Genre', type: 'text' },
+    { key: 'sourcePath', label: 'File location', type: 'text' },
+    { key: 'year', label: 'Release year', type: 'number' },
+    { key: 'playCount', label: 'Play count', type: 'number' },
+    { key: 'rating', label: 'Rating', type: 'number' },
+    { key: 'duration', label: 'Duration (seconds)', type: 'number' },
+    { key: 'lastPlayedAt', label: 'Last played', type: 'date' },
+    { key: 'addedAt', label: 'Date added', type: 'date' }
+  ];
+  const SMART_RULE_OPERATORS = {
+    text: [['contains','contains'],['notContains','does not contain'],['is','is'],['isNot','is not'],['startsWith','starts with']],
+    number: [['equals','is'],['greaterThan','is greater than'],['lessThan','is less than'],['notEquals','is not']],
+    date: [['withinDays','is within the last'],['notWithinDays','is not within the last'],['never','has never been played'],['before','is before'],['after','is after']]
+  };
+
+  function smartRuleMatches(track, rule){
+    if (!rule || !rule.field || !rule.operator) return false;
+    const fieldInfo = SMART_RULE_FIELDS.find(field => field.key === rule.field);
+    if (!fieldInfo) return false;
+    const actual = rule.field === 'lastPlayedAt' || rule.field === 'addedAt'
+      ? Number(track[rule.field]) || 0 : track[rule.field];
+    const expected = String(rule.value == null ? '' : rule.value);
+    if (fieldInfo.type === 'text'){
+      const a = String(actual || '').toLocaleLowerCase(), b = expected.trim().toLocaleLowerCase();
+      if (!b) return false;
+      if (rule.operator === 'contains') return a.includes(b);
+      if (rule.operator === 'notContains') return !a.includes(b);
+      if (rule.operator === 'is') return a === b;
+      if (rule.operator === 'isNot') return a !== b;
+      if (rule.operator === 'startsWith') return a.startsWith(b);
+      return false;
+    }
+    if (fieldInfo.type === 'number'){
+      const a = Number(actual) || 0, b = Number(expected);
+      if (!Number.isFinite(b)) return false;
+      if (rule.operator === 'equals') return a === b;
+      if (rule.operator === 'greaterThan') return a > b;
+      if (rule.operator === 'lessThan') return a < b;
+      if (rule.operator === 'notEquals') return a !== b;
+      return false;
+    }
+    const timestamp = Number(actual) || 0;
+    if (rule.operator === 'never') return !timestamp;
+    if (rule.operator === 'withinDays' || rule.operator === 'notWithinDays'){
+      const days = Math.max(0, Number(expected) || 0);
+      const recent = !!timestamp && timestamp >= Date.now() - days * 86400000;
+      return rule.operator === 'withinDays' ? recent : !recent;
+    }
+    const boundary = expected ? new Date(expected).getTime() : NaN;
+    if (!timestamp || !Number.isFinite(boundary)) return false;
+    if (rule.operator === 'before') return timestamp < boundary;
+    if (rule.operator === 'after') return timestamp > boundary;
+    return false;
+  }
+
+  function evaluateSmartPlaylistRules(config, playlistId){
+    const rules = Array.isArray(config && config.rules) ? config.rules.filter(rule => rule && rule.field && rule.operator) : [];
+    const candidates = playlist.filter(track => track && track.kind !== 'video');
+    let matches = candidates.filter(track => {
+      if (!rules.length) return false;
+      const matched = config.match === 'any'
+        ? rules.some(rule => smartRuleMatches(track, rule))
+        : rules.every(rule => smartRuleMatches(track, rule));
+      return config.excludeMatches ? !matched : matched;
+    });
+    const sort = config.sort || 'newest';
+    if (sort === 'newest') matches.sort((a,b) => (Number(b.addedAt)||0) - (Number(a.addedAt)||0));
+    else if (sort === 'mostPlayed') matches.sort((a,b) => (Number(b.playCount)||0) - (Number(a.playCount)||0));
+    else if (sort === 'rating') matches.sort((a,b) => (Number(b.rating)||0) - (Number(a.rating)||0));
+    else if (sort === 'title') matches.sort((a,b) => String(a.title||'').localeCompare(String(b.title||'')));
+    else if (sort === 'random'){
+      const seed = Number(playlistId) || 1;
+      matches.sort((a,b) => Math.sin((Number(a.id)||0)*12.9898+seed*78.233) - Math.sin((Number(b.id)||0)*12.9898+seed*78.233));
+    }
+    const limit = Math.max(0, Math.floor(Number(config.limit) || 0));
+    return limit ? matches.slice(0, limit) : matches;
+  }
+
+  function refreshRuleSmartPlaylists(){
+    playlists.forEach(pl => {
+      if (!pl.isSmart || !pl.smartRules) return;
+      const nextIds = evaluateSmartPlaylistRules(pl.smartRules, pl.id).map(track => track.id);
+      if (JSON.stringify(nextIds) === JSON.stringify(pl.trackIds || [])) return;
+      pl.trackIds = nextIds;
+      dbPutPlaylist(pl);
+    });
+  }
+
+  function createSmartRuleRow(rule, onChange){
+    const row = document.createElement('div');
+    row.className = 'smart-rule-row';
+    const fieldSelect = document.createElement('select');
+    fieldSelect.setAttribute('aria-label', 'Rule field');
+    SMART_RULE_FIELDS.forEach(field => {
+      const option = document.createElement('option');
+      option.value = field.key;
+      option.textContent = field.label;
+      fieldSelect.appendChild(option);
+    });
+    const operatorSelect = document.createElement('select');
+    operatorSelect.setAttribute('aria-label', 'Rule condition');
+    const valueInput = document.createElement('input');
+    valueInput.setAttribute('aria-label', 'Rule value');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'smart-rule-remove';
+    remove.textContent = '×';
+    remove.title = 'Remove rule';
+    const updateValueInput = () => {
+      const field = SMART_RULE_FIELDS.find(item => item.key === fieldSelect.value) || SMART_RULE_FIELDS[0];
+      const operator = operatorSelect.value;
+      valueInput.hidden = field.type === 'date' && operator === 'never';
+      valueInput.type = field.type === 'number' || (field.type === 'date' && (operator === 'withinDays' || operator === 'notWithinDays'))
+        ? 'number' : (field.type === 'date' ? 'date' : 'text');
+      valueInput.min = '0';
+      valueInput.placeholder = field.type === 'date' && valueInput.type === 'number' ? 'Days' : 'Value';
+      if (field.type === 'date' && valueInput.type === 'number' && !valueInput.value) valueInput.value = '30';
+      if (field.type === 'number' && !valueInput.value) valueInput.value = '0';
+    };
+    const updateOperators = () => {
+      const field = SMART_RULE_FIELDS.find(item => item.key === fieldSelect.value) || SMART_RULE_FIELDS[0];
+      operatorSelect.innerHTML = '';
+      SMART_RULE_OPERATORS[field.type].forEach(([value,label]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        operatorSelect.appendChild(option);
+      });
+      updateValueInput();
+    };
+    fieldSelect.value = rule && rule.field || 'genre';
+    updateOperators();
+    if (rule && rule.operator) operatorSelect.value = rule.operator;
+    updateValueInput();
+    if (rule && rule.value != null) valueInput.value = String(rule.value);
+    fieldSelect.addEventListener('change', () => { valueInput.value = ''; updateOperators(); onChange(); });
+    operatorSelect.addEventListener('change', () => { updateValueInput(); onChange(); });
+    valueInput.addEventListener('input', onChange);
+    remove.addEventListener('click', () => { row.remove(); onChange(); });
+    row.append(fieldSelect, operatorSelect, valueInput, remove);
+    return row;
+  }
+
+  function openSmartPlaylistBuilder(existing){
+    const editing = !!(existing && existing.isSmart);
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = '<div class="modal-box smart-rule-modal">' +
+      '<div class="smart-rule-heading"><div><h3>' + (editing ? 'Edit Smart Playlist' : 'Create Smart Playlist') + '</h3><p>Build a playlist that refreshes as your library and listening history change.</p></div></div>' +
+      '<div class="smart-rule-topline"><div class="smart-rule-field"><label>Playlist name</label><input class="smart-rule-name" type="text" maxlength="100" placeholder="e.g. Forgotten Rock Favorites"></div>' +
+      '<div class="smart-rule-field"><label>Start with a template</label><select class="smart-rule-template"><option value="">Blank rules</option><option value="forgotten">Forgotten Favorites</option><option value="fresh">Fresh Additions</option><option value="favorites">All-Time Favorites</option><option value="discovery">Random Discovery</option></select></div></div>' +
+      '<div class="smart-rule-options"><label>Match <select class="smart-rule-match"><option value="all">ALL rules</option><option value="any">ANY rule</option></select></label><label><input class="smart-rule-exclude" type="checkbox"> Exclude tracks matching these rules</label></div>' +
+      '<div class="smart-rule-list"></div><button type="button" class="smart-rule-add">+ Add rule</button>' +
+      '<div class="smart-rule-topline smart-rule-bottomline"><div class="smart-rule-field"><label>Sort matching tracks</label><select class="smart-rule-sort"><option value="newest">Date added · newest first</option><option value="mostPlayed">Play count · highest first</option><option value="rating">Rating · highest first</option><option value="title">Title · A to Z</option><option value="random">Randomized (stable order)</option></select></div>' +
+      '<div class="smart-rule-field"><label>Limit tracks (0 = no limit)</label><input class="smart-rule-limit" type="number" min="0" step="1" value="0"></div></div>' +
+      '<div class="smart-rule-preview">Preview: <strong class="smart-rule-preview-count">0</strong> matching tracks in your library</div>' +
+      '<div class="modal-actions"><button class="modal-btn" type="button" data-cancel>Cancel</button><button class="modal-btn modal-btn-primary" type="button" data-save>Save Smart Playlist</button></div></div>';
+    document.body.appendChild(overlay);
+    const nameInput = overlay.querySelector('.smart-rule-name');
+    const templateSelect = overlay.querySelector('.smart-rule-template');
+    const matchSelect = overlay.querySelector('.smart-rule-match');
+    const excludeInput = overlay.querySelector('.smart-rule-exclude');
+    const sortSelect = overlay.querySelector('.smart-rule-sort');
+    const limitInput = overlay.querySelector('.smart-rule-limit');
+    const ruleList = overlay.querySelector('.smart-rule-list');
+    const previewCount = overlay.querySelector('.smart-rule-preview-count');
+    nameInput.value = existing ? existing.name : '';
+    const currentRules = existing && existing.smartRules || {};
+    matchSelect.value = currentRules.match || 'all';
+    excludeInput.checked = !!currentRules.excludeMatches;
+    sortSelect.value = currentRules.sort || 'newest';
+    limitInput.value = String(currentRules.limit || 0);
+    function collectRules(){
+      return Array.from(ruleList.querySelectorAll('.smart-rule-row')).map(row => ({
+        field: row.children[0].value, operator: row.children[1].value, value: row.children[2].value
+      }));
+    }
+    function collectConfig(){
+      return { match: matchSelect.value, excludeMatches: excludeInput.checked, sort: sortSelect.value,
+        limit: Math.max(0, Math.floor(Number(limitInput.value) || 0)), rules: collectRules() };
+    }
+    function updatePreview(){
+      previewCount.textContent = evaluateSmartPlaylistRules(collectConfig(), existing ? existing.id : nextPlaylistId).length.toLocaleString();
+    }
+    function addRule(rule){
+      ruleList.appendChild(createSmartRuleRow(rule, updatePreview));
+      updatePreview();
+    }
+    if (Array.isArray(currentRules.rules) && currentRules.rules.length) currentRules.rules.forEach(addRule);
+    else addRule({ field: 'genre', operator: 'contains', value: '' });
+    overlay.querySelector('.smart-rule-add').addEventListener('click', () => addRule({ field: 'artist', operator: 'contains', value: '' }));
+    [matchSelect, excludeInput, sortSelect, limitInput].forEach(input => input.addEventListener('change', updatePreview));
+    templateSelect.addEventListener('change', () => {
+      const templates = {
+        forgotten: { name: 'Forgotten Favorites', rules: [{field:'playCount',operator:'greaterThan',value:'5'},{field:'lastPlayedAt',operator:'notWithinDays',value:'30'}], sort:'mostPlayed' },
+        fresh: { name: 'Fresh Additions', rules: [{field:'addedAt',operator:'withinDays',value:'30'},{field:'playCount',operator:'equals',value:'0'}], sort:'newest' },
+        favorites: { name: 'All-Time Favorites', rules: [{field:'playCount',operator:'greaterThan',value:'10'}], sort:'mostPlayed' },
+        discovery: { name: 'Random Discovery', rules: [{field:'playCount',operator:'lessThan',value:'3'}], sort:'random' }
+      };
+      const selected = templates[templateSelect.value];
+      if (!selected) return;
+      if (!editing && !nameInput.value.trim()) nameInput.value = selected.name;
+      ruleList.innerHTML = '';
+      selected.rules.forEach(addRule);
+      sortSelect.value = selected.sort;
+      updatePreview();
+    });
+    nameInput.focus();
+    const close = () => overlay.remove();
+    overlay.querySelector('[data-cancel]').addEventListener('click', close);
+    overlay.addEventListener('mousedown', event => { if (event.target === overlay) close(); });
+    overlay.querySelector('[data-save]').addEventListener('click', async () => {
+      const name = nameInput.value.trim();
+      const config = collectConfig();
+      if (!name) { alert('Give your Smart Playlist a name first.'); nameInput.focus(); return; }
+      if (!config.rules.length || config.rules.some(rule => !rule.value && rule.operator !== 'never')) {
+        alert('Complete each rule or remove it before saving.');
+        return;
+      }
+      const matching = evaluateSmartPlaylistRules(config, existing ? existing.id : nextPlaylistId);
+      if (existing){
+        existing.name = name;
+        existing.type = 'music';
+        existing.isSmart = true;
+        existing.smartRules = config;
+        existing.trackIds = matching.map(track => track.id);
+        await dbPutPlaylist(existing);
+      } else {
+        const pl = { id: nextPlaylistId++, name: uniquePlaylistName(name), type: 'music', isSmart: true, smartRules: config, trackIds: matching.map(track => track.id) };
+        playlists.push(pl);
+        await dbPutPlaylist(pl);
+      }
+      close();
+      scheduleRender(searchInput.value);
+    });
+  }
+
+  document.getElementById('createRuleSmartPlaylistBtn')?.addEventListener('click', () => openSmartPlaylistBuilder(null));
+
   async function generateSmartPlaylist(){
     const criterion = await showGeneratePlaylistChooser();
     if (!criterion) return null;
@@ -431,7 +674,7 @@
   function togglePlaylistTrack(playlistId, trackId, add){
     const pl = playlists.find(p => p.id === playlistId);
     const track = playlist.find(item => item.id === trackId);
-    if (!pl) return;
+    if (!pl || pl.isSmart) return;
     if (track && (pl.type || 'music') !== (track.kind === 'video' ? 'video' : 'music')) return;
     if (add){
       if (!pl.trackIds.includes(trackId)) pl.trackIds.push(trackId);
@@ -582,7 +825,7 @@
     const tracks = Array.from(selectedTrackIds).map(id => playlist.find(track => track.id === id)).filter(Boolean);
     if (!tracks.length) return;
     const types = new Set(tracks.map(track => track.kind === 'video' ? 'video' : 'music'));
-    const compatible = playlists.filter(pl => types.has(pl.type || 'music'));
+    const compatible = playlists.filter(pl => !pl.isSmart && types.has(pl.type || 'music'));
     const menu = document.createElement('div');
     menu.className = 'playlist-menu selected-playlist-menu';
     menu.innerHTML = compatible.map(pl => '<button class="playlist-menu-new selected-playlist-option" type="button" data-pid="' + pl.id + '">Add to ' + escapeHtml(pl.name) + '</button>').join('')
@@ -638,7 +881,7 @@
     closePlaylistMenu();
     const track = playlist.find(item => item.id === trackId);
     const playlistType = track && track.kind === 'video' ? 'video' : 'music';
-    const compatiblePlaylists = playlists.filter(pl => (pl.type || 'music') === playlistType);
+    const compatiblePlaylists = playlists.filter(pl => !pl.isSmart && (pl.type || 'music') === playlistType);
     const menu = document.createElement('div');
     menu.className = 'playlist-menu';
     const rows = compatiblePlaylists.map(pl => {
@@ -846,6 +1089,7 @@
   }
 
   function renderPlaylistList(){
+    refreshRuleSmartPlaylists();
     renderSpotifyAlbumList();
     navHome.classList.toggle('active', currentView.type === 'home');
     navArtists.classList.toggle('active', currentView.type === 'artists' || currentView.type === 'artistAlbums' || currentView.type === 'album');
@@ -862,17 +1106,18 @@
       }
       group.forEach(pl => {
       const item = document.createElement('button');
-      item.className = 'nav-item playlist-item' + (currentView.type === 'playlist' && currentView.id === pl.id ? ' active' : '');
+      item.className = 'nav-item playlist-item' + (pl.isSmart ? ' smart-playlist-item' : '') + (currentView.type === 'playlist' && currentView.id === pl.id ? ' active' : '');
       item.innerHTML = `
         <div class="playlist-thumb-wrap">${pl.thumb ? `<img src="${pl.thumb}" loading="lazy" decoding="async" alt="">` : (type === 'video' ? '<span>▣</span>' : '<span>♫</span>')}<button class="playlist-thumb-btn" type="button" title="Set playlist artwork">✎</button></div>
         <span class="playlist-item-name">${escapeHtml(pl.name)}</span>
         <span class="playlist-item-count">${pl.trackIds.length}</span>
+        ${pl.isSmart ? '<button class="playlist-smart-edit-btn" type="button" title="Edit smart playlist rules">⚙</button>' : ''}
         <button class="playlist-rename-btn" type="button" title="Rename playlist">&#9998;</button>
         <button class="playlist-delete-btn" type="button" title="Delete playlist">&times;</button>
       `;
       
       item.addEventListener('click', (e) => {
-        if (e.target.closest('.playlist-thumb-btn') || e.target.closest('.playlist-rename-btn') || e.target.closest('.playlist-delete-btn')) return;
+        if (e.target.closest('.playlist-thumb-btn') || e.target.closest('.playlist-smart-edit-btn') || e.target.closest('.playlist-rename-btn') || e.target.closest('.playlist-delete-btn')) return;
         currentView = { type: 'playlist', id: pl.id };
         // A playlist's stored trackIds are its source of truth for playback order.
         // Clear the previous view/queue so an older library/import order cannot leak in.
@@ -885,6 +1130,10 @@
       item.addEventListener('dragover', e => { e.preventDefault(); item.classList.add('drag-target'); });
       item.addEventListener('dragleave', () => item.classList.remove('drag-target'));
       item.addEventListener('drop', e => { e.preventDefault(); item.classList.remove('drag-target'); const id=Number(e.dataTransfer.getData('text/plain')); if(Number.isFinite(id)) togglePlaylistTrack(pl.id,id,true); });
+      item.querySelector('.playlist-smart-edit-btn')?.addEventListener('click', e => {
+        e.stopPropagation();
+        openSmartPlaylistBuilder(pl);
+      });
       item.querySelector('.playlist-rename-btn').addEventListener('click', async (e) => {
         e.stopPropagation();
         const name = await showPrompt('Rename playlist:', pl.name);
