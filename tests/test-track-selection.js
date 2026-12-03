@@ -18,6 +18,14 @@ for (const [name, source] of Object.entries({ playlists, views, tracks, library 
   new vm.Script(source, { filename: name + '.js' });
 }
 
+assert.match(playlists, /function evaluateSmartPlaylistRules/, 'smart playlists must evaluate saved rules');
+assert.match(playlists, /function refreshRuleSmartPlaylists/, 'smart playlists must refresh against the current library');
+assert.match(playlists, /function openSmartPlaylistBuilder/, 'users must be able to create and edit rule-based playlists');
+assert.match(playlists, /excludeMatches/, 'smart playlists must support excluding matching tracks');
+assert.match(playlists, /match === 'any'/, 'smart playlists must support ALL and ANY matching');
+assert.match(library, /smartRules: pl\.smartRules \|\| null/, 'smart playlist rules must persist in IndexedDB');
+assert.match(views, /isSmart: !!pl\.isSmart, smartRules: pl\.smartRules \|\| null/, 'smart playlist rules must load from IndexedDB');
+
 assert.match(playlists, /const selectedTrackIds = new Set\(\)/, 'multi-select state must exist');
 assert.match(playlists, /event\.shiftKey/, 'shift-click must select a range');
 assert.match(playlists, /scopeIds\.slice\(Math\.min\(start, end\), Math\.max\(start, end\) \+ 1\)/, 'range selection must include every track between the anchor and clicked track');
