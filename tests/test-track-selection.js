@@ -46,3 +46,10 @@ assert.match(tracks, /setupReorderHandle\(handle, row, playlistTrackTable, 'tabl
 assert.match(tracks, /mode === 'table' \? '\.playlist-track-row'/, 'table reorder must target detailed playlist rows');
 assert.match(css, /\.playlist-track-drag-handle/, 'detailed playlist drag handles must be styled');
 assert.match(css, /\.playlist-sort-album-artist/, 'playlist organization control must be styled');
+
+assert.match(tracks, /data-nav="artist"/, 'album and playlist track artists must link to artist pages');
+assert.match(tracks, /data-nav="album"/, 'playlist track albums must link to album pages');
+assert.match(tracks, /data-nav="genre"/, 'album and playlist track genres must link to genre pages');
+assert.match(tracks, /<span>Artist<\/span><span>Album<\/span>/, 'playlist track table must label the album column');
+assert.match(tracks, /event\.target\.closest\('\.album-track-more, \.metadata-link'\)/, 'metadata navigation must not trigger track playback');
+assert.match(css, /\.album-track-row \.metadata-link/, 'metadata links must have dedicated styling');
