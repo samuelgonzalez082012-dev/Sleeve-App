@@ -1295,7 +1295,12 @@ const titleVariants = [...new Set([
       if (link) link.addEventListener('click', () => openLyricsEditor(track.id));
       return;
     }
-    lyricsPanelLines.innerHTML = parsed.lines.map((l, i) => `<div class="lyrics-line" data-i="${i}">${escapeHtml(l.text)}</div>`).join('');
+    lyricsPanelLines.innerHTML = parsed.lines.map((l, i) => {
+      const seekAttrs = parsed.timed && Number.isFinite(l.time)
+        ? ` role="button" tabindex="0" data-time="${l.time}" aria-label="Seek to ${formatLrcTime(l.time)}: ${escapeHtml(l.text)}" title="Jump to ${formatLrcTime(l.time)}"`
+        : '';
+      return `<div class="lyrics-line"${seekAttrs} data-i="${i}">${escapeHtml(l.text)}</div>`;
+    }).join('');
     updateLyricsHighlight(getCurrentTime());
   }
 
@@ -1310,6 +1315,32 @@ const titleVariants = [...new Set([
       lineEls[idx].classList.add('active');
       lineEls[idx].scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
+  }
+
+  // Clicking a synced lyric in the main Sleeve lyrics panel seeks the active player.
+  // Plain lyrics remain non-interactive because they do not contain timestamps.
+  lyricsPanelLines.addEventListener('click', (event) => {
+    const line = event.target.closest('.lyrics-line[data-time]');
+    if (!line || !lyricsPanelLines.contains(line)) return;
+    seekToLyricsLine(line);
+  });
+
+  lyricsPanelLines.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const line = event.target.closest('.lyrics-line[data-time]');
+    if (!line || !lyricsPanelLines.contains(line)) return;
+    event.preventDefault();
+    seekToLyricsLine(line);
+  });
+
+  function seekToLyricsLine(line){
+    if (currentIndex === -1 || !currentLyricsParsed?.timed) return;
+    const time = Number(line.dataset.time);
+    if (!Number.isFinite(time)) return;
+    if (currentEngine === 'wasm') wasmSeek(time);
+    else if (currentEngine === 'stems') seekStems(time);
+    else mediaEl.currentTime = time;
+    updateLyricsHighlight(time);
   }
 
   lyricsToggleBtn.addEventListener('click', () => {
