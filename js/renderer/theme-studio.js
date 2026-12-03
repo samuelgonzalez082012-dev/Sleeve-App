@@ -381,4 +381,16 @@
     createThemePicker();
   });
   applyThemeDesign();
+  // Expose safe, read-only theme metadata so other views (such as the
+  // fullscreen artist timeline) can offer the same built-in and custom themes.
+  window.SleeveThemeStudio = {
+    listThemes() {
+      return Object.entries(BUILTIN_THEMES).map(([id, theme]) => ({ id, name:theme.name, palette:clone(theme.palette) }))
+        .concat(settings.customThemes.map(theme => ({
+          id:'custom-' + theme.id,
+          name:theme.name,
+          palette:clone(theme.palette)
+        })));
+    }
+  };
 })();
