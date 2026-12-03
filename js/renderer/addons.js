@@ -151,6 +151,8 @@
     .mini-shell.mp-v3 .mp-lyrics-status{font-size:10px;font-weight:500;letter-spacing:.02em;text-transform:none}
     .mini-shell.mp-v3 .mp-lyrics-lines{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;scrollbar-color:var(--mp-accent) transparent;padding:4px 10px 18px 0}
     .mini-shell.mp-v3 .mp-lyric-line{padding:6px 0;color:var(--mp-muted);font-size:clamp(14px,2.7vw,18px);line-height:1.42;transition:color .18s ease,transform .18s ease,font-size .18s ease;white-space:pre-wrap;overflow-wrap:anywhere}
+    .mini-shell.mp-v3 .mp-lyric-line[role="button"]{display:block;width:100%;border:0;background:transparent;text-align:left;font:inherit;cursor:pointer}
+    .mini-shell.mp-v3 .mp-lyric-line[role="button"]:hover,.mini-shell.mp-v3 .mp-lyric-line[role="button"]:focus-visible{color:var(--mp-text);outline:none;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--mp-accent) 65%,transparent);text-underline-offset:4px}
     .mini-shell.mp-v3 .mp-lyric-line.active{color:var(--mp-text);font-size:clamp(17px,3.1vw,22px);font-weight:750;transform:translateX(4px);text-shadow:0 0 22px color-mix(in srgb,var(--mp-accent) 22%,transparent)}
     .mini-shell.mp-v3 .mp-lyrics-empty{color:var(--mp-muted);font-size:13px;line-height:1.6;padding:18px 0}
     .mini-shell.mp-v3 .mp-lyrics-edit{margin-top:9px;height:30px;padding:0 10px;border:1px solid var(--mp-line);border-radius:8px;background:transparent;color:var(--mp-text);cursor:pointer}
@@ -573,6 +575,19 @@
         const node = document.createElement('div');
         node.className = 'mp-lyric-line';
         node.textContent = line.text;
+        if (lyricTimed && Number.isFinite(line.time)) {
+          const seekToLyric = () => postAction('seek', line.time);
+          node.setAttribute('role', 'button');
+          node.tabIndex = 0;
+          node.setAttribute('aria-label', `Seek to ${formatTime(line.time)}: ${line.text}`);
+          node.title = `Jump to ${formatTime(line.time)}`;
+          node.addEventListener('click', seekToLyric);
+          node.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            seekToLyric();
+          });
+        }
         lyricsLinesNode.appendChild(node);
       });
       activeLyricIndex = -1;
