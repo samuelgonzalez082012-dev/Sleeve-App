@@ -898,6 +898,7 @@
         <div class="album-detail-art-wrap">
           <button class="album-detail-art" type="button" title="Set album thumbnail">${artInner}</button>
           <div class="album-art-tools">
+            <button type="button" class="album-art-restore">Restore embedded</button>
             <button type="button" class="album-art-apply" ${art && art.blob ? '' : 'disabled'}>Apply artwork to tracks</button>
             ${art ? '<button type="button" class="album-art-remove">Remove artwork</button>' : ''}
           </div>
@@ -954,6 +955,29 @@
       </section>`;
 
     albumDetail.querySelector('.album-detail-art').addEventListener('click', () => openAlbumThumbPicker(key));
+    albumDetail.querySelector('.album-art-restore').addEventListener('click', () => {
+      const candidates = albumTracks.filter(track => track.file && track.kind !== 'video');
+      const inspect = index => {
+        if (index >= candidates.length) { alert('No embedded artwork was found in this album’s files.'); return; }
+        if (typeof jsmediatags === 'undefined') { alert('Embedded artwork reading is unavailable.'); return; }
+        jsmediatags.read(candidates[index].file, {
+          onSuccess: result => {
+            const picture = result && result.tags && result.tags.picture;
+            if (!picture || !picture.data || !picture.data.length) { inspect(index + 1); return; }
+            const mime = String(picture.format || 'image/jpeg').toLowerCase();
+            if (!mime.startsWith('image/')) { inspect(index + 1); return; }
+            const blob = new Blob([new Uint8Array(picture.data)], { type: mime });
+            const previous = albumThumbs.get(key);
+            if (previous && previous.url) { try { URL.revokeObjectURL(previous.url); } catch (error) {} }
+            albumThumbs.set(key, { blob, url: URL.createObjectURL(blob), kind: 'image' });
+            dbPutAlbumThumb(key, blob, 'image');
+            scheduleRender(searchInput.value);
+          },
+          onError: () => inspect(index + 1)
+        });
+      };
+      inspect(0);
+    });
     albumDetail.querySelector('.album-art-apply').addEventListener('click', () => {
       const entry = albumThumbs.get(key);
       if (!entry || !entry.blob) return;
@@ -1002,7 +1026,7 @@
       event.stopPropagation();
       const track = albumTracks.find(item => String(item.id) === String(button.dataset.trackRating));
       if (!track) return;
-      track.rating = ((Math.max(0, Number(track.rating) || 0)) % 5) + 1;
+      track.rating = event.shiftKey ? 0 : ((Math.max(0, Number(track.rating) || 0)) % 5) + 1;
       dbPut(track);
       scheduleRender(searchInput.value);
     }));
