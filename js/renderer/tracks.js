@@ -889,9 +889,9 @@
           return `<div class="album-track-row${playlist.indexOf(t) === currentIndex ? ' active' : ''}" data-track-id="${t.id}">
             <span class="album-track-num">${number}</span>
             <span class="album-track-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
-            <span class="album-track-artist">${escapeHtml(t.artist || artistName)}</span>
+            <button class="album-track-artist metadata-link" type="button" data-nav="artist" data-value="${escapeHtml(t.artist || artistName)}">${escapeHtml(t.artist || artistName)}</button>
             <span class="album-track-year">${escapeHtml(t.year || '—')}</span>
-            <span class="album-track-genre">${escapeHtml(t.genre || '—')}</span>
+            <button class="album-track-genre metadata-link" type="button" data-nav="genre" data-value="${escapeHtml(t.genre || '')}" ${t.genre ? '' : 'disabled'}>${escapeHtml(t.genre || '—')}</button>
             <span class="album-track-duration">${t.duration ? formatTime(t.duration) : '--:--'}</span>
             <button class="album-track-more" type="button" title="More options" aria-label="More options">…</button>
           </div>`;
@@ -931,8 +931,17 @@
       row.draggable = true;
       row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
       row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
+      row.querySelectorAll('.metadata-link').forEach(link => link.addEventListener('click', event => {
+        event.stopPropagation();
+        const value = link.dataset.value || '';
+        if (link.dataset.nav === 'artist' && value) currentView = { type: 'artistAlbums', artist: value };
+        else if (link.dataset.nav === 'album' && value) currentView = { type: 'album', artist: link.dataset.artist || 'Unknown Artist', album: value };
+        else if (link.dataset.nav === 'genre' && value) currentView = { type: 'browseGroup', mode: 'genre', value };
+        else return;
+        scheduleRender(searchInput.value);
+      }));
       row.addEventListener('click', event => {
-        if (event.target.closest('.album-track-more')) return;
+        if (event.target.closest('.album-track-more, .metadata-link')) return;
         const id = Number(row.dataset.trackId);
         if (handleTrackSelectionClick(id, event, row)) return;
         activeQueueIds = albumTracks.map(track => track.id);
@@ -962,9 +971,10 @@
         + '<span class="playlist-track-cover" aria-hidden="true">' + trackArt + '</span>'
         + '<span class="album-track-num">' + playlistTrackNumbers.get(t.id) + '</span>'
         + '<span class="album-track-title" title="' + escapeHtml(t.title) + '">' + escapeHtml(t.title) + '</span>'
-        + '<span class="album-track-artist">' + escapeHtml(t.artist || '—') + '</span>'
+        + '<button class="album-track-artist metadata-link" type="button" data-nav="artist" data-value="' + escapeHtml(artist) + '">' + escapeHtml(t.artist || '—') + '</button>'
+        + '<button class="album-track-album metadata-link" type="button" data-nav="album" data-artist="' + escapeHtml(artist) + '" data-value="' + escapeHtml(album) + '">' + escapeHtml(t.album || '—') + '</button>'
         + '<span class="album-track-year">' + escapeHtml(t.year || '—') + '</span>'
-        + '<span class="album-track-genre">' + escapeHtml(t.genre || '—') + '</span>'
+        + '<button class="album-track-genre metadata-link" type="button" data-nav="genre" data-value="' + escapeHtml(t.genre || '') + '" ' + (t.genre ? '' : 'disabled') + '>' + escapeHtml(t.genre || '—') + '</button>'
         + '<span class="album-track-duration">' + (t.duration ? formatTime(t.duration) : '--:--') + '</span>'
         + '<button class="album-track-more" type="button" title="More options" aria-label="More options">…</button></div>';
     }).join('');
@@ -1064,8 +1074,17 @@
       row.draggable = true;
       row.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', String(row.dataset.trackId)); event.dataTransfer.effectAllowed = 'copy'; });
       row.querySelector('.album-track-more')?.addEventListener('click', event => { event.stopPropagation(); openTrackActions(Number(row.dataset.trackId), event.currentTarget); });
+      row.querySelectorAll('.metadata-link').forEach(link => link.addEventListener('click', event => {
+        event.stopPropagation();
+        const value = link.dataset.value || '';
+        if (link.dataset.nav === 'artist' && value) currentView = { type: 'artistAlbums', artist: value };
+        else if (link.dataset.nav === 'album' && value) currentView = { type: 'album', artist: link.dataset.artist || 'Unknown Artist', album: value };
+        else if (link.dataset.nav === 'genre' && value) currentView = { type: 'browseGroup', mode: 'genre', value };
+        else return;
+        scheduleRender(searchInput.value);
+      }));
       row.addEventListener('click', event => {
-        if (event.target.closest('.album-track-more')) return;
+        if (event.target.closest('.album-track-more, .metadata-link')) return;
         const id = Number(row.dataset.trackId);
         if (handleTrackSelectionClick(id, event, row)) return;
         activeQueueIds = playlistTracks.map(track => track.id);
