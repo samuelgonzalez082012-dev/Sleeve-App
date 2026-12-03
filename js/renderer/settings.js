@@ -535,6 +535,7 @@
       case 'seek':
         if (track && Number.isFinite(Number(value))){
           if (currentEngine === 'wasm') wasmSeek(Number(value));
+          else if (currentEngine === 'stems') seekStems(Number(value));
           else mediaEl.currentTime = Number(value);
         }
         break;
