@@ -2558,3 +2558,34 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 .artist-profile-similar-artist{min-width:120px;flex:1 1 120px}
 .artist-profile-provider-note{margin:9px 0 0}
 @media(max-width:620px){.artist-profile-about{grid-column:auto}}
+
+
+/* Artist chronology timeline and horizontal similar-artist rail */
+.artist-profile-similar-list{display:flex;flex-flow:row nowrap;gap:10px;overflow-x:auto;overflow-y:hidden;padding:3px 2px 10px;scroll-snap-type:x proximity;overscroll-behavior-inline:contain}
+.artist-profile-similar-artist{flex:0 0 156px;min-width:156px;min-height:62px;scroll-snap-align:start}
+.artist-timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.artist-timeline-fullscreen{margin:0;white-space:nowrap}
+.artist-full-timeline{margin-top:14px;min-width:0}
+.artist-full-timeline-track{display:flex;align-items:flex-start;gap:0;overflow-x:auto;padding:18px 8px 14px;scroll-snap-type:x proximity;overscroll-behavior-inline:contain}
+.artist-timeline-release{position:relative;display:flex;flex:0 0 164px;flex-direction:column;align-items:flex-start;gap:13px;min-width:0;padding:0 12px;scroll-snap-align:start}
+.artist-timeline-release:before{position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line-bright);content:""}
+.artist-timeline-release:first-child:before{left:50%}
+.artist-timeline-release:last-child:before{right:50%}
+.artist-timeline-marker{position:relative;z-index:1;display:block;width:12px;height:12px;margin-left:0;border:3px solid var(--accent-ice);border-radius:50%;background:var(--bg-card);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent-ice) 13%,transparent)}
+.artist-timeline-release-card{display:flex;flex-direction:column;gap:5px;width:100%;min-height:174px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg-elevated-2);transition:border-color .15s ease,transform .15s ease}
+.artist-timeline-release:hover .artist-timeline-release-card,.artist-timeline-release:focus-within .artist-timeline-release-card{border-color:var(--accent-ice);transform:translateY(-2px)}
+.artist-timeline-release-art{display:grid;place-items:center;overflow:hidden;width:100%;aspect-ratio:1;border-radius:6px;background:var(--bg-card);color:var(--text-dimmer);font-size:24px}
+.artist-timeline-release-art img{width:100%;height:100%;object-fit:cover}
+.artist-timeline-release-card strong{display:-webkit-box;overflow:hidden;color:var(--text);font-size:11px;line-height:1.35;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.artist-timeline-release-card>span,.artist-timeline-release-card>small{color:var(--text-dimmer);font-size:9px;line-height:1.4}
+.artist-timeline-release-card>small{color:var(--accent-ice)}
+.artist-timeline-hover-date{position:sticky;left:8px;width:max-content;max-width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:11px}
+.artist-profile-timeline-panel:fullscreen,.artist-profile-timeline-panel.is-expanded{display:flex;flex-direction:column;justify-content:center;overflow:auto;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:clamp(20px,4vw,56px);border:0;border-radius:0;background:var(--bg)}
+.artist-profile-timeline-panel:fullscreen .artist-full-timeline,.artist-profile-timeline-panel.is-expanded .artist-full-timeline{width:100%;max-height:70vh}
+.artist-profile-timeline-panel:fullscreen .artist-full-timeline-track,.artist-profile-timeline-panel.is-expanded .artist-full-timeline-track{padding:28px 12px;gap:8px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release,.artist-profile-timeline-panel.is-expanded .artist-timeline-release{flex-basis:210px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card{min-height:245px;padding:12px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card strong,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card strong{font-size:14px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card>span,.artist-profile-timeline-panel:fullscreen .artist-timeline-release-card>small,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card>span,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-card>small{font-size:11px}
+.artist-profile-timeline-panel:fullscreen .artist-timeline-release-art,.artist-profile-timeline-panel.is-expanded .artist-timeline-release-art{max-height:190px}
+@media(max-width:620px){.artist-timeline-release{flex-basis:142px}.artist-profile-similar-artist{flex-basis:142px;min-width:142px}}
