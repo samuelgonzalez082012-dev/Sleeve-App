@@ -53,3 +53,12 @@ assert.match(tracks, /data-nav="genre"/, 'album and playlist track genres must l
 assert.match(tracks, /<span>Artist<\/span><span>Album<\/span>/, 'playlist track table must label the album column');
 assert.match(tracks, /event\.target\.closest\('\.album-track-more, \.metadata-link'\)/, 'metadata navigation must not trigger track playback');
 assert.match(css, /\.album-track-row \.metadata-link/, 'metadata links must have dedicated styling');
+
+assert.match(tracks, /discRaw = \(tags\.disk \|\| tags\.disc \|\| tags\.discnumber/, 'album tags must preserve disc numbers');
+assert.match(tracks, /album-disc-heading/, 'multi-disc albums must be grouped by disc');
+assert.match(tracks, /album-detail-queue/, 'album pages must add the full album to the queue');
+assert.match(tracks, /album-detail-favorite/, 'album pages must support persistent favorites');
+assert.match(tracks, /album-track-rating/, 'album tracks must expose saved ratings');
+assert.match(tracks, /Apply artwork to tracks/, 'album artwork can be applied to every album track');
+assert.match(tracks, /About This Album/, 'album pages must show an album information section');
+console.log('[Album detail] Multi-disc layout, album actions, artwork tools, and track ratings checks passed.');
