@@ -352,12 +352,30 @@
     if (!criterion) return null;
 
     const meta = SMART_PLAYLIST_CRITERIA.find(c => c.key === criterion);
-    const picked = pickTracksForCriterion(criterion);
+    let picked = pickTracksForCriterion(criterion);
+    let externalTracks = [];
 
-    if (!picked.length){
-      alert(criterion === 'yourTaste'
-        ? "Sleeve couldn't build a Taste Mix yet. Add genre or artist tags, or play a few songs so Sleeve can learn from your listening history, then try again."
-        : "There isn't enough listening history yet to build that playlist.");
+    if (criterion === 'yourTaste') {
+      const musicTracks = playlist.filter(track => track && track.kind !== 'video');
+      const profile = window.SleeveTasteAnalysis
+        ? window.SleeveTasteAnalysis.analyze(musicTracks) : null;
+      if (profile && window.electronAPI && typeof window.electronAPI.findMusicTasteRecommendations === 'function') {
+        try {
+          const discovery = await window.electronAPI.findMusicTasteRecommendations({
+            genres: (profile.genres || []).slice(0, 3).map(item => ({ name: item.name, sharePercent: item.sharePercent })),
+            artists: (profile.artists || []).slice(0, 5).map(item => ({ name: item.name, sharePercent: item.sharePercent }))
+          });
+          externalTracks = Array.isArray(discovery && discovery.tracks) ? discovery.tracks : [];
+        } catch (error) {
+          console.warn('[Sleeve Taste Mix] Discovery lookup failed:', error);
+        }
+      }
+      if (!picked.length && !externalTracks.length) {
+        alert("Sleeve couldn't build a Taste Mix yet. Add some music and play a few songs so Sleeve can learn your artist and genre preferences, then try again.");
+        return null;
+      }
+    } else if (!picked.length) {
+      alert("There isn't enough listening history yet to build that playlist.");
       return null;
     }
 
@@ -366,6 +384,7 @@
       name: uniquePlaylistName(`${meta.title} Mix`),
       type: 'music',
       trackIds: picked.map(t => t.id),
+      externalTracks: externalTracks.slice(0, Math.max(0, SMART_PLAYLIST_SIZE - picked.length))
     };
     playlists.push(pl);
     dbPutPlaylist(pl);
