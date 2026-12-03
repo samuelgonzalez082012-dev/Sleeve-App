@@ -906,7 +906,8 @@ async function deleteAllDetectedDuplicateCopies(button) {
                   <div class="artist-timeline-release-card">
                     <div class="artist-timeline-release-art">${release.coverArtUrl ? `<img src="${escapeHtml(release.coverArtUrl)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">♫</span>'}</div>
                     <strong>${escapeHtml(release.title || 'Untitled release')}</strong>
-                    <span>${escapeHtml(releaseDate || 'Date unavailable')} · ${escapeHtml(type)}</span>
+                    <span class="artist-timeline-date-chip">${escapeHtml(releaseDate || 'Date unavailable')}</span>
+                    <span>${escapeHtml(type)}</span>
                     <small>${localMatch ? 'In your library' : 'Not in your library'}</small>
                   </div>
                 </article>`;
@@ -989,7 +990,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
               : '<span class="artist-profile-muted">No genre tags found in this artist’s tracks yet.</span>'}</div>
           </section>
           <section class="artist-profile-panel artist-profile-timeline-panel">
-            <div class="artist-profile-panel-heading artist-timeline-heading"><span>Artist timeline</span>${profileCatalogState.status === 'loaded' ? `<button class="artist-profile-inline-action artist-timeline-fullscreen" type="button" data-timeline-fullscreen>View full screen</button>` : ''}</div>
+            <div class="artist-profile-panel-heading artist-timeline-heading"><span>Artist timeline</span>${profileCatalogState.status === 'loaded' ? `<div class="artist-timeline-actions"><button class="artist-profile-inline-action artist-timeline-fullscreen" type="button" data-timeline-fullscreen>View full screen</button><button class="artist-profile-inline-action artist-timeline-close" type="button" data-timeline-close aria-label="Close full screen timeline">Close ✕</button></div>` : ''}</div>
             ${(profileState.status === 'loaded' || profileState.status === 'stale') && (profileData.beginDate || profileData.endDate)
               ? `<div class="artist-profile-timeline"><strong>${escapeHtml([profileData.beginDate, profileData.endDate].filter(Boolean).map(value => value.slice(0, 4)).join(' – ') || 'Dates unavailable')}</strong><span>${profileData.endDate ? (profileData.ended ? 'Career dates recorded as ended' : 'Recorded end date') : 'Active since recorded start date'}</span></div>`
               : localYearRange.length
@@ -1030,25 +1031,48 @@ async function deleteAllDetectedDuplicateCopies(button) {
       if (profileRetryButton) profileRetryButton.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
       const timelineLoadButton = profile.querySelector('[data-timeline-load]');
       if (timelineLoadButton) timelineLoadButton.addEventListener('click', () => loadArtistDiscography(currentView.artist));
+      const timelinePanel = profile.querySelector('.artist-profile-timeline-panel');
       const timelineFullscreenButton = profile.querySelector('[data-timeline-fullscreen]');
+      const timelineCloseButton = profile.querySelector('[data-timeline-close]');
+      const exitTimelineFullscreen = async () => {
+        if (!timelinePanel) return;
+        if (document.fullscreenElement === timelinePanel && document.exitFullscreen) {
+          try { await document.exitFullscreen(); } catch (error) { console.warn('Could not exit timeline fullscreen:', error); }
+        }
+        timelinePanel.classList.remove('is-expanded');
+      };
       if (timelineFullscreenButton) timelineFullscreenButton.addEventListener('click', async () => {
-        const timelinePanel = profile.querySelector('.artist-profile-timeline-panel');
         if (!timelinePanel) return;
         try {
-          if (document.fullscreenElement === timelinePanel) await document.exitFullscreen();
-          else if (timelinePanel.requestFullscreen) await timelinePanel.requestFullscreen();
-          else timelinePanel.classList.toggle('is-expanded');
+          if (timelinePanel.requestFullscreen) await timelinePanel.requestFullscreen();
+          else timelinePanel.classList.add('is-expanded');
         } catch (error) {
-          timelinePanel.classList.toggle('is-expanded');
+          timelinePanel.classList.add('is-expanded');
           console.warn('Timeline fullscreen is unavailable:', error);
         }
       });
+      if (timelineCloseButton) timelineCloseButton.addEventListener('click', exitTimelineFullscreen);
       const timelineContainer = profile.querySelector('.artist-full-timeline');
       if (timelineContainer) {
         const hoverDate = timelineContainer.querySelector('.artist-timeline-hover-date');
-        timelineContainer.querySelectorAll('.artist-timeline-release').forEach(item => {
-          item.addEventListener('mouseenter', () => { if (hoverDate) hoverDate.textContent = item.dataset.timelineDate || 'Date unavailable'; });
-          item.addEventListener('focusin', () => { if (hoverDate) hoverDate.textContent = item.dataset.timelineDate || 'Date unavailable'; });
+        const showTimelineDate = item => {
+          if (!hoverDate || !item) return;
+          hoverDate.textContent = item.dataset.timelineDate || 'Date unavailable';
+          hoverDate.classList.add('is-active');
+        };
+        timelineContainer.addEventListener('pointerover', event => {
+          const item = event.target.closest('.artist-timeline-release');
+          if (item && timelineContainer.contains(item)) showTimelineDate(item);
+        });
+        timelineContainer.addEventListener('focusin', event => {
+          const item = event.target.closest('.artist-timeline-release');
+          if (item) showTimelineDate(item);
+        });
+        timelineContainer.addEventListener('pointerleave', () => {
+          if (hoverDate) {
+            hoverDate.textContent = 'Hover over a release to see its date';
+            hoverDate.classList.remove('is-active');
+          }
         });
         timelineContainer.querySelectorAll('.artist-timeline-release-art img').forEach(image => image.addEventListener('error', () => { image.hidden = true; }, { once: true }));
       }
