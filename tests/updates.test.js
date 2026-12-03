@@ -77,7 +77,7 @@ test('repository browser lists, inspects and downloads files outside the updater
   assert.equal(binary.isText, false);
   const downloaded = await service.downloadRepositoryFile('assets/example.bin');
   assert.deepEqual(downloaded.bytes, extra['assets/example.bin']);
-  await assert.rejects(service.inspectRepositoryFile('../outside.txt'), /unavailable/);
+  await assert.rejects(service.inspectRepositoryFile('../outside.txt'), /valid repository file path/);
 });
 
 test('automatic check preferences persist', (t) => {
@@ -120,7 +120,7 @@ test('activates renderer bundle and external Electron modules from a writable ve
 });
 
 test('re-downloads an active file if its local bytes no longer match the recorded Git object', async (t) => {
-  const { service, downloads, userDataPath } = fixture(t);
+  const { service, downloads, userDataPath, files } = fixture(t);
   await service.checkForUpdates();
   service.applyPendingUpdates();
   const active = JSON.parse(fs.readFileSync(path.join(userDataPath, 'resources', 'active.json'), 'utf8'));
