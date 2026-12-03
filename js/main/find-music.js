@@ -610,6 +610,156 @@ async function searchArtistCatalog(payload, options = {}) {
   return promise;
 }
 
+const artistProfileCache = new Map();
+const ARTIST_PROFILE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const MUSICBRAINZ_ARTIST_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function artistProfileCacheRead(artistId) {
+  const entry = artistProfileCache.get(artistId);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    artistProfileCache.delete(artistId);
+    return null;
+  }
+  return entry.value;
+}
+
+function artistProfileCacheWrite(artistId, value) {
+  artistProfileCache.set(artistId, { value, expiresAt: Date.now() + ARTIST_PROFILE_CACHE_TTL_MS });
+  if (artistProfileCache.size > 100) artistProfileCache.delete(artistProfileCache.keys().next().value);
+  return value;
+}
+
+async function fetchArtistProfileJson(url, serviceName, options = {}) {
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  if (typeof fetchImpl !== 'function') throw new Error(`This version of Sleeve cannot reach ${serviceName}.`);
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(options.timeoutMs || 12000) : undefined;
+  let response;
+  try {
+    response = await fetchImpl(url, {
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      ...(signal ? { signal } : {})
+    });
+  } catch (error) {
+    if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+      throw new Error(`${serviceName} took too long to respond.`);
+    }
+    throw new Error(`Could not reach ${serviceName}. Check your internet connection.`);
+  }
+  if (!response || !response.ok) {
+    const status = response && Number(response.status) || 0;
+    if (status === 404) return null;
+    throw new Error(`${serviceName} request failed (HTTP ${status || 'unknown'}).`);
+  }
+  return response.json();
+}
+
+function artistProfileWikipediaUrl(artist) {
+  const relations = Array.isArray(artist && artist.relations) ? artist.relations : [];
+  const relation = relations.find(item => {
+    const type = String(item && item.type || '').toLowerCase();
+    const resource = String(item && item.url && item.url.resource || '');
+    return type === 'wikipedia' && /^https:\/\/(?:[a-z-]+\.)?wikipedia\.org\/wiki\//i.test(resource);
+  });
+  return relation && relation.url ? String(relation.url.resource) : '';
+}
+
+async function getArtistProfile(payload, options = {}) {
+  if (!payload || typeof payload !== 'object') throw new Error('Invalid artist profile request.');
+  const artistId = String(payload.artistId || '').trim().toLowerCase();
+  if (!MUSICBRAINZ_ARTIST_ID_RE.test(artistId)) throw new Error('Choose a valid MusicBrainz artist before loading profile details.');
+  if (payload.forceRefresh !== true) {
+    const cached = artistProfileCacheRead(artistId);
+    if (cached) return cached;
+  }
+
+  const artist = await requestMusicBrainzJson(
+    `${MUSICBRAINZ_ARTIST_URL}${encodeURIComponent(artistId)}?fmt=json&inc=url-rels+tags`,
+    options
+  );
+  if (!artist || String(artist.id || '').toLowerCase() !== artistId) {
+    throw new Error('MusicBrainz returned a different artist than the selected profile.');
+  }
+
+  const lifeSpan = artist['life-span'] && typeof artist['life-span'] === 'object' ? artist['life-span'] : {};
+  const area = artist.area && typeof artist.area === 'object' ? artist.area : {};
+  const beginArea = artist['begin-area'] && typeof artist['begin-area'] === 'object' ? artist['begin-area'] : {};
+  let country = '';
+  const countryCode = String(artist.country || area['iso-3166-1-codes'] && area['iso-3166-1-codes'][0] || '').toUpperCase();
+  if (countryCode && typeof Intl !== 'undefined' && Intl.DisplayNames) {
+    try { country = new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode) || ''; } catch (_) {}
+  }
+  const origin = String(area.name || beginArea.name || '').trim();
+
+  let biography = '';
+  let biographyUrl = artistProfileWikipediaUrl(artist);
+  if (biographyUrl) {
+    try {
+      const pageName = decodeURIComponent(new URL(biographyUrl).pathname.split('/wiki/')[1] || '');
+      const summary = await fetchArtistProfileJson(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageName)}`,
+        'Wikipedia',
+        options
+      );
+      if (summary && summary.type !== 'disambiguation' && summary.extract) {
+        biography = String(summary.extract).trim().slice(0, 2400);
+        if (summary.content_urls && summary.content_urls.desktop && summary.content_urls.desktop.page) {
+          biographyUrl = summary.content_urls.desktop.page;
+        }
+      }
+    } catch (_) {
+      // Profile facts remain useful when Wikipedia is unavailable.
+    }
+  }
+
+  let similarArtists = [];
+  try {
+    const params = new URLSearchParams({
+      mode: 'easy', max_similar_artists: '8', max_recordings_per_artist: '1',
+      pop_begin: '0', pop_end: '100'
+    });
+    const radio = await fetchArtistProfileJson(
+      `https://api.listenbrainz.org/1/lb-radio/artist/${encodeURIComponent(artistId)}?${params.toString()}`,
+      'ListenBrainz',
+      options
+    );
+    if (radio && typeof radio === 'object') {
+      similarArtists = Object.entries(radio)
+        .filter(([id, recordings]) => id !== artistId && Array.isArray(recordings) && recordings.length)
+        .map(([id, recordings]) => ({
+          id,
+          name: String(recordings[0] && recordings[0].similar_artist_name || '').trim(),
+          listenCount: Math.max(0, ...recordings.map(item => Number(item && item.total_listen_count) || 0)),
+          musicBrainzUrl: `https://musicbrainz.org/artist/${encodeURIComponent(id)}`
+        }))
+        .filter(item => item.name && MUSICBRAINZ_ARTIST_ID_RE.test(item.id))
+        .sort((a, b) => b.listenCount - a.listenCount)
+        .slice(0, 8);
+    }
+  } catch (_) {
+    // Similar-artist recommendations are optional; never fail the core profile.
+  }
+
+  const profile = {
+    provider: 'MusicBrainz',
+    artistId,
+    name: String(artist.name || ''),
+    type: String(artist.type || ''),
+    country,
+    origin,
+    beginDate: String(lifeSpan.begin || ''),
+    endDate: String(lifeSpan.end || ''),
+    ended: lifeSpan.ended === true,
+    biography,
+    biographyUrl,
+    musicBrainzUrl: `https://musicbrainz.org/artist/${encodeURIComponent(artistId)}`,
+    similarArtists,
+    generatedAt: Date.now()
+  };
+  return artistProfileCacheWrite(artistId, profile);
+}
+
 async function getArtistDiscography(payload, options = {}) {
   if (!payload || typeof payload !== 'object') throw new Error('Invalid artist discography request.');
   const artistId = String(payload.artistId || '').trim().toLowerCase();
