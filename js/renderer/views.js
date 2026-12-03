@@ -416,6 +416,45 @@ async function deleteAllDetectedDuplicateCopies(button) {
 
   function renderAll(query, opts){
     if (settings.appPreset === 'amazonMusic') currentView = { type: 'home' };
+    if (activePlaylist && Array.isArray(activePlaylist.externalTracks) && activePlaylist.externalTracks.length) {
+      const discoverySection = document.createElement('section');
+      discoverySection.className = 'taste-discovery-tracks';
+      discoverySection.setAttribute('aria-label', 'Discovered songs');
+      discoverySection.innerHTML = '<div class="artist-section-heading"><div><span class="artist-profile-eyebrow">NEW DISCOVERIES</span><h3>Recommended for your taste</h3></div><span class="artist-popular-caption">Opens in Spotify</span></div>';
+      activePlaylist.externalTracks.forEach(track => {
+        if (!track || !track.title || !track.artist) return;
+        const row = document.createElement('div');
+        row.className = 'artist-popular-row taste-discovery-row';
+        const meta = document.createElement('span');
+        meta.className = 'artist-popular-track-meta';
+        const title = document.createElement('strong');
+        title.textContent = track.title;
+        const artist = document.createElement('span');
+        artist.textContent = [track.artist, track.album].filter(Boolean).join(' · ');
+        meta.append(title, artist);
+        const source = document.createElement('span');
+        source.className = 'artist-popular-duration';
+        source.textContent = 'Discovery';
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'artist-profile-inline-action';
+        open.textContent = 'Play on Spotify ↗';
+        open.addEventListener('click', async event => {
+          event.stopPropagation();
+          const url = track.spotifyUrl || 'https://open.spotify.com/search/' + encodeURIComponent(track.title + ' ' + track.artist);
+          if (window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
+            try { await window.electronAPI.findMusicOpenUrl(url); }
+            catch (error) { console.warn('[Sleeve Taste Mix] Could not open Spotify:', error); }
+          }
+        });
+        row.append(meta, source, open);
+        discoverySection.appendChild(row);
+      });
+      cardGrid.appendChild(discoverySection);
+      cardGrid.style.display = 'grid';
+      emptyMain.style.display = 'none';
+    }
+
     renderPlaylistList();
     const skipSidebar = !!(opts && opts.skipSidebar);
     query = (query || '').toLowerCase();
@@ -539,7 +578,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
     const hasAnyInView = isArtists ? artistsData.length > 0
       : isArtistAlbums ? getArtists().some(artist => artist.name === currentView.artist)
       : isBrowse ? browseData.length > 0
-      : baseIndices.length > 0;
+      : (baseIndices.length > 0 || !!(activePlaylist && Array.isArray(activePlaylist.externalTracks) && activePlaylist.externalTracks.length));
 
     const useDetailedAlbum = isAlbum && settings.detailedAlbumView && baseIndices.length > 0;
     const useDetailedPlaylist = !!(activePlaylist && settings.detailedPlaylistView && baseIndices.length > 0);
@@ -573,7 +612,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       subhead.textContent = `${baseIndices.length} track${baseIndices.length === 1 ? '' : 's'}`;
     } else {
       subhead.textContent = hasAnyInView
-        ? `${baseIndices.length} item${baseIndices.length === 1 ? '' : 's'}${activePlaylist ? ' in this playlist' : ' on your shelf'}`
+        ? `${baseIndices.length + (activePlaylist && Array.isArray(activePlaylist.externalTracks) ? activePlaylist.externalTracks.length : 0)} item${baseIndices.length + (activePlaylist && Array.isArray(activePlaylist.externalTracks) ? activePlaylist.externalTracks.length : 0) === 1 ? '' : 's'}${activePlaylist ? ' in this playlist' : ' on your shelf'}`
         : (activePlaylist ? 'This playlist is empty — use the + button on any track to add it here.' : 'Add audio or video files from your computer to start playing');
     }
 
