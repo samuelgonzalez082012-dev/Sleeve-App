@@ -871,7 +871,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       profileTracks.forEach(track => {
         const genre = String(track.genre || '').trim();
         if (!genre) return;
-        const key = genre.normalize('NFKD').replace(/\\p{M}/gu, '').toLocaleLowerCase().replace(/\\s+/g, ' ');
+        const key = genre.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/\s+/g, ' ');
         const existing = profileGenreMap.get(key) || { name: genre, count: 0 };
         existing.count += 1;
         if (genre.localeCompare(existing.name) < 0) existing.name = genre;
