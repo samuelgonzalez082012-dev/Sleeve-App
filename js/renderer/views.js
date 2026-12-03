@@ -2304,6 +2304,40 @@ console.log("SLEEVE RENDERER LOADED");
     });
     return Array.from(map.values()).sort((a,b)=>b.plays-a.plays || b.listened-a.listened || a.name.localeCompare(b.name));
   }
+  // Earlier Sleeve versions kept lifetime play totals per track without per-play timestamps.
+  // Subtract detailed records already present so lifetime totals are never double-counted.
+  function statLegacyPlaysForTrack(track) {
+    const recorded = Array.isArray(track.playHistory) ? track.playHistory.length : 0;
+    return Math.max(0, (Number(track.playCount) || 0) - recorded);
+  }
+  function statGroupWithLegacy(events, tracks, keyFn) {
+    const rows = new Map(statGroup(events, keyFn).map(row => {
+      row.legacyPlays = 0;
+      return [row.name, row];
+    }));
+    tracks.forEach(track => {
+      const count = statLegacyPlaysForTrack(track);
+      if (!count) return;
+      const event = {
+        trackId: track.id, title: track.title || 'Untitled',
+        artist: track.artist || 'Unknown Artist', album: track.album || 'Unknown Album',
+        genre: track.genre || 'Unknown Genre', listenedSeconds: 0, startedAt: 0
+      };
+      const name = keyFn(event);
+      let row = rows.get(name);
+      if (!row) {
+        row = { name, plays: 0, listened: 0, tracks: new Set(), artists: new Set(),
+          albums: new Set(), latest: 0, events: [], legacyPlays: 0 };
+        rows.set(name, row);
+      }
+      row.plays += count;
+      row.legacyPlays += count;
+      row.tracks.add(String(track.id));
+      row.artists.add(event.artist);
+      row.albums.add(event.album);
+    });
+    return Array.from(rows.values()).sort((a,b)=>b.plays-a.plays || b.listened-a.listened || a.name.localeCompare(b.name));
+  }
   function statSessions(events) {
     const ordered=events.slice().sort((a,b)=>a.startedAt-b.startedAt), sessions=[];
     ordered.forEach(event=>{
@@ -2380,12 +2414,20 @@ console.log("SLEEVE RENDERER LOADED");
   function renderStatisticsPage() {
     const root=document.getElementById('statisticsContent'); if(!root) return;
     const tracks=statTracks(), events=statFilteredEvents(), allEvents=statEvents();
-    const plays=events.length, listened=events.reduce((n,e)=>n+e.listenedSeconds,0);
-    const uniqueTracks=new Set(events.map(e=>String(e.trackId))).size;
-    const artists=statGroup(events,e=>e.artist), albums=statGroup(events,e=>e.album), genres=statGroup(events,e=>e.genre);
-    const topTracks=statTopTracks(events);
+    const legacyPlays=tracks.reduce((n,t)=>n+Math.max(Number(t.playCount)||0,Array.isArray(t.playHistory)?t.playHistory.length:0),0);
+    const useLifetimeTotals=range==='all';
+    const plays=useLifetimeTotals?legacyPlays:events.length;
+    const listened=events.reduce((n,e)=>n+e.listenedSeconds,0);
+    const uniqueTracks=useLifetimeTotals
+      ? new Set(tracks.filter(t=>(Number(t.playCount)||0)>0 || (Array.isArray(t.playHistory)&&t.playHistory.length)).map(t=>String(t.id)))
+      : new Set(events.map(e=>String(e.trackId)));
+    const artists=useLifetimeTotals?statGroupWithLegacy(events,tracks,e=>e.artist):statGroup(events,e=>e.artist);
+    const albums=useLifetimeTotals?statGroupWithLegacy(events,tracks,e=>e.album):statGroup(events,e=>e.album);
+    const genres=useLifetimeTotals?statGroupWithLegacy(events,tracks,e=>e.genre):statGroup(events,e=>e.genre);
+    const topTracks=useLifetimeTotals
+      ? statGroupWithLegacy(events,tracks,e=>e.title+' · '+e.artist).map(row=>({...row,title:row.name.split(' · ')[0],artist:row.name.split(' · ').slice(1).join(' · ')}))
+      : statTopTracks(events);
     const topArtist=artists[0], topAlbum=albums[0], topTrack=topTracks[0];
-    const legacyPlays=tracks.reduce((n,t)=>n+(Number(t.playCount)||0),0);
     const historyReady=allEvents.length>0;
     const hourBuckets=Array(24).fill(0), dayBuckets=Array(7).fill(0);
     events.forEach(e=>{hourBuckets[new Date(e.startedAt).getHours()]++;dayBuckets[new Date(e.startedAt).getDay()]++;});
@@ -2405,19 +2447,21 @@ console.log("SLEEVE RENDERER LOADED");
     const maxHour=Math.max(1,...hourBuckets);
     const hourChart='<div class="statistics-hour-grid">'+hourBuckets.map((n,i)=>'<button type="button" data-stat-detail="hour" data-stat-value="'+i+'" title="'+new Date(2000,0,1,i).toLocaleTimeString([], {hour:'numeric'})+': '+n+' plays"><i style="height:'+Math.max(3,n/maxHour*100)+'%"></i><span>'+i+'</span></button>').join('')+'</div>';
     root.innerHTML=
-      '<div class="statistics-data-note">'+(historyReady?'Per-play history is being recorded from this update onward.':'Your detailed play timeline starts with this update; existing lifetime play counters are shown separately where relevant.')+'</div>'+
+      '<div class="statistics-data-note">'+(useLifetimeTotals
+        ? 'All-time totals include your existing lifetime play counters from earlier Sleeve versions, combined with detailed records from this update. Older plays have no recoverable dates or listening durations.'
+        : (historyReady?'This date range uses timestamped play records collected from this update onward. Older lifetime totals are included in All time, because they do not have recoverable dates.':'Detailed play timelines start with this update. Switch to All time to include your existing lifetime play counters.'))+'</div>'+
       '<div class="statistics-metric-grid">'+
-        '<article><span>LISTENING TIME</span><strong>'+statDuration(listened)+'</strong><small>Measured playback time in this range</small></article>'+
-        '<article><span>TRACK STARTS</span><strong>'+plays.toLocaleString()+'</strong><small>Recorded play starts</small></article>'+
-        '<article><span>UNIQUE TRACKS</span><strong>'+uniqueTracks.toLocaleString()+'</strong><small>Different tracks started</small></article>'+
+        '<article><span>LISTENING TIME</span><strong>'+statDuration(listened)+'</strong><small>'+(useLifetimeTotals?'Measured time from detailed records only':'Measured playback time in this range')+'</small></article>'+
+        '<article><span>TRACK STARTS</span><strong>'+plays.toLocaleString()+'</strong><small>'+(useLifetimeTotals?'Lifetime plays, including older versions':'Timestamped play starts in this range')+'</small></article>'+
+        '<article><span>UNIQUE TRACKS</span><strong>'+uniqueTracks.size.toLocaleString()+'</strong><small>Different tracks played</small></article>'+
         '<article><span>ARTISTS DISCOVERED</span><strong>'+artists.length.toLocaleString()+'</strong><small>Artists heard in this range</small></article>'+
       '</div>'+
       '<div class="statistics-section-grid">'+
         '<section class="statistics-panel statistics-panel-wide"><div class="statistics-panel-head"><div><span>THE BIG PICTURE</span><h3>Listening activity</h3></div><small>'+statEscape(statRangeLabel())+'</small></div>'+statActivity(events)+'</section>'+
         '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>YOUR SOUND</span><h3>Genre distribution</h3></div><small>By recorded plays</small></div>'+statDonut(genres)+'</section>'+
-        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>YOUR FAVORITES</span><h3>Top artists</h3></div><small>Tap to explore</small></div>'+statBars(artists,'artist',r=>r.plays+' plays')+'</section>'+
-        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>ON REPEAT</span><h3>Top tracks</h3></div><small>Tap to explore</small></div>'+statBars(topTracks,'track',r=>r.plays+' plays')+'</section>'+
-        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>ALBUM JOURNEYS</span><h3>Most revisited albums</h3></div><small>Tap to explore</small></div>'+statBars(albums,'album',r=>r.plays+' plays')+'</section>'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>YOUR FAVORITES</span><h3>Top artists</h3></div><small>'+(useLifetimeTotals?'Lifetime plays':'Tap to explore')+'</small></div>'+statBars(artists,'artist',r=>r.plays+' plays')+'</section>'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>ON REPEAT</span><h3>Top tracks</h3></div><small>'+(useLifetimeTotals?'Lifetime plays':'Tap to explore')+'</small></div>'+statBars(topTracks,'track',r=>r.plays+' plays')+'</section>'+
+        '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>ALBUM JOURNEYS</span><h3>Most revisited albums</h3></div><small>'+(useLifetimeTotals?'Lifetime plays':'Tap to explore')+'</small></div>'+statBars(albums,'album',r=>r.plays+' plays')+'</section>'+
         '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>WHEN YOU LISTEN</span><h3>Time of day</h3></div><small>Starts by local hour</small></div>'+hourChart+'<div class="statistics-chart-caption">Most active hour: '+new Date(2000,0,1,peakHour).toLocaleTimeString([], {hour:'numeric'})+'</div></section>'+
         '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>WEEKLY RHYTHM</span><h3>Your most active days</h3></div><small>Recorded starts</small></div><div class="statistics-day-grid">'+dayBuckets.map((n,i)=>'<button type="button" data-stat-detail="weekday" data-stat-value="'+i+'"><strong>'+n+'</strong><span>'+dayNames[i]+'</span></button>').join('')+'</div><div class="statistics-chart-caption">Most active day: '+dayNames[peakDay]+'</div></section>'+
         '<section class="statistics-panel"><div class="statistics-panel-head"><div><span>LIBRARY EXPLORATION</span><h3>How much have you explored?</h3></div></div><div class="statistics-explore-number">'+playedIds.size+' <small>of '+tracks.length+' tracks played at least once</small></div><div class="statistics-progress"><i style="width:'+(tracks.length?playedIds.size/tracks.length*100:0)+'%"></i></div><div class="statistics-explore-stats"><span>'+unplayed.length+' never played</span><span>'+fullyExplored+' fully explored albums</span><span>'+partialAlbums.length+' partly explored albums</span></div><button class="statistics-text-action" type="button" data-stat-detail="unplayed" data-stat-value="all">Explore unplayed tracks</button></section>'+
