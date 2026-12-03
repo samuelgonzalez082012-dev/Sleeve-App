@@ -2219,7 +2219,12 @@ seekBar.addEventListener('change', () => {
       .forEach(pl => {
         const trackIds = pl.trackIds || [];
         const firstTrack = playlist.find(track => track.id === trackIds[0]);
-        playlists.push({ id: pl.id, name: pl.name, type: pl.type || (firstTrack && firstTrack.kind === 'video' ? 'video' : 'music'), trackIds, thumb: pl.thumb || null });
+        playlists.push({
+          id: pl.id, name: pl.name,
+          type: pl.type || (firstTrack && firstTrack.kind === 'video' ? 'video' : 'music'),
+          trackIds, thumb: pl.thumb || null,
+          isSmart: !!pl.isSmart, smartRules: pl.smartRules || null
+        });
         nextPlaylistId = Math.max(nextPlaylistId, pl.id + 1);
       });
 
