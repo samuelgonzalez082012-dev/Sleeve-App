@@ -354,7 +354,11 @@
     if (!db) return;
     try{
       const tx = db.transaction(PLAYLIST_STORE, 'readwrite');
-      tx.objectStore(PLAYLIST_STORE).put({ id: pl.id, name: pl.name, type: pl.type || 'music', trackIds: pl.trackIds, thumb: pl.thumb || null });
+      tx.objectStore(PLAYLIST_STORE).put({
+        id: pl.id, name: pl.name, type: pl.type || 'music',
+        trackIds: pl.trackIds, thumb: pl.thumb || null,
+        isSmart: !!pl.isSmart, smartRules: pl.smartRules || null
+      });
     }catch(err){ console.warn('Sleeve: could not save playlist', err); }
     scheduleLocalNetworkLibrarySync();
   }
