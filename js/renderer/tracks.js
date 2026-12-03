@@ -616,7 +616,24 @@
   const artistProfileCache = new Map();
 
   function getArtistProfileState(artistName){
-    return artistProfileCache.get(normalizeArtistCredit(artistName)) || { status: 'idle' };
+    const key = normalizeArtistCredit(artistName);
+    const current = artistProfileCache.get(key);
+    if (current) return current;
+    try{
+      const raw = localStorage.getItem(`sleeve.artist-profile.v1:${key}`);
+      if (raw){
+        const saved = JSON.parse(raw);
+        if (saved && saved.profile && Date.now() - Number(saved.savedAt || 0) < 7 * 24 * 60 * 60 * 1000){
+          const restored = { status: 'loaded', profile: saved.profile, selectedArtist: saved.selectedArtist || null, cached: true };
+          artistProfileCache.set(key, restored);
+          return restored;
+        }
+        localStorage.removeItem(`sleeve.artist-profile.v1:${key}`);
+      }
+    }catch(_){
+      // Storage may be disabled or full; the in-memory profile still works.
+    }
+    return { status: 'idle' };
   }
 
   function refreshArtistProfileIfVisible(artistName){
@@ -629,24 +646,35 @@
   async function fetchArtistProfile(artistName, candidate, forceRefresh = false){
     const key = normalizeArtistCredit(artistName);
     if (!candidate || !candidate.id) return;
-    artistProfileCache.set(key, { status: 'loading', candidates: [], selectedArtist: candidate });
+    const previous = getArtistProfileState(artistName);
+    artistProfileCache.set(key, { status: 'loading', candidates: [], selectedArtist: candidate, profile: previous.profile || null });
     refreshArtistProfileIfVisible(artistName);
     try{
       if (!window.electronAPI || typeof window.electronAPI.findMusicGetArtistProfile !== 'function'){
         throw new Error('Artist profile metadata is unavailable in this version of Sleeve.');
       }
       const result = await window.electronAPI.findMusicGetArtistProfile({ artistId: candidate.id, forceRefresh });
-      artistProfileCache.set(key, {
+      const loadedState = {
         status: 'loaded',
         selectedArtist: candidate,
         profile: result || {},
         candidates: []
-      });
+      };
+      artistProfileCache.set(key, loadedState);
+      try{
+        localStorage.setItem(`sleeve.artist-profile.v1:${key}`, JSON.stringify({
+          savedAt: Date.now(), selectedArtist: candidate, profile: result || {}
+        }));
+      }catch(_){
+        // A storage quota or privacy setting must not break artist profile loading.
+      }
     }catch(error){
+      const cachedProfile = previous.profile || null;
       artistProfileCache.set(key, {
-        status: 'error',
+        status: cachedProfile ? 'stale' : 'error',
         error: String(error && error.message || 'Could not load verified artist details.'),
         selectedArtist: candidate,
+        profile: cachedProfile,
         candidates: []
       });
     }
@@ -656,7 +684,7 @@
   async function loadArtistProfile(artistName, forceRefresh = false){
     const key = normalizeArtistCredit(artistName);
     if (!key) return;
-    const previous = artistProfileCache.get(key);
+    const previous = getArtistProfileState(artistName);
     if (previous && ['searching', 'loading'].includes(previous.status)) return;
     if (previous && previous.status === 'loaded' && !forceRefresh) return;
     const catalog = artistDiscographyCache.get(key);
