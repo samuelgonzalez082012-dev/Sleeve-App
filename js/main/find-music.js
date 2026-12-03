@@ -844,6 +844,66 @@ async function searchArtistsForGenre(genre, options = {}) {
     .slice(0, 15);
 }
 
+async function searchTasteRecommendations(payload, options = {}) {
+  if (!payload || typeof payload !== 'object') throw new Error('Invalid Taste Mix discovery request.');
+  const genres = (Array.isArray(payload.genres) ? payload.genres : [])
+    .map(item => String(item && item.name || item || '').trim()).filter(Boolean).slice(0, 3);
+  const seedArtists = (Array.isArray(payload.artists) ? payload.artists : [])
+    .map(item => String(item && item.name || item || '').trim()).filter(Boolean).slice(0, 5);
+  const candidates = new Map();
+  for (const genre of genres) {
+    try {
+      const found = await searchArtistsForGenre(genre, options);
+      found.slice(0, 5).forEach(artist => {
+        if (artist.name && artist.id) candidates.set(artist.id, { ...artist, discoveryGenre: genre });
+      });
+    } catch (_) {}
+  }
+  for (const name of seedArtists) {
+    try {
+      const catalog = await searchArtistCatalog({ artistName: name }, options);
+      const match = catalog.artists && catalog.artists[0];
+      if (!match || !match.id) continue;
+      const profile = await getArtistProfile({ artistId: match.id }, options);
+      (profile.similarArtists || []).slice(0, 4).forEach(artist => {
+        if (artist.id && artist.name && !candidates.has(artist.id)) {
+          candidates.set(artist.id, { ...artist, discoveryGenre: '' });
+        }
+      });
+    } catch (_) {}
+  }
+  const excluded = new Set(seedArtists.map(name => name.toLocaleLowerCase()));
+  const artists = Array.from(candidates.values())
+    .filter(artist => !excluded.has(artist.name.toLocaleLowerCase())).slice(0, 10);
+  const tracks = [];
+  for (const artist of artists.slice(0, 8)) {
+    try {
+      const params = new URLSearchParams({
+        query: `artist:"${escapeLucene(artist.name)}"`,
+        fmt: 'json', limit: '5', inc: 'isrcs+releases+artist-credits'
+      });
+      const json = await requestMusicBrainzJson(`${MUSICBRAINZ_URL}?${params.toString()}`, options);
+      (Array.isArray(json.recordings) ? json.recordings : []).slice(0, 3).forEach(recording => {
+        const mapped = mapRecording(recording, { title: '', artist: artist.name });
+        if (!mapped.title || !mapped.artist) return;
+        tracks.push({
+          title: mapped.title, artist: mapped.artist, album: mapped.album || '',
+          durationSec: mapped.durationSec || null, source: 'discovery',
+          discoveryGenre: artist.discoveryGenre || '',
+          spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(mapped.title + ' ' + mapped.artist)}`
+        });
+      });
+    } catch (_) {}
+  }
+  const seen = new Set();
+  const uniqueTracks = tracks.filter(track => {
+    const key = (track.title + '|' + track.artist).toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  }).slice(0, 18);
+  return { provider: 'MusicBrainz + ListenBrainz', generatedAt: Date.now(), artists, tracks: uniqueTracks };
+}
+
 async function searchTasteArtists(payload, options = {}) {
   if (!payload || typeof payload !== 'object') throw new Error('Invalid music discovery request.');
   const inputGenres = Array.isArray(payload.genres) ? payload.genres : [];
