@@ -2952,3 +2952,23 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 .history-empty{padding:22px;border:1px dashed var(--line-bright);border-radius:11px;color:var(--text-dimmer);font-size:12px;text-align:center;background:var(--bg-card)}
 @media(max-width:850px){.history-track-header{display:none}.history-track-row{grid-template-columns:minmax(0,1fr) 70px 32px;gap:8px}.history-track-album{display:none}.history-track-date{grid-column:2}.history-track-duration{display:none}.history-play-icon{opacity:1}.history-session-card{grid-template-columns:1fr auto}.history-session-date{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}.history-session-main{grid-column:1}.history-session-play{grid-column:2;grid-row:2}}
 @media(max-width:560px){.history-section-heading{align-items:flex-start;flex-direction:column}.history-section-heading>small{text-align:left}.history-toolbar-actions{width:100%}.history-toolbar-actions .statistics-range{flex:1}.history-toolbar-actions .statistics-range button{padding:7px 8px}.history-session-card{padding:12px;gap:10px}.history-continue-grid{grid-template-columns:1fr}}
+
+.playlist-rule-create-btn{font-size:14px;font-weight:800}
+.playlist-item.smart-playlist-item .playlist-item-name:before{content:'✦';display:inline-block;margin-right:6px;color:var(--accent-blue-bright);font-size:10px}
+.smart-rule-modal{width:min(720px,calc(100vw - 28px));max-height:min(86vh,820px);overflow:auto}
+.smart-rule-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.smart-rule-heading p{margin:5px 0 0;color:var(--text-dimmer);font-size:11px}
+.smart-rule-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.smart-rule-field label{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dimmer)}
+.smart-rule-field input,.smart-rule-field select,.smart-rule-row select,.smart-rule-row input{min-width:0;width:100%;box-sizing:border-box;background:var(--bg-elevated);border:1px solid var(--line-bright);border-radius:7px;color:var(--text);padding:8px 9px;font:inherit;font-size:11px}
+.smart-rule-topline{display:grid;grid-template-columns:minmax(180px,1fr) 160px;gap:10px;margin-bottom:14px}
+.smart-rule-list{display:grid;gap:8px}
+.smart-rule-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(130px,1fr) minmax(100px,1fr) 32px;gap:8px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--bg-card)}
+.smart-rule-remove,.smart-rule-add{border:1px solid var(--line-bright);background:var(--bg-elevated);color:var(--text-dim);border-radius:7px;padding:7px;cursor:pointer}
+.smart-rule-remove:hover,.smart-rule-add:hover{color:var(--text);border-color:var(--accent-blue-bright)}
+.smart-rule-options{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:13px 0}
+.smart-rule-options label{display:flex;gap:7px;align-items:center;color:var(--text-dim);font-size:11px}
+.smart-rule-preview{padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:var(--bg-elevated);font-size:11px;color:var(--text-dim);margin:12px 0}
+.smart-rule-preview strong{color:var(--text)}
+.smart-rule-add{justify-self:start;font-size:11px}
+@media(max-width:620px){.smart-rule-topline{grid-template-columns:1fr}.smart-rule-row{grid-template-columns:1fr 1fr}.smart-rule-row input{grid-column:1}.smart-rule-remove{grid-column:2;justify-self:end}.smart-rule-modal{padding:16px}}
