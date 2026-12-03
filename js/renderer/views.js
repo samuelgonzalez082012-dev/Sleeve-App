@@ -990,7 +990,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
               : '<span class="artist-profile-muted">No genre tags found in this artist’s tracks yet.</span>'}</div>
           </section>
           <section class="artist-profile-panel artist-profile-timeline-panel">
-            <div class="artist-profile-panel-heading artist-timeline-heading"><span>Artist timeline</span>${profileCatalogState.status === 'loaded' ? `<div class="artist-timeline-actions"><button class="artist-profile-inline-action artist-timeline-fullscreen" type="button" data-timeline-fullscreen>View full screen</button><button class="artist-profile-inline-action artist-timeline-close" type="button" data-timeline-close aria-label="Close full screen timeline">Close ✕</button></div>` : ''}</div>
+            <div class="artist-profile-panel-heading artist-timeline-heading"><span>Artist timeline</span>${profileCatalogState.status === 'loaded' ? `<div class="artist-timeline-actions"><label class="artist-timeline-theme-label">Timeline theme<select class="artist-timeline-theme-select" data-timeline-theme-preset aria-label="Artist timeline theme">${(window.SleeveThemeStudio?.listThemes() || []).map(theme => `<option value="${escapeHtml(theme.id)}" ${theme.id === settings.theme ? 'selected' : ''}>${escapeHtml(theme.name)}</option>`).join('')}</select></label><button class="artist-profile-inline-action artist-timeline-fullscreen" type="button" data-timeline-fullscreen>View full screen</button><button class="artist-profile-inline-action artist-timeline-close" type="button" data-timeline-close aria-label="Close full screen timeline">Close ✕</button></div>` : ''}</div>
             ${(profileState.status === 'loaded' || profileState.status === 'stale') && (profileData.beginDate || profileData.endDate)
               ? `<div class="artist-profile-timeline"><strong>${escapeHtml([profileData.beginDate, profileData.endDate].filter(Boolean).map(value => value.slice(0, 4)).join(' – ') || 'Dates unavailable')}</strong><span>${profileData.endDate ? (profileData.ended ? 'Career dates recorded as ended' : 'Recorded end date') : 'Active since recorded start date'}</span></div>`
               : localYearRange.length
@@ -1034,6 +1034,29 @@ async function deleteAllDetectedDuplicateCopies(button) {
       const timelinePanel = profile.querySelector('.artist-profile-timeline-panel');
       const timelineFullscreenButton = profile.querySelector('[data-timeline-fullscreen]');
       const timelineCloseButton = profile.querySelector('[data-timeline-close]');
+      const timelineThemeSelect = profile.querySelector('[data-timeline-theme-preset]');
+      const applyTimelineTheme = themeId => {
+        const theme = (window.SleeveThemeStudio?.listThemes() || []).find(item => item.id === themeId);
+        if (!timelinePanel || !theme) return;
+        const palette = theme.palette;
+        const vars = {
+          '--bg': palette.bg,
+          '--bg-elevated': palette.bgElevated,
+          '--bg-elevated-2': palette.bgElevated2,
+          '--bg-card': palette.bgCard,
+          '--text': palette.text,
+          '--text-dim': palette.textDim,
+          '--text-dimmer': palette.textDimmer,
+          '--timeline-accent': palette.accent,
+          '--timeline-accent-soft': 'color-mix(in srgb, ' + palette.accent + ' 16%, transparent)'
+        };
+        Object.entries(vars).forEach(([name, value]) => timelinePanel.style.setProperty(name, value));
+        timelinePanel.dataset.timelineTheme = themeId;
+      };
+      if (timelineThemeSelect) {
+        applyTimelineTheme(timelineThemeSelect.value || settings.theme);
+        timelineThemeSelect.addEventListener('change', () => applyTimelineTheme(timelineThemeSelect.value));
+      }
       const exitTimelineFullscreen = async () => {
         if (!timelinePanel) return;
         if (document.fullscreenElement === timelinePanel && document.exitFullscreen) {
