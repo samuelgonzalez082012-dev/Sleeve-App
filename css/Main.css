@@ -2690,28 +2690,27 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 }
 
 
-/* The named visual presets have their own palette tokens because Spotify's
-   layout intentionally uses a near-black canvas and its signature green. */
-body.preset-sleeve .artist-profile-timeline-panel:fullscreen,
-body.preset-sleeve .artist-profile-timeline-panel.is-expanded{
-  --bg:var(--preset-bg,#0b0d0f);
-  --bg-elevated:var(--preset-panel,#111417);
-  --bg-elevated-2:var(--preset-panel-soft,#171a1e);
-  --bg-card:var(--preset-card,#15181c);
-  --text:var(--preset-text,#f4f6f8);
-  --text-dim:var(--preset-muted,#9ba3aa);
-  --timeline-accent:var(--preset-accent,#fff);
+/* Fullscreen artist timeline uses the selected Theme Studio palette.
+   The active timeline preset is scoped to the panel and never changes the app theme. */
+.artist-profile-timeline-panel:fullscreen,
+.artist-profile-timeline-panel.is-expanded {
+  --timeline-accent:var(--accent-blue-bright);
+  --timeline-accent-soft:color-mix(in srgb,var(--timeline-accent) 16%,transparent);
 }
-body.preset-spotify .artist-profile-timeline-panel:fullscreen,
-body.preset-spotify .artist-profile-timeline-panel.is-expanded{
-  --bg:#121212;
-  --bg-elevated:#181818;
-  --bg-elevated-2:#202020;
-  --bg-card:#181818;
-  --text:#fff;
-  --text-dim:#b3b3b3;
-  --text-dimmer:#777;
-  --line:rgba(255,255,255,.08);
-  --line-bright:rgba(255,255,255,.14);
-  --timeline-accent:#1ed760;
+.artist-profile-timeline-panel:fullscreen .artist-timeline-theme-label,
+.artist-profile-timeline-panel.is-expanded .artist-timeline-theme-label {
+  display:flex;align-items:center;gap:8px;color:var(--text-dim);font-size:11px;white-space:nowrap
+}
+.artist-timeline-theme-select {
+  min-height:32px;max-width:190px;padding:5px 28px 5px 9px;
+  color:var(--text);background:var(--bg-card);border:1px solid var(--line-bright);
+  border-radius:8px;font:inherit;cursor:pointer
+}
+.artist-timeline-theme-select:focus-visible {
+  outline:2px solid var(--timeline-accent,var(--accent-blue-bright));outline-offset:2px
+}
+@media(max-width:680px) {
+  .artist-profile-timeline-panel:fullscreen .artist-timeline-theme-label,
+  .artist-profile-timeline-panel.is-expanded .artist-timeline-theme-label {gap:5px}
+  .artist-timeline-theme-select {max-width:130px}
 }
