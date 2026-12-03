@@ -164,6 +164,8 @@
       artist: track.artist || 'Unknown Artist',
       album: track.album || 'Unknown Album',
       genre: track.genre || 'Unknown Genre',
+      playlistId: currentView && currentView.type === 'playlist' ? currentView.id : null,
+      playlistName: currentView && currentView.type === 'playlist' ? (playlists.find(item => item.id === currentView.id)?.name || null) : null,
       year: track.year || null,
       duration: Number(track.duration) || 0,
       startedAt,
