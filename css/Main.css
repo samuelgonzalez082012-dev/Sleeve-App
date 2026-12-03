@@ -240,6 +240,13 @@
     transition: color 0.15s var(--ease);
   }
   .playlist-item:hover .playlist-rename-btn{ display:block; }
+  .playlist-smart-edit-btn{
+    display:none; background:none; border:none; color:var(--text-dimmer);
+    font-size:11px; cursor:pointer; padding:0 2px; flex-shrink:0; line-height:1;
+  }
+  .playlist-item:hover .playlist-smart-edit-btn{display:block}
+  .playlist-smart-edit-btn:hover{color:var(--accent-blue-bright)}
+
   .playlist-rename-btn:hover{ color: var(--accent-blue-bright); }
   .playlist-delete-btn{
     display:none; background:none; border:none; color: var(--text-dimmer);
