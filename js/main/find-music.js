@@ -886,6 +886,10 @@ function registerFindMusicHandlers({ ipcMain, shell }) {
     return getArtistDiscography(payload);
   });
 
+  ipcMain.handle('find-music:get-artist-profile', async (_event, payload) => {
+    return getArtistProfile(payload);
+  });
+
   ipcMain.handle('find-music:discover-by-taste', async (_event, payload) => {
     return searchTasteArtists(payload);
   });
@@ -912,6 +916,7 @@ return {
   searchArtistsForGenre,
   searchArtistCatalog,
   getArtistDiscography,
+  getArtistProfile,
   mapReleaseGroup,
   mapDiscoveredArtist,
   mapRecording,
