@@ -1788,7 +1788,7 @@ const titleVariants = [...new Set([
 
   // ---------- Smart features ----------
   function openStats(){
-    if (typeof openStatisticsPage === 'function') openStatisticsPage();
+    if (typeof window.openSleeveStatistics === 'function') window.openSleeveStatistics();
     else { renderStats(); openDrawer(); document.getElementById('settingsStatsSection')?.scrollIntoView({ block:'start' }); }
   }
   document.getElementById('navStats')?.addEventListener('click', openStats);
