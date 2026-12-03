@@ -883,6 +883,38 @@ async function deleteAllDetectedDuplicateCopies(button) {
         ? [Math.min(...profileLocalYears), Math.max(...profileLocalYears)]
         : [];
       const profilePlays = profileTracks.reduce((total, track) => total + Math.max(0, Number(track.playCount) || 0), 0);
+      const timelineReleases = (Array.isArray(profileCatalogState.releaseGroups) ? profileCatalogState.releaseGroups : [])
+        .filter(release => ['album', 'single'].includes(String(release.primaryType || '').toLowerCase()))
+        .slice()
+        .sort((a, b) => {
+          const aDate = String(a.firstReleaseDate || '');
+          const bDate = String(b.firstReleaseDate || '');
+          if (!aDate && !bDate) return String(a.title || '').localeCompare(String(b.title || ''));
+          if (!aDate) return 1;
+          if (!bDate) return -1;
+          return aDate.localeCompare(bDate) || String(a.title || '').localeCompare(String(b.title || ''));
+        });
+      const timelineMarkup = profileCatalogState.status === 'loaded'
+        ? (timelineReleases.length
+          ? `<div class="artist-full-timeline" aria-label="Chronological albums and singles">
+              <div class="artist-full-timeline-track">${timelineReleases.map((release, index) => {
+                const releaseDate = String(release.firstReleaseDate || '').trim();
+                const localMatch = getLocalAlbumMatchForRelease(currentView.artist, release);
+                const type = String(release.primaryType || 'Release');
+                return `<article class="artist-timeline-release" data-timeline-date="${escapeHtml(releaseDate || 'Date unavailable')}" title="${escapeHtml([releaseDate || 'Date unavailable', release.title, type].join(' · '))}">
+                  <span class="artist-timeline-marker" aria-hidden="true"></span>
+                  <div class="artist-timeline-release-card">
+                    <div class="artist-timeline-release-art">${release.coverArtUrl ? `<img src="${escapeHtml(release.coverArtUrl)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">♫</span>'}</div>
+                    <strong>${escapeHtml(release.title || 'Untitled release')}</strong>
+                    <span>${escapeHtml(releaseDate || 'Date unavailable')} · ${escapeHtml(type)}</span>
+                    <small>${localMatch ? 'In your library' : 'Not in your library'}</small>
+                  </div>
+                </article>`;
+              }).join('')}</div>
+              <div class="artist-timeline-hover-date" aria-live="polite">Hover over a release to see its date</div>
+            </div>`
+          : '<p class="artist-profile-muted">No album or single release groups were found in this catalog.</p>')
+        : `<p class="artist-profile-muted">Load the artist catalog to build a complete timeline of albums and singles.</p><button class="artist-profile-inline-action" type="button" data-timeline-load>Load full timeline</button>`;
       const profilePopularTracks = profileTracks
         .filter(track => Math.max(0, Number(track.playCount) || 0) > 0)
         .slice()
@@ -955,13 +987,14 @@ async function deleteAllDetectedDuplicateCopies(button) {
               ? profileGenres.slice(0, 8).map(item => `<span class="artist-profile-tag" title="${item.count} track${item.count === 1 ? '' : 's'}">${escapeHtml(item.name)}<small>${item.count}</small></span>`).join('')
               : '<span class="artist-profile-muted">No genre tags found in this artist’s tracks yet.</span>'}</div>
           </section>
-          <section class="artist-profile-panel">
-            <div class="artist-profile-panel-heading">Artist timeline</div>
+          <section class="artist-profile-panel artist-profile-timeline-panel">
+            <div class="artist-profile-panel-heading artist-timeline-heading"><span>Artist timeline</span>${profileCatalogState.status === 'loaded' ? `<button class="artist-profile-inline-action artist-timeline-fullscreen" type="button" data-timeline-fullscreen>View full screen</button>` : ''}</div>
             ${(profileState.status === 'loaded' || profileState.status === 'stale') && (profileData.beginDate || profileData.endDate)
               ? `<div class="artist-profile-timeline"><strong>${escapeHtml([profileData.beginDate, profileData.endDate].filter(Boolean).map(value => value.slice(0, 4)).join(' – ') || 'Dates unavailable')}</strong><span>${profileData.endDate ? (profileData.ended ? 'Career dates recorded as ended' : 'Recorded end date') : 'Active since recorded start date'}</span></div>`
               : localYearRange.length
                 ? `<div class="artist-profile-timeline"><strong>${localYearRange[0] === localYearRange[1] ? localYearRange[0] : `${localYearRange[0]} – ${localYearRange[1]}`}</strong><span>Your library release years · not the artist’s active years</span></div>`
                 : '<p class="artist-profile-muted">Artist active years will appear when verified dates are available.</p>'}
+            ${timelineMarkup}
           </section>
           <section class="artist-profile-panel artist-profile-similar">
             <div class="artist-profile-panel-heading">Similar artists</div>
@@ -994,6 +1027,30 @@ async function deleteAllDetectedDuplicateCopies(button) {
       });
       const profileRetryButton = profile.querySelector('[data-profile-retry]');
       if (profileRetryButton) profileRetryButton.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
+      const timelineLoadButton = profile.querySelector('[data-timeline-load]');
+      if (timelineLoadButton) timelineLoadButton.addEventListener('click', () => loadArtistDiscography(currentView.artist));
+      const timelineFullscreenButton = profile.querySelector('[data-timeline-fullscreen]');
+      if (timelineFullscreenButton) timelineFullscreenButton.addEventListener('click', async () => {
+        const timelinePanel = profile.querySelector('.artist-profile-timeline-panel');
+        if (!timelinePanel) return;
+        try {
+          if (document.fullscreenElement === timelinePanel) await document.exitFullscreen();
+          else if (timelinePanel.requestFullscreen) await timelinePanel.requestFullscreen();
+          else timelinePanel.classList.toggle('is-expanded');
+        } catch (error) {
+          timelinePanel.classList.toggle('is-expanded');
+          console.warn('Timeline fullscreen is unavailable:', error);
+        }
+      });
+      const timelineContainer = profile.querySelector('.artist-full-timeline');
+      if (timelineContainer) {
+        const hoverDate = timelineContainer.querySelector('.artist-timeline-hover-date');
+        timelineContainer.querySelectorAll('.artist-timeline-release').forEach(item => {
+          item.addEventListener('mouseenter', () => { if (hoverDate) hoverDate.textContent = item.dataset.timelineDate || 'Date unavailable'; });
+          item.addEventListener('focusin', () => { if (hoverDate) hoverDate.textContent = item.dataset.timelineDate || 'Date unavailable'; });
+        });
+        timelineContainer.querySelectorAll('.artist-timeline-release-art img').forEach(image => image.addEventListener('error', () => { image.hidden = true; }, { once: true }));
+      }
       profile.querySelectorAll('[data-similar-artist]').forEach(button => {
         button.addEventListener('click', async () => {
           const similarName = button.dataset.similarArtist || '';
