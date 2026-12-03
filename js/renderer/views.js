@@ -2685,6 +2685,7 @@ console.log("SLEEVE RENDERER LOADED");
 
   function openListeningHistoryPage() {
     closeStatisticsPage();
+    currentView = { type: 'home' };
     document.body.classList.add('listening-history-page-active');
     const page=document.getElementById('listeningHistoryPage');
     if(page) page.hidden=false;
