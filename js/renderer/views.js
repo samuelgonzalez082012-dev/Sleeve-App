@@ -947,7 +947,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
                   ? `<p class="artist-profile-muted">${escapeHtml(profileState.error || 'Artist details are unavailable right now.')}</p><button class="artist-profile-inline-action" type="button" data-profile-retry>Retry metadata lookup</button>`
                   : profileState.status === 'empty'
                     ? '<p class="artist-profile-muted">No matching verified MusicBrainz artist profile was found. Sleeve will not guess profile details.</p>'
-                    : `<div class="artist-profile-facts">${profileData.country ? `<span><strong>Country</strong>${escapeHtml(profileData.country)}</span>` : ''}${profileData.origin ? `<span><strong>Origin</strong>${escapeHtml(profileData.origin)}</span>` : ''}</div>${profileData.biography ? `<p class="artist-profile-biography">${escapeHtml(profileData.biography)}</p>${profileData.biographyUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.biographyUrl)}" target="_blank" rel="noopener noreferrer">Biography source · Wikipedia</a>` : ''}` : '<p class="artist-profile-muted">No linked biography is available for this artist. Verified location and timeline details are shown when available.</p>'}${profileData.musicBrainzUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.musicBrainzUrl)}" target="_blank" rel="noopener noreferrer">Artist data · MusicBrainz</a>` : ''}`}
+                    : `<div class="artist-profile-facts">${profileState.status === 'stale' ? '<p class="artist-profile-muted">Showing saved profile details while offline. Reconnect and refresh to update them.</p>' : ''}${profileData.country ? `<span><strong>Country</strong>${escapeHtml(profileData.country)}</span>` : ''}${profileData.origin ? `<span><strong>Origin</strong>${escapeHtml(profileData.origin)}</span>` : ''}</div>${profileData.biography ? `<p class="artist-profile-biography">${escapeHtml(profileData.biography)}</p>${profileData.biographyUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.biographyUrl)}" target="_blank" rel="noopener noreferrer">Biography source · Wikipedia</a>` : ''}` : '<p class="artist-profile-muted">No linked biography is available for this artist. Verified location and timeline details are shown when available.</p>'}${profileData.musicBrainzUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.musicBrainzUrl)}" target="_blank" rel="noopener noreferrer">Artist data · MusicBrainz</a>` : ''}`}
           </section>
           <section class="artist-profile-panel">
             <div class="artist-profile-panel-heading">Genres in your library</div>
@@ -957,7 +957,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
           </section>
           <section class="artist-profile-panel">
             <div class="artist-profile-panel-heading">Artist timeline</div>
-            ${profileState.status === 'loaded' && (profileData.beginDate || profileData.endDate)
+            ${(profileState.status === 'loaded' || profileState.status === 'stale') && (profileData.beginDate || profileData.endDate)
               ? `<div class="artist-profile-timeline"><strong>${escapeHtml([profileData.beginDate, profileData.endDate].filter(Boolean).map(value => value.slice(0, 4)).join(' – ') || 'Dates unavailable')}</strong><span>${profileData.endDate ? (profileData.ended ? 'Career dates recorded as ended' : 'Recorded end date') : 'Active since recorded start date'}</span></div>`
               : localYearRange.length
                 ? `<div class="artist-profile-timeline"><strong>${localYearRange[0] === localYearRange[1] ? localYearRange[0] : `${localYearRange[0]} – ${localYearRange[1]}`}</strong><span>Your library release years · not the artist’s active years</span></div>`
@@ -965,7 +965,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
           </section>
           <section class="artist-profile-panel artist-profile-similar">
             <div class="artist-profile-panel-heading">Similar artists</div>
-            ${profileState.status === 'loaded' && profileData.similarArtists && profileData.similarArtists.length
+            ${(profileState.status === 'loaded' || profileState.status === 'stale') && profileData.similarArtists && profileData.similarArtists.length
               ? `<div class="artist-profile-similar-list">${profileData.similarArtists.map(artist => {
                   const inLibrary = getArtists().some(item => normalizeArtistCredit(item.name) === normalizeArtistCredit(artist.name));
                   return `<button class="artist-profile-similar-artist" type="button" data-similar-artist="${escapeHtml(artist.name)}" data-similar-url="${escapeHtml(artist.musicBrainzUrl)}"><span>${escapeHtml(artist.name)}</span><small>${inLibrary ? 'In your library' : 'MusicBrainz artist'}</small></button>`;
