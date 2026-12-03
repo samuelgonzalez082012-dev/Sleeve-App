@@ -883,7 +883,7 @@
         </div>
       </section>
       <section class="album-track-table${spotifyPreset ? ' spotify-album-tracks' : ''}" aria-label="Tracks">
-        <div class="album-track-header"><span>#</span><span>Title</span><span>Artist</span><span>Year</span><span>Genre</span><span>Time</span></div>
+        <div class="album-track-header"><span>#</span><span>Title</span><span>Artist</span><span>Album</span><span>Year</span><span>Genre</span><span>Time</span></div>
         ${visibleTracks.map(t => {
           const number = t.trackNum || albumTracks.indexOf(t) + 1;
           return `<div class="album-track-row${playlist.indexOf(t) === currentIndex ? ' active' : ''}" data-track-id="${t.id}">
