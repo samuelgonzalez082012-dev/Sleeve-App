@@ -861,13 +861,27 @@ async function deleteAllDetectedDuplicateCopies(button) {
       // provider and is intentionally not fabricated here.
       const profileArtist = getArtists().find(a => a.name === currentView.artist);
       const profileCatalogState = getArtistDiscographyState(currentView.artist);
+      const profileState = getArtistProfileState(currentView.artist);
+      const profileData = profileState.profile || {};
       const profileTracks = profileArtist ? profileArtist.tracks : [];
       const profileAlbums = getAlbumsForArtist(currentView.artist);
       const profileAlbumCount = profileAlbums.filter(album => album.name !== 'Unknown Album').length;
       const profileThumb = artistThumbs.get(currentView.artist);
-      const profileGenres = Array.from(new Set(profileTracks
-        .map(track => String(track.genre || '').trim())
-        .filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      const profileGenreMap = new Map();
+      profileTracks.forEach(track => {
+        const genre = String(track.genre || '').trim();
+        if (!genre) return;
+        const key = genre.normalize('NFKD').replace(/\\p{M}/gu, '').toLocaleLowerCase().replace(/\\s+/g, ' ');
+        const existing = profileGenreMap.get(key) || { name: genre, count: 0 };
+        existing.count += 1;
+        if (genre.localeCompare(existing.name) < 0) existing.name = genre;
+        profileGenreMap.set(key, existing);
+      });
+      const profileGenres = Array.from(profileGenreMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+      const profileLocalYears = profileTracks.map(track => Number(track.year)).filter(year => Number.isInteger(year) && year >= 1000 && year <= 9999);
+      const localYearRange = profileLocalYears.length
+        ? [Math.min(...profileLocalYears), Math.max(...profileLocalYears)]
+        : [];
       const profilePlays = profileTracks.reduce((total, track) => total + Math.max(0, Number(track.playCount) || 0), 0);
       const profilePopularTracks = profileTracks
         .filter(track => Math.max(0, Number(track.playCount) || 0) > 0)
@@ -923,23 +937,42 @@ async function deleteAllDetectedDuplicateCopies(button) {
           <div class="artist-profile-stat"><strong>${profilePlays.toLocaleString()}</strong><span>Plays</span></div>
         </div>
         <div class="artist-profile-details">
-          <section class="artist-profile-panel">
+          <section class="artist-profile-panel artist-profile-about">
             <div class="artist-profile-panel-heading">About</div>
-            <p class="artist-profile-muted">Biography and country of origin will appear when artist metadata is connected. Sleeve won't guess or invent profile details.</p>
+            ${profileState.status === 'loading' || profileState.status === 'searching'
+              ? '<p class="artist-profile-muted" role="status">Finding verified artist information…</p>'
+              : profileState.status === 'chooseArtist'
+                ? `<p class="artist-profile-muted">Choose the matching artist entry so Sleeve uses the right biography and dates.</p><div class="artist-profile-candidates">${(profileState.candidates || []).map(candidate => `<button class="artist-profile-candidate" type="button" data-profile-artist-id="${escapeHtml(candidate.id)}"><strong>${escapeHtml(candidate.name)}</strong><span>${escapeHtml([candidate.type, candidate.country, candidate.disambiguation].filter(Boolean).join(' · ') || 'MusicBrainz artist')}</span></button>`).join('')}</div>`
+                : profileState.status === 'error'
+                  ? `<p class="artist-profile-muted">${escapeHtml(profileState.error || 'Artist details are unavailable right now.')}</p><button class="artist-profile-inline-action" type="button" data-profile-retry>Retry metadata lookup</button>`
+                  : profileState.status === 'empty'
+                    ? '<p class="artist-profile-muted">No matching verified MusicBrainz artist profile was found. Sleeve will not guess profile details.</p>'
+                    : `<div class="artist-profile-facts">${profileData.country ? `<span><strong>Country</strong>${escapeHtml(profileData.country)}</span>` : ''}${profileData.origin ? `<span><strong>Origin</strong>${escapeHtml(profileData.origin)}</span>` : ''}</div>${profileData.biography ? `<p class="artist-profile-biography">${escapeHtml(profileData.biography)}</p>${profileData.biographyUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.biographyUrl)}" target="_blank" rel="noopener noreferrer">Biography source · Wikipedia</a>` : ''}` : '<p class="artist-profile-muted">No linked biography is available for this artist. Verified location and timeline details are shown when available.</p>'}${profileData.musicBrainzUrl ? `<a class="artist-profile-source" href="${escapeHtml(profileData.musicBrainzUrl)}" target="_blank" rel="noopener noreferrer">Artist data · MusicBrainz</a>` : ''}`}
           </section>
           <section class="artist-profile-panel">
             <div class="artist-profile-panel-heading">Genres in your library</div>
             <div class="artist-profile-tags">${profileGenres.length
-              ? profileGenres.slice(0, 8).map(genre => `<span class="artist-profile-tag">${escapeHtml(genre)}</span>`).join('')
+              ? profileGenres.slice(0, 8).map(item => `<span class="artist-profile-tag" title="${item.count} track${item.count === 1 ? '' : 's'}">${escapeHtml(item.name)}<small>${item.count}</small></span>`).join('')
               : '<span class="artist-profile-muted">No genre tags found in this artist’s tracks yet.</span>'}</div>
           </section>
           <section class="artist-profile-panel">
             <div class="artist-profile-panel-heading">Artist timeline</div>
-            <p class="artist-profile-muted">Active years will be shown once verified artist profile data is available.</p>
+            ${profileState.status === 'loaded' && (profileData.beginDate || profileData.endDate)
+              ? `<div class="artist-profile-timeline"><strong>${escapeHtml([profileData.beginDate, profileData.endDate].filter(Boolean).map(value => value.slice(0, 4)).join(' – ') || 'Dates unavailable')}</strong><span>${profileData.endDate ? (profileData.ended ? 'Career dates recorded as ended' : 'Recorded end date') : 'Active since recorded start date'}</span></div>`
+              : localYearRange.length
+                ? `<div class="artist-profile-timeline"><strong>${localYearRange[0] === localYearRange[1] ? localYearRange[0] : `${localYearRange[0]} – ${localYearRange[1]}`}</strong><span>Your library release years · not the artist’s active years</span></div>`
+                : '<p class="artist-profile-muted">Artist active years will appear when verified dates are available.</p>'}
           </section>
           <section class="artist-profile-panel artist-profile-similar">
             <div class="artist-profile-panel-heading">Similar artists</div>
-            <p class="artist-profile-muted">Artist connections are part of Phase 6.3.</p>
+            ${profileState.status === 'loaded' && profileData.similarArtists && profileData.similarArtists.length
+              ? `<div class="artist-profile-similar-list">${profileData.similarArtists.map(artist => {
+                  const inLibrary = getArtists().some(item => normalizeArtistCredit(item.name) === normalizeArtistCredit(artist.name));
+                  return `<button class="artist-profile-similar-artist" type="button" data-similar-artist="${escapeHtml(artist.name)}" data-similar-url="${escapeHtml(artist.musicBrainzUrl)}"><span>${escapeHtml(artist.name)}</span><small>${inLibrary ? 'In your library' : 'MusicBrainz artist'}</small></button>`;
+                }).join('')}</div><p class="artist-profile-muted artist-profile-provider-note">Recommendations from ListenBrainz</p>`
+              : profileState.status === 'loading' || profileState.status === 'searching'
+                ? '<p class="artist-profile-muted">Finding related artists…</p>'
+                : '<p class="artist-profile-muted">No similar-artist recommendations are available for this artist yet.</p>'}
           </section>
         </div>
         <section class="artist-discography" aria-label="Artist collection">
@@ -953,6 +986,30 @@ async function deleteAllDetectedDuplicateCopies(button) {
       profile.querySelector('.artist-profile-photo-btn').addEventListener('click', () => openArtistThumbPicker(currentView.artist));
       const removePhotoButton = profile.querySelector('.artist-profile-remove-photo');
       if (removePhotoButton) removePhotoButton.addEventListener('click', () => clearArtistThumb(currentView.artist));
+      profile.querySelectorAll('[data-profile-artist-id]').forEach(button => {
+        button.addEventListener('click', () => {
+          const candidate = (profileState.candidates || []).find(item => item.id === button.dataset.profileArtistId);
+          if (candidate) fetchArtistProfile(currentView.artist, candidate, profileState.forceRefresh === true);
+        });
+      });
+      const profileRetryButton = profile.querySelector('[data-profile-retry]');
+      if (profileRetryButton) profileRetryButton.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
+      profile.querySelectorAll('[data-similar-artist]').forEach(button => {
+        button.addEventListener('click', async () => {
+          const similarName = button.dataset.similarArtist || '';
+          const localArtist = getArtists().find(item => normalizeArtistCredit(item.name) === normalizeArtistCredit(similarName));
+          if (localArtist) {
+            currentView = { type: 'artistAlbums', artist: localArtist.name };
+            scheduleRender(searchInput.value);
+            return;
+          }
+          const url = button.dataset.similarUrl || '';
+          if (url && window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
+            try { await window.electronAPI.findMusicOpenUrl(url); }
+            catch (error) { console.warn('Could not open similar artist:', error); }
+          }
+        });
+      });
       profile.querySelectorAll('.artist-release-filter:not(:disabled)').forEach(button => {
         const filter = button.dataset.releaseFilter;
         button.classList.toggle('active', (currentView.artistReleaseFilter || 'popular') === filter);
@@ -969,6 +1026,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
         });
       });
       cardGrid.appendChild(profile);
+      if (profileState.status === 'idle') loadArtistProfile(currentView.artist);
 
       // Phase 6.2 — compare the full MusicBrainz release-group catalog with local albums.
       const catalogState = profileCatalogState;
