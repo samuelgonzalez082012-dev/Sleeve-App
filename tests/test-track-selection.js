@@ -90,3 +90,6 @@ assert.match(tracks, /Restore embedded/, 'album artwork can be restored from emb
 assert.match(tracks, /About This Album/, 'album pages must show an album information section');
 assert.match(css, /albumDiscSpin/, 'disc graphics must animate with reduced-motion support');
 assert.match(playlists, /getAlbumDiscNumber\(a\) - getAlbumDiscNumber\(b\)/, 'album queue order must keep discs in sequence');
+
+assert.match(tracks, /album-has-backdrop/, 'all album presets should use artwork-derived backdrops');
+assert.match(tracks, /settings\.dynamicArtworkBackground !== false/, 'album artwork backdrops should respect the dynamic artwork setting');
