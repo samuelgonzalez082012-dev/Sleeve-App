@@ -1171,7 +1171,7 @@
       </section>
       <div class="playlist-sort-controls"><button class="playlist-sort-album-artist" type="button">Sort by album and artist</button><span>Artists A–Z, then albums A–Z</span></div>
       <section class="album-track-table playlist-track-table" aria-label="Playlist tracks">
-        <div class="album-track-header playlist-track-header"><span aria-hidden="true"></span><span aria-hidden="true"></span><span>#</span><span>Title</span><span>Artist</span><span>Year</span><span>Genre</span><span>Time</span></div>
+        <div class="album-track-header playlist-track-header"><span aria-hidden="true"></span><span aria-hidden="true"></span><span>#</span><span>Title</span><span>Artist</span><span>Album</span><span>Year</span><span>Genre</span><span>Time</span><span aria-hidden="true"></span></div>
         ${visibleTrackMarkup}
       </section>`;
 
