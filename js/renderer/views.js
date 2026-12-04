@@ -1528,7 +1528,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       const discoveries = Array.isArray(profileData.radioTracks) ? profileData.radioTracks : [];
       const artistThumb = artistThumbs.get(currentView.artist);
       const leadTrack = localTracks[0];
-      const coverUrl = artistThumb && artistThumb.url ? artistThumb.url : (leadTrack && (leadTrack.thumbUrl || (albumArtForTrack(leadTrack) || {}).url) || '');
+      const coverUrl = artistThumb && artistThumb.url ? artistThumb.url : (leadTrack && leadTrack.thumbUrl || '');
       const page = document.createElement('section');
       page.className = 'artist-radio-page';
       page.setAttribute('aria-label', currentView.artist + ' Radio playlist');
@@ -1552,7 +1552,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
           <span class="artist-radio-refresh-note">${profileData.generatedAt ? 'Updated ' + new Date(profileData.generatedAt).toLocaleDateString() : 'Building your daily mix'}</span>
         </div>
         <div class="artist-radio-page-list-wrap">
-          <div class="artist-radio-page-list-head"><span>#</span><span>Title</span><span>Album</span><span>Source</span><span>↗</span></div>
+          <div class="artist-radio-page-list-head"><span>#</span><span>Title</span><span>Album</span><span>Source</span><span>Length / Links</span></div>
           <div class="artist-radio-page-list">
             ${localTracks.map((track, index) => {
               const art = track.thumbUrl ? `<img src="${escapeHtml(track.thumbUrl)}" alt="" loading="lazy" decoding="async">`
