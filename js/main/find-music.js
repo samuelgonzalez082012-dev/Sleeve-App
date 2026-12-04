@@ -714,18 +714,19 @@ async function getArtistProfile(payload, options = {}) {
   }
 
   let similarArtists = [];
+  let radioResponse = null;
   try {
     const params = new URLSearchParams({
-      mode: 'easy', max_similar_artists: '8', max_recordings_per_artist: '1',
+      mode: 'easy', max_similar_artists: '12', max_recordings_per_artist: '5',
       pop_begin: '0', pop_end: '100'
     });
-    const radio = await fetchArtistProfileJson(
+    radioResponse = await fetchArtistProfileJson(
       `https://api.listenbrainz.org/1/lb-radio/artist/${encodeURIComponent(artistId)}?${params.toString()}`,
       'ListenBrainz',
       options
     );
-    if (radio && typeof radio === 'object') {
-      similarArtists = Object.entries(radio)
+    if (radioResponse && typeof radioResponse === 'object') {
+      similarArtists = Object.entries(radioResponse)
         .filter(([id, recordings]) => id !== artistId && Array.isArray(recordings) && recordings.length)
         .map(([id, recordings]) => ({
           id,
@@ -743,38 +744,25 @@ async function getArtistProfile(payload, options = {}) {
 
   const radioTrackKeys = new Set();
   const radioTracks = [];
-  try {
-    const params = new URLSearchParams({
-      mode: 'easy', max_similar_artists: '12', max_recordings_per_artist: '5',
-      pop_begin: '0', pop_end: '100'
-    });
-    const radio = await fetchArtistProfileJson(
-      `https://api.listenbrainz.org/1/lb-radio/artist/${encodeURIComponent(artistId)}?${params.toString()}`,
-      'ListenBrainz',
-      options
-    );
-    if (radio && typeof radio === 'object') {
-      Object.entries(radio).filter(([id, recordings]) => id !== artistId && Array.isArray(recordings))
-        .forEach(([, recordings]) => recordings.forEach(recording => {
-          const title = String(recording && (recording.recording_name || recording.title) || '').trim();
-          const recordingArtist = String(recording && (recording.similar_artist_name || recording.artist_name) || '').trim();
-          const key = (title + '|' + recordingArtist).toLocaleLowerCase();
-          if (!title || !recordingArtist || radioTrackKeys.has(key)) return;
-          radioTrackKeys.add(key);
-          const trackQuery = encodeURIComponent(title + ' ' + recordingArtist);
-          const albumQuery = encodeURIComponent((recording && recording.release_name || title) + ' ' + recordingArtist);
-          radioTracks.push({
-            title,
-            artist: recordingArtist,
-            listenCount: Math.max(0, Number(recording && recording.total_listen_count) || 0),
-            spotifyTrackUrl: `https://open.spotify.com/search/${trackQuery}`,
-            spotifyAlbumUrl: `https://open.spotify.com/search/${albumQuery}`,
-            spotifyArtistUrl: `https://open.spotify.com/search/${encodeURIComponent(recordingArtist)}`
-          });
-        }));
-    }
-  } catch (_) {
-    // Radio discoveries are optional; verified artist profile data remains usable offline.
+  if (radioResponse && typeof radioResponse === 'object') {
+    Object.entries(radioResponse).filter(([id, recordings]) => id !== artistId && Array.isArray(recordings))
+      .forEach(([, recordings]) => recordings.forEach(recording => {
+        const title = String(recording && (recording.recording_name || recording.title) || '').trim();
+        const recordingArtist = String(recording && (recording.similar_artist_name || recording.artist_name) || '').trim();
+        const key = (title + '|' + recordingArtist).toLocaleLowerCase();
+        if (!title || !recordingArtist || radioTrackKeys.has(key)) return;
+        radioTrackKeys.add(key);
+        const trackQuery = encodeURIComponent(title + ' ' + recordingArtist);
+        const albumQuery = encodeURIComponent((recording && recording.release_name || title) + ' ' + recordingArtist);
+        radioTracks.push({
+          title,
+          artist: recordingArtist,
+          listenCount: Math.max(0, Number(recording && recording.total_listen_count) || 0),
+          spotifyTrackUrl: `https://open.spotify.com/search/${trackQuery}`,
+          spotifyAlbumUrl: `https://open.spotify.com/search/${albumQuery}`,
+          spotifyArtistUrl: `https://open.spotify.com/search/${encodeURIComponent(recordingArtist)}`
+        });
+      }));
   }
 
   const profile = {
