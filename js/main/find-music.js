@@ -807,7 +807,15 @@ async function getArtistProfile(payload, options = {}) {
         if (!title || !recordingArtist || radioTrackKeys.has(key)) return;
         radioTrackKeys.add(key);
         const releases = Array.isArray(recording.releases) ? recording.releases : [];
-        const album = String(releases[0] && releases[0].title || '').trim();
+        const release = releases[0] || {};
+        const album = String(release.title || '').trim();
+        const releaseGroupId = String(release['release-group'] && release['release-group'].id || '').trim();
+        const releaseId = String(release.id || '').trim();
+        const coverArtId = releaseGroupId || releaseId;
+        const coverArtKind = releaseGroupId ? 'release-group' : 'release';
+        const coverArtUrl = /^[0-9a-f-]{36}$/i.test(coverArtId)
+          ? `https://coverartarchive.org/${coverArtKind}/${encodeURIComponent(coverArtId)}/front-250`
+          : '';
         const trackQuery = encodeURIComponent(title + ' ' + recordingArtist);
         const albumQuery = encodeURIComponent((album || title) + ' ' + recordingArtist);
         radioTracks.push({
@@ -815,6 +823,7 @@ async function getArtistProfile(payload, options = {}) {
           title,
           artist: recordingArtist,
           album,
+          coverArtUrl,
           listenCount: seed.listenCount,
           spotifyTrackUrl: `https://open.spotify.com/search/${trackQuery}`,
           spotifyAlbumUrl: `https://open.spotify.com/search/${albumQuery}`,

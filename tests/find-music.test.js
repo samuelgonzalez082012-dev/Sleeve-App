@@ -840,8 +840,8 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
         return {
           ok: true, status: 200, json: async () => ({
             recordings: [
-              { id: seedRecordingId, title: 'Seed Artist Song', 'artist-credit': [{ name: 'Profile Test Artist', joinphrase: '' }], releases: [{ title: 'Seed Artist Album' }] },
-              { id: relatedRecordingId, title: 'Related Test Song', 'artist-credit': [{ name: 'Related Test Artist', joinphrase: '' }], releases: [{ title: 'Related Test Album' }] }
+              { id: seedRecordingId, title: 'Seed Artist Song', 'artist-credit': [{ name: 'Profile Test Artist', joinphrase: '' }], releases: [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', title: 'Seed Artist Album' }] },
+              { id: relatedRecordingId, title: 'Related Test Song', 'artist-credit': [{ name: 'Related Test Artist', joinphrase: '' }], releases: [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', title: 'Related Test Album' }] }
             ]
           })
         };
@@ -859,6 +859,8 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
   assert.equal(result.radioMetadataError, '');
   assert.ok(result.radioTracks.some(track => track.recordingMbid === seedRecordingId && track.title === 'Seed Artist Song' && track.artist === 'Profile Test Artist' && track.album === 'Seed Artist Album'));
   assert.ok(result.radioTracks.some(track => track.recordingMbid === relatedRecordingId && track.title === 'Related Test Song' && track.artist === 'Related Test Artist' && track.album === 'Related Test Album'));
+  assert.equal(result.radioTracks.find(track => track.recordingMbid === seedRecordingId).coverArtUrl,
+    'https://coverartarchive.org/release/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/front-250');
   assert.match(result.radioTracks[0].spotifyTrackUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyAlbumUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyArtistUrl, /^https:\/\/open\.spotify\.com\/search\//);

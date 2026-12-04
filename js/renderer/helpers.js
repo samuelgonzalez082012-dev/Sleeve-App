@@ -318,7 +318,94 @@
     }
     return selected;
   }
-  return { analyze, buildTasteMixTracks };
+  function normalizeRadioKey(value) {
+    return String(value == null ? '' : value).normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLocaleLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
+
+  function buildArtistRadioMix(inputTracks, artistName, similarArtists, discoveries, options) {
+    const opts = options || {};
+    const maxTracks = Number.isFinite(Number(opts.limit))
+      ? Math.max(1, Math.min(150, Math.floor(Number(opts.limit)))) : 100;
+    const mainArtistKey = normalizeRadioKey(artistName);
+    if (!mainArtistKey) return [];
+    const library = (Array.isArray(inputTracks) ? inputTracks : [])
+      .filter(track => track && track.id != null && track.kind !== 'video');
+    const similar = (Array.isArray(similarArtists) ? similarArtists : [])
+      .filter(item => item && item.name).slice()
+      .sort((a, b) => toCount(b.listenCount) - toCount(a.listenCount)).slice(0, 8);
+    const similarByKey = new Map();
+    similar.forEach(item => {
+      const key = normalizeRadioKey(item.name);
+      if (key && key !== mainArtistKey && !similarByKey.has(key)) similarByKey.set(key, item);
+    });
+    const primaryTracks = library
+      .filter(track => normalizeRadioKey(track.artist) === mainArtistKey)
+      .slice().sort((a, b) => toCount(b.playCount) - toCount(a.playCount)
+        || String(a.title || '').localeCompare(String(b.title || ''))).slice(0, 35);
+    const relatedBuckets = new Map();
+    library.forEach(track => {
+      const key = normalizeRadioKey(track.artist);
+      if (!similarByKey.has(key)) return;
+      if (!relatedBuckets.has(key)) relatedBuckets.set(key, []);
+      relatedBuckets.get(key).push(track);
+    });
+    const relatedTracks = [];
+    similarByKey.forEach((artist, key) => {
+      (relatedBuckets.get(key) || []).slice()
+        .sort((a, b) => toCount(b.playCount) - toCount(a.playCount)
+          || String(a.title || '').localeCompare(String(b.title || '')))
+        .slice(0, 5).forEach(track => relatedTracks.push({ track, artistName: artist.name }));
+    });
+    relatedTracks.sort((a, b) => {
+      const aa = similarByKey.get(normalizeRadioKey(a.track.artist));
+      const ba = similarByKey.get(normalizeRadioKey(b.track.artist));
+      return toCount(ba && ba.listenCount) - toCount(aa && aa.listenCount)
+        || toCount(b.track.playCount) - toCount(a.track.playCount);
+    });
+    const ownedKeys = new Set();
+    library.forEach(track => {
+      const title = normalizeRadioKey(track.title), artist = normalizeRadioKey(track.artist);
+      if (title && artist) ownedKeys.add(title + '|' + artist);
+    });
+    const seenDiscoveryKeys = new Set();
+    const discoveryTracks = (Array.isArray(discoveries) ? discoveries : []).filter(track => {
+      const title = normalizeRadioKey(track && track.title), artist = normalizeRadioKey(track && track.artist);
+      if (!title || !artist) return false;
+      const key = title + '|' + artist;
+      if (ownedKeys.has(key) || seenDiscoveryKeys.has(key)) return false;
+      seenDiscoveryKeys.add(key);
+      return true;
+    }).slice().sort((a, b) => toCount(b.listenCount) - toCount(a.listenCount)).slice(0, 40);
+    const queues = [
+      primaryTracks.map(track => ({ kind: 'owned', track, source: 'artist' })),
+      relatedTracks.map(item => ({ kind: 'owned', track: item.track, source: 'similar' })),
+      discoveryTracks.map(track => ({ kind: 'discovery', track, source: 'discovery' }))
+    ];
+    const limits = [35, 35, 40], result = [], seenIds = new Set(), cursors = [0, 0, 0];
+    while (result.length < maxTracks && queues.some((queue, i) => cursors[i] < Math.min(queue.length, limits[i]))) {
+      for (let i = 0; i < queues.length && result.length < maxTracks; i += 1) {
+        const queue = queues[i];
+        while (cursors[i] < Math.min(queue.length, limits[i])) {
+          const item = queue[cursors[i]++];
+          if (item.kind === 'owned') {
+            const id = String(item.track.id);
+            if (seenIds.has(id)) continue;
+            seenIds.add(id);
+          }
+          result.push(item);
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
+  return { analyze, buildTasteMixTracks, buildArtistRadioMix };
 });
 
 // ========== Spotify search links ==========

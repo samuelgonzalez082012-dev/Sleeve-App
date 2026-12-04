@@ -238,4 +238,26 @@ test('normalizes case and repeated whitespace when matching genre labels', () =>
   const mix = api.buildTasteMixTracks(tracks, profile, 5, { random: () => 0.5 });
   assert.deepEqual(mix.map(track => track.id), [31]);
 });
+
+test('Artist Radio mixes owned similar-artist songs with new discoveries and skips owned duplicates', () => {
+  const api = require('../js/renderer/helpers').tasteAnalysis;
+  const library = [
+    { id: 1, title: 'Main Song', artist: 'Main Artist', playCount: 10 },
+    { id: 2, title: 'Related Song', artist: 'Related Artist', playCount: 8 },
+    { id: 3, title: 'Another Related Song', artist: 'RELATED ARTIST', playCount: 3 },
+    { id: 4, title: 'Unrelated Song', artist: 'Other Artist', playCount: 50 },
+    { id: 5, title: 'Music Video', artist: 'Related Artist', kind: 'video' }
+  ];
+  const similar = [{ name: 'Related Artist', listenCount: 100 }];
+  const discoveries = [
+    { title: 'Main Song', artist: 'Main Artist', spotifyTrackUrl: 'https://open.spotify.com/search/main' },
+    { title: 'Related Song', artist: 'Related Artist', spotifyTrackUrl: 'https://open.spotify.com/search/owned' },
+    { title: 'New Song', artist: 'New Artist', album: 'New Album', coverArtUrl: 'https://coverartarchive.org/release/11111111-1111-4111-8111-111111111111/front-250' }
+  ];
+  const mix = api.buildArtistRadioMix(library, 'Main Artist', similar, discoveries);
+  assert.deepEqual(mix.map(item => item.kind), ['owned', 'owned', 'discovery', 'owned']);
+  assert.deepEqual(mix.filter(item => item.kind === 'owned').map(item => item.track.id), [1, 2, 3]);
+  assert.equal(mix[2].track.title, 'New Song');
+  assert.ok(mix.every(item => item.track.id !== 4 && item.track.kind !== 'video'));
+});
 }

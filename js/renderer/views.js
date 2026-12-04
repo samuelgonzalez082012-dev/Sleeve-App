@@ -991,28 +991,40 @@ async function deleteAllDetectedDuplicateCopies(button) {
         .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0)
           || String(a.title || '').localeCompare(String(b.title || '')))
         .slice(0, 5);
-      const profileRadioTracks = Array.isArray(profileData.radioTracks) ? profileData.radioTracks.slice(0, 12) : [];
-      const radioLocalTracks = profileTracks.filter(track => track.kind !== 'video').slice()
-        .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0)).slice(0, 5);
+      const radioMix = window.SleeveTasteAnalysis && typeof window.SleeveTasteAnalysis.buildArtistRadioMix === 'function'
+        ? window.SleeveTasteAnalysis.buildArtistRadioMix(playlist, currentView.artist, profileData.similarArtists, profileData.radioTracks, { limit: 12 })
+        : profileTracks.filter(track => track.kind !== 'video').slice(0, 12).map(track => ({ kind: 'owned', source: 'artist', track }));
+      const radioQueueIds = radioMix.filter(item => item.kind === 'owned').map(item => item.track.id);
       const profileRadioMarkup = `
         <section class="artist-radio-feature" aria-label="${escapeHtml(currentView.artist)} Artist Radio">
           <div class="artist-radio-feature-art"${profileThumb && profileThumb.url ? ` style="--artist-radio-image:url('${escapeHtml(profileThumb.url)}')"` : ''}>
             <span class="artist-radio-eyebrow">SLEEVE PRESENTS</span>
             <div><span class="artist-radio-feature-kicker">PERSONALIZED ARTIST MIX</span><h3>${escapeHtml(currentView.artist)} Radio</h3>
-            <p>Owned favorites, related artists and new discoveries.</p></div>
+            <p>Your music, similar artists and new discoveries — all mixed together.</p></div>
           </div>
           <div class="artist-radio-feature-body">
             <div class="artist-radio-feature-actions">
               <button class="artist-radio-primary" type="button" data-radio-open-page>Open full radio ↗</button>
-              <button class="artist-radio-secondary" type="button" data-radio-play ${radioLocalTracks.length ? '' : 'disabled'}>▶ Play your library mix</button>
+              <button class="artist-radio-secondary" type="button" data-radio-play ${radioQueueIds.length ? '' : 'disabled'}>▶ Play your library mix</button>
               <button class="artist-radio-secondary" type="button" data-radio-refresh>↻ Refresh radio</button>
               <span class="artist-radio-refresh-note">${profileData.generatedAt ? `Updated ${new Date(profileData.generatedAt).toLocaleDateString()}` : 'Recommendations load as Sleeve learns this artist'}</span>
             </div>
-            <div class="artist-radio-columns">
-              <section><h4>Your tracks</h4>${radioLocalTracks.length ? radioLocalTracks.map(track => `<button class="artist-radio-track-local" type="button" data-radio-local-track="${escapeHtml(track.id)}"><span>${escapeHtml(track.title || 'Untitled')}</span><small>${Math.max(0, Number(track.playCount) || 0)} plays · In your library</small></button>`).join('') : '<p class="artist-profile-muted">Add this artist’s music to your library to play it here.</p>'}</section>
-              <section><h4>Discover something new</h4>${profileRadioTracks.length ? profileRadioTracks.map(track => `<article class="artist-radio-discovery"><div><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist)} · Recommended</small></div><div class="artist-radio-links"><button type="button" data-radio-url="${escapeHtml(track.spotifyTrackUrl)}">Track</button><button type="button" data-radio-url="${escapeHtml(track.spotifyAlbumUrl)}">Album</button><button type="button" data-radio-url="${escapeHtml(track.spotifyArtistUrl)}">Artist</button></div></article>`).join('') : profileData.radioError ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioError)}</p>` : profileData.radioMetadataError ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioMetadataError)}</p>` : '<p class="artist-profile-muted">New discoveries from similar artists will appear here when ListenBrainz has recommendations.</p>'}</section>
+            <div class="artist-radio-mixed-list">
+              ${radioMix.length ? radioMix.slice(0, 12).map(item => {
+                const track = item.track;
+                const art = item.kind === 'owned'
+                  ? (track.thumbUrl ? `<img src="${escapeHtml(track.thumbUrl)}" alt="" loading="lazy" decoding="async">` : (albumArtForTrack(track) ? albumArtMarkup(albumArtForTrack(track), track.album || track.title) : '<span>♫</span>'))
+                  : (track.coverArtUrl ? `<img data-radio-cover src="${escapeHtml(track.coverArtUrl)}" alt="" loading="lazy" decoding="async">` : '<span>♫</span>');
+                if (item.kind === 'owned') return `<button class="artist-radio-mixed-row artist-radio-mixed-owned" type="button" data-radio-local-track="${escapeHtml(String(track.id))}">
+                  <span class="artist-radio-mixed-art">${art}</span><span class="artist-radio-mixed-meta"><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || currentView.artist)} · ${item.source === 'similar' ? 'Similar artist in your library' : 'In your library'}</small></span>
+                </button>`;
+                return `<article class="artist-radio-mixed-row artist-radio-mixed-discovery">
+                  <span class="artist-radio-mixed-art">${art}</span><span class="artist-radio-mixed-meta"><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || 'Related artist')} · Discovery</small></span>
+                  <span class="artist-radio-links"><button type="button" data-radio-url="${escapeHtml(track.spotifyTrackUrl || '')}">Track</button><button type="button" data-radio-url="${escapeHtml(track.spotifyAlbumUrl || '')}">Album</button><button type="button" data-radio-url="${escapeHtml(track.spotifyArtistUrl || '')}">Artist</button></span>
+                </article>`;
+              }).join('') : profileData.radioError ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioError)}</p>` : profileData.radioMetadataError ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioMetadataError)}</p>` : '<p class="artist-profile-muted">New discoveries from similar artists will appear here when ListenBrainz has recommendations.</p>'}
             </div>
-            <p class="artist-radio-disclaimer">Discovery links open Spotify. Sleeve plays music from your local library; Spotify playback remains in Spotify.</p>
+            <p class="artist-radio-disclaimer">Sleeve plays music from your library. New discoveries open in Spotify.</p>
           </div>
         </section>`;
       const profileBackdrop = profileThumb && profileThumb.url
@@ -1121,16 +1133,21 @@ async function deleteAllDetectedDuplicateCopies(button) {
       });
       const radioPlayButton = profile.querySelector('[data-radio-play]');
       if (radioPlayButton) radioPlayButton.addEventListener('click', () => {
-        const first = radioLocalTracks[0];
-        const index = first ? playlist.findIndex(track => track.id === first.id) : -1;
-        if (index !== -1) playTrackAt(index, true, radioLocalTracks.map(track => track.id));
+        const firstId = radioQueueIds[0];
+        const index = firstId == null ? -1 : playlist.findIndex(track => String(track.id) === String(firstId));
+        if (index !== -1) playTrackAt(index, true, radioQueueIds);
       });
       const radioRefreshButton = profile.querySelector('[data-radio-refresh]');
       if (radioRefreshButton) radioRefreshButton.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
       profile.querySelectorAll('[data-radio-local-track]').forEach(button => button.addEventListener('click', () => {
         const index = playlist.findIndex(track => String(track.id) === button.dataset.radioLocalTrack);
-        if (index !== -1) playTrackAt(index, true, radioLocalTracks.map(track => track.id));
+        if (index !== -1) playTrackAt(index, true, radioQueueIds);
       }));
+      profile.querySelectorAll('[data-radio-cover]').forEach(image => image.addEventListener('error', () => {
+        image.remove();
+        const art = image.closest('.artist-radio-mixed-art');
+        if (art) art.textContent = '♫';
+      }, { once: true }));
       profile.querySelectorAll('[data-radio-url]').forEach(button => button.addEventListener('click', () => {
         const url = button.dataset.radioUrl;
         if (url && window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
@@ -1524,10 +1541,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
     } else if (isArtistRadio) {
       const profileState = getArtistProfileState(currentView.artist);
       const profileData = profileState.profile || {};
-      const localTracks = (radioArtist ? radioArtist.tracks : []).filter(track => track.kind !== 'video')
-        .slice().sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0)
-          || String(a.title || '').localeCompare(String(b.title || '')));
-      const discoveries = Array.isArray(profileData.radioTracks) ? profileData.radioTracks : [];
+      const radioMix = window.SleeveTasteAnalysis && typeof window.SleeveTasteAnalysis.buildArtistRadioMix === 'function'
+        ? window.SleeveTasteAnalysis.buildArtistRadioMix(playlist, currentView.artist, profileData.similarArtists, profileData.radioTracks)
+        : (radioArtist ? radioArtist.tracks : []).filter(track => track.kind !== 'video').map(track => ({ kind: 'owned', source: 'artist', track }));
+      const localTracks = radioMix.filter(item => item.kind === 'owned').map(item => item.track);
+      const discoveries = radioMix.filter(item => item.kind === 'discovery').map(item => item.track);
       const artistThumb = artistThumbs.get(currentView.artist);
       const leadTrack = localTracks[0];
       const coverUrl = artistThumb && artistThumb.url ? artistThumb.url : (leadTrack && leadTrack.thumbUrl || '');
@@ -1541,47 +1559,53 @@ async function deleteAllDetectedDuplicateCopies(button) {
         <header class="artist-radio-page-hero"${coverUrl ? ` style="--artist-radio-page-image:url('${escapeHtml(coverUrl)}')"` : ''}>
           <div class="artist-radio-page-cover">${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">♫</span>'}</div>
           <div class="artist-radio-page-heading">
-            <span class="artist-radio-eyebrow">PUBLIC PLAYLIST · SLEEVE RADIO</span>
+            <span class="artist-radio-eyebrow">SLEEVE PRESENTS · ARTIST RADIO</span>
             <h2>${escapeHtml(currentView.artist)} Radio</h2>
-            <p>Featuring ${escapeHtml(currentView.artist)}, similar artists and new discoveries</p>
-            <span class="artist-radio-page-meta">${localTracks.length + discoveries.length} songs · ${localTracks.length} in your library${durationLabel ? ' · ' + durationLabel : ''}</span>
+            <p>Your artist, similar artists from your library and fresh discoveries</p>
+            <span class="artist-radio-page-meta">${radioMix.length} songs · ${localTracks.length} in your library · ${discoveries.length} discoveries${durationLabel ? ' · ' + durationLabel : ''}</span>
           </div>
         </header>
         <div class="artist-radio-page-toolbar">
-          <button class="artist-radio-primary artist-radio-page-play" type="button" data-radio-page-play ${localTracks.length ? '' : 'disabled'}>▶ Play</button>
-          <button class="artist-radio-secondary" type="button" data-radio-page-shuffle ${localTracks.length ? '' : 'disabled'}>⇄ Shuffle</button>
+          <button class="artist-radio-primary artist-radio-page-play" type="button" data-radio-page-play ${localIds.length ? '' : 'disabled'}>▶ Play library tracks</button>
+          <button class="artist-radio-secondary" type="button" data-radio-page-shuffle ${localIds.length ? '' : 'disabled'}>⇄ Shuffle</button>
           <button class="artist-radio-secondary" type="button" data-radio-page-refresh>↻ Refresh</button>
           <span class="artist-radio-refresh-note">${profileData.generatedAt ? 'Updated ' + new Date(profileData.generatedAt).toLocaleDateString() : 'Building your daily mix'}</span>
         </div>
         <div class="artist-radio-page-list-wrap">
           <div class="artist-radio-page-list-head"><span>#</span><span>Title</span><span>Album</span><span>Source</span><span>Length / Links</span></div>
           <div class="artist-radio-page-list">
-            ${localTracks.map((track, index) => {
-              const art = track.thumbUrl ? `<img src="${escapeHtml(track.thumbUrl)}" alt="" loading="lazy" decoding="async">`
-                : (albumArtForTrack(track) ? albumArtMarkup(albumArtForTrack(track), track.album || track.title) : '<span>♪</span>');
-              return `<button class="artist-radio-page-row is-owned${playlist[currentIndex] && playlist[currentIndex].id === track.id ? ' is-playing' : ''}" type="button" data-radio-page-local="${escapeHtml(String(track.id))}">
+            ${radioMix.map((item, index) => {
+              const track = item.track;
+              if (item.kind === 'owned') {
+                const art = track.thumbUrl ? `<img src="${escapeHtml(track.thumbUrl)}" alt="" loading="lazy" decoding="async">`
+                  : (albumArtForTrack(track) ? albumArtMarkup(albumArtForTrack(track), track.album || track.title) : '<span>♫</span>');
+                return `<button class="artist-radio-page-row is-owned${playlist[currentIndex] && playlist[currentIndex].id === track.id ? ' is-playing' : ''}" type="button" data-radio-page-local="${escapeHtml(String(track.id))}">
+                  <span class="artist-radio-page-number">${index + 1}</span>
+                  <span class="artist-radio-page-track"><span class="artist-radio-page-thumb">${art}</span><span><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || currentView.artist)}</small></span></span>
+                  <span class="artist-radio-page-album">${escapeHtml(track.album || 'Unknown Album')}</span>
+                  <span class="artist-radio-page-source">${item.source === 'similar' ? 'Similar artist · In your library' : 'In your library'}</span>
+                  <span class="artist-radio-page-duration">${Number(track.duration) > 0 ? formatTime(Number(track.duration)) : '—'}</span>
+                </button>`;
+              }
+              const art = track.coverArtUrl
+                ? `<img data-radio-cover src="${escapeHtml(track.coverArtUrl)}" alt="" loading="lazy" decoding="async">`
+                : '<span>♫</span>';
+              return `<article class="artist-radio-page-row is-discovery">
                 <span class="artist-radio-page-number">${index + 1}</span>
-                <span class="artist-radio-page-track"><span class="artist-radio-page-thumb">${art}</span><span><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || currentView.artist)}</small></span></span>
-                <span class="artist-radio-page-album">${escapeHtml(track.album || 'Unknown Album')}</span>
-                <span class="artist-radio-page-source">In your library</span>
-                <span class="artist-radio-page-duration">${Number(track.duration) > 0 ? formatTime(Number(track.duration)) : '—'}</span>
-              </button>`;
+                <span class="artist-radio-page-track"><span class="artist-radio-page-thumb artist-radio-page-discovery-art">${art}</span><span><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || 'Related artist')}</small></span></span>
+                <span class="artist-radio-page-album">${escapeHtml(track.album || 'Recommended')}</span>
+                <span class="artist-radio-page-source">New discovery</span>
+                <span class="artist-radio-page-links">
+                  <button type="button" data-radio-page-url="${escapeHtml(track.spotifyTrackUrl || '')}" aria-label="Open track on Spotify">Track</button>
+                  <button type="button" data-radio-page-url="${escapeHtml(track.spotifyAlbumUrl || '')}" aria-label="Open album on Spotify">Album</button>
+                  <button type="button" data-radio-page-url="${escapeHtml(track.spotifyArtistUrl || '')}" aria-label="Open artist on Spotify">Artist</button>
+                </span>
+              </article>`;
             }).join('')}
-            ${discoveries.map((track, index) => `<article class="artist-radio-page-row is-discovery">
-              <span class="artist-radio-page-number">${localTracks.length + index + 1}</span>
-              <span class="artist-radio-page-track"><span class="artist-radio-page-thumb artist-radio-page-discovery-art">♫</span><span><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || 'Related artist')}</small></span></span>
-              <span class="artist-radio-page-album">${escapeHtml(track.album || 'Recommended')}</span>
-              <span class="artist-radio-page-source">Spotify discovery</span>
-              <span class="artist-radio-page-links">
-                <button type="button" data-radio-page-url="${escapeHtml(track.spotifyTrackUrl || '')}" aria-label="Open track on Spotify">Track</button>
-                <button type="button" data-radio-page-url="${escapeHtml(track.spotifyAlbumUrl || '')}" aria-label="Open album on Spotify">Album</button>
-                <button type="button" data-radio-page-url="${escapeHtml(track.spotifyArtistUrl || '')}" aria-label="Open artist on Spotify">Artist</button>
-              </span>
-            </article>`).join('')}
           </div>
-          ${!localTracks.length && !discoveries.length ? '<p class="artist-radio-page-empty">Your Artist Radio is being prepared. Check back after Sleeve finds recommendations.</p>' : ''}
+          ${!radioMix.length ? '<p class="artist-radio-page-empty">Your Artist Radio is being prepared. Check back after Sleeve finds recommendations.</p>' : ''}
         </div>
-        <p class="artist-radio-disclaimer">Sleeve plays tracks from your library. Recommended tracks are discovery links and open in Spotify.</p>`;
+        <p class="artist-radio-disclaimer">Sleeve plays tracks from your library. New discoveries are shown with album art when available and open in Spotify.</p>`;
       const playRadio = ids => {
         const firstId = ids[0];
         const index = playlist.findIndex(track => String(track.id) === String(firstId));
@@ -1601,6 +1625,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
         const index = playlist.findIndex(track => String(track.id) === row.dataset.radioPageLocal);
         if (index !== -1) playTrackAt(index, true, localIds);
       }));
+      page.querySelectorAll('[data-radio-cover]').forEach(image => image.addEventListener('error', () => {
+        image.remove();
+        const art = image.closest('.artist-radio-page-thumb');
+        if (art) art.textContent = '♫';
+      }, { once: true }));
       page.querySelectorAll('[data-radio-page-url]').forEach(button => button.addEventListener('click', async () => {
         const url = button.dataset.radioPageUrl;
         if (url && window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
