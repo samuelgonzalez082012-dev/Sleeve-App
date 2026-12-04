@@ -793,7 +793,7 @@ assert.equal(converter.uniqueOutputPath('out', 'Song (Sleeve)', 'mp3', p => file
 
 
 // ========== Artist profile metadata ==========
-test('loads verified artist facts, Wikipedia biography, and ListenBrainz similar artists', async () => {
+test('loads verified artist facts, similar artists, and Artist Radio discoveries', async () => {
   const assert = require('node:assert/strict');
   const { getArtistProfile } = require('../js/main/find-music').search;
   const artistId = '55555555-5555-4555-8555-555555555555';
@@ -826,7 +826,7 @@ test('loads verified artist facts, Wikipedia biography, and ListenBrainz similar
         return {
           ok: true, status: 200, json: async () => ({
             [artistId]: [],
-            [similarId]: [{ similar_artist_name: 'Related Test Artist', total_listen_count: 42 }]
+            [similarId]: [{ similar_artist_name: 'Related Test Artist', recording_name: 'Related Test Song', release_name: 'Related Test Album', total_listen_count: 42 }]
           })
         };
       }
@@ -839,6 +839,11 @@ test('loads verified artist facts, Wikipedia biography, and ListenBrainz similar
   assert.equal(result.beginDate, '1998');
   assert.equal(result.biography, 'A short verified biography.');
   assert.equal(result.similarArtists[0].name, 'Related Test Artist');
+  assert.equal(result.radioTracks[0].title, 'Related Test Song');
+  assert.equal(result.radioTracks[0].artist, 'Related Test Artist');
+  assert.match(result.radioTracks[0].spotifyTrackUrl, /^https:\/\/open\.spotify\.com\/search\//);
+  assert.match(result.radioTracks[0].spotifyAlbumUrl, /^https:\/\/open\.spotify\.com\/search\//);
+  assert.match(result.radioTracks[0].spotifyArtistUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.equal(calls.length, 3);
   await assert.rejects(
     getArtistProfile({ artistId: 'not-a-valid-mbid' }),
