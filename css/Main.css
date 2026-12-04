@@ -3033,3 +3033,13 @@ body.reduce-motion .visualizer-canvas{mix-blend-mode:normal;}
 @media(max-width:760px){.album-detail-art-wrap{max-width:none;width:100%}.album-art-tools{justify-content:flex-start}.album-track-header,.album-track-row{grid-template-columns:22px minmax(100px,1fr) 68px 22px}.album-track-year,.album-track-rating,.album-track-plays,.album-track-artist,.album-track-genre{display:none}.album-track-duration{text-align:right}.album-disc-heading{align-items:flex-start;flex-direction:column}.album-disc-actions{width:100%;padding-left:46px}}
 @media(prefers-reduced-motion:reduce){.album-disc-graphic{animation:none}}
 body.reduce-motion .album-disc-graphic{animation:none}
+
+
+/* Artwork-derived blur backdrop is shared by every album-page preset. */
+.album-detail-hero.album-has-backdrop{position:relative;isolation:isolate;overflow:hidden}
+.album-detail-hero.album-has-backdrop .spotify-album-backdrop{position:absolute;z-index:-1;inset:0;overflow:hidden;pointer-events:none}
+.album-detail-hero.album-has-backdrop .spotify-album-backdrop::after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,rgba(8,12,18,.22),rgba(8,12,18,.64)),linear-gradient(0deg,var(--bg-elevated) 0%,transparent 88%)}
+.album-detail-hero.album-has-backdrop .spotify-album-backdrop img,
+.album-detail-hero.album-has-backdrop .spotify-album-backdrop video{width:100%;height:100%;object-fit:cover;filter:blur(28px) saturate(1.25);opacity:.68;transform:scale(1.12)}
+.album-detail-hero.album-has-backdrop .album-detail-art{width:190px;height:190px}
+@media(max-width:760px){.album-detail-hero.album-has-backdrop .album-detail-art{width:min(52vw,190px);height:auto;aspect-ratio:1}}
