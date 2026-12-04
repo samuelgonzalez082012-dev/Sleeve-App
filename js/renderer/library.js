@@ -177,7 +177,7 @@
     getAlbumTracks: (artistName, albumName) => {
       const tracks = playlist.filter(t => t.kind !== 'video'
         && (t.artist || 'Unknown Artist') === artistName
-        && (t.album || 'Unknown Album') === albumName);
+        && canonicalAlbumName(t.album) === canonicalAlbumName(albumName));
       const sorted = tracks.sort((a, b) => getAlbumDiscNumber(a) - getAlbumDiscNumber(b) || (settings.albumTrackOrder
         ? (a.trackNum || Number.MAX_SAFE_INTEGER) - (b.trackNum || Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title)
         : playlist.indexOf(a) - playlist.indexOf(b)));
