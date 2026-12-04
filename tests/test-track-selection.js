@@ -77,3 +77,16 @@ assert.match(tracks, /data-nav="genre"/, 'album and playlist track genres must l
 assert.match(tracks, /<span>Artist<\/span><span>Album<\/span>/, 'playlist track table must label the album column');
 assert.match(tracks, /event\.target\.closest\('\.album-track-more, \.metadata-link'\)/, 'metadata navigation must not trigger track playback');
 assert.match(css, /\.album-track-row \.metadata-link/, 'metadata links must have dedicated styling');
+
+assert.match(tracks, /discRaw = String\(discValue \|\| ''\)\.trim\(\)/, 'album tags must preserve disc numbers');
+assert.match(tracks, /album-disc-heading/, 'multi-disc albums must be grouped by disc');
+assert.match(tracks, /data-disc-play/, 'each disc must be playable independently');
+assert.match(tracks, /data-disc-shuffle/, 'each disc must be independently shuffleable');
+assert.match(tracks, /album-detail-queue/, 'album pages must add the full album to the queue');
+assert.match(tracks, /album-detail-favorite/, 'album pages must support persistent favorites');
+assert.match(tracks, /album-track-rating/, 'album tracks must expose saved ratings');
+assert.match(tracks, /Apply artwork to tracks/, 'album artwork can be applied to every album track');
+assert.match(tracks, /Restore embedded/, 'album artwork can be restored from embedded file art');
+assert.match(tracks, /About This Album/, 'album pages must show an album information section');
+assert.match(css, /albumDiscSpin/, 'disc graphics must animate with reduced-motion support');
+assert.match(playlists, /getAlbumDiscNumber\(a\) - getAlbumDiscNumber\(b\)/, 'album queue order must keep discs in sequence');
