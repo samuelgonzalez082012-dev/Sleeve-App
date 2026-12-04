@@ -745,10 +745,12 @@ async function getArtistProfile(payload, options = {}) {
   const radioTrackKeys = new Set();
   const radioTracks = [];
   if (radioResponse && typeof radioResponse === 'object') {
-    Object.entries(radioResponse).filter(([id, recordings]) => id !== artistId && Array.isArray(recordings))
-      .forEach(([, recordings]) => recordings.forEach(recording => {
+    Object.entries(radioResponse).filter(([, recordings]) => Array.isArray(recordings))
+      .forEach(([recordingArtistId, recordings]) => recordings.forEach(recording => {
         const title = String(recording && (recording.recording_name || recording.title) || '').trim();
-        const recordingArtist = String(recording && (recording.similar_artist_name || recording.artist_name) || '').trim();
+        const recordingArtist = recordingArtistId === artistId
+          ? String(artist.name || '').trim()
+          : String(recording && (recording.similar_artist_name || recording.artist_name) || '').trim();
         const key = (title + '|' + recordingArtist).toLocaleLowerCase();
         if (!title || !recordingArtist || radioTrackKeys.has(key)) return;
         radioTrackKeys.add(key);
