@@ -715,6 +715,7 @@ async function getArtistProfile(payload, options = {}) {
 
   let similarArtists = [];
   let radioResponse = null;
+  let radioError = '';
   try {
     const params = new URLSearchParams({
       mode: 'easy', max_similar_artists: '12', max_recordings_per_artist: '5',
@@ -738,8 +739,10 @@ async function getArtistProfile(payload, options = {}) {
         .sort((a, b) => b.listenCount - a.listenCount)
         .slice(0, 8);
     }
-  } catch (_) {
-    // Similar-artist recommendations are optional; never fail the core profile.
+  } catch (error) {
+    // Keep verified artist facts available, but preserve the provider failure so
+    // the UI can explain why recommendations are temporarily missing.
+    radioError = String(error && error.message || 'ListenBrainz recommendations are temporarily unavailable.');
   }
 
   // ListenBrainz Artist Radio returns recording MBIDs, not display-ready titles.
@@ -834,6 +837,7 @@ async function getArtistProfile(payload, options = {}) {
     musicBrainzUrl: `https://musicbrainz.org/artist/${encodeURIComponent(artistId)}`,
     similarArtists,
     radioTracks: radioTracks.slice(0, 40),
+    radioError,
     radioMetadataError,
     generatedAt: Date.now()
   };
