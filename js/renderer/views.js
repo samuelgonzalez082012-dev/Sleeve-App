@@ -1010,7 +1010,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
             </div>
             <div class="artist-radio-columns">
               <section><h4>Your tracks</h4>${radioLocalTracks.length ? radioLocalTracks.map(track => `<button class="artist-radio-track-local" type="button" data-radio-local-track="${escapeHtml(track.id)}"><span>${escapeHtml(track.title || 'Untitled')}</span><small>${Math.max(0, Number(track.playCount) || 0)} plays · In your library</small></button>`).join('') : '<p class="artist-profile-muted">Add this artist’s music to your library to play it here.</p>'}</section>
-              <section><h4>Discover something new</h4>${profileRadioTracks.length ? profileRadioTracks.map(track => `<article class="artist-radio-discovery"><div><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist)} · Recommended</small></div><div class="artist-radio-links"><button type="button" data-radio-url="${escapeHtml(track.spotifyTrackUrl)}">Track</button><button type="button" data-radio-url="${escapeHtml(track.spotifyAlbumUrl)}">Album</button><button type="button" data-radio-url="${escapeHtml(track.spotifyArtistUrl)}">Artist</button></div></article>`).join('') : '<p class="artist-profile-muted">New discoveries from similar artists will appear here when ListenBrainz has recommendations.</p>'}</section>
+              <section><h4>Discover something new</h4>${profileRadioTracks.length ? profileRadioTracks.map(track => `<article class="artist-radio-discovery"><div><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist)} · Recommended</small></div><div class="artist-radio-links"><button type="button" data-radio-url="${escapeHtml(track.spotifyTrackUrl)}">Track</button><button type="button" data-radio-url="${escapeHtml(track.spotifyAlbumUrl)}">Album</button><button type="button" data-radio-url="${escapeHtml(track.spotifyArtistUrl)}">Artist</button></div></article>`).join('') : profileData.radioError ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioError)}</p>` : profileData.radioMetadataError ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioMetadataError)}</p>` : '<p class="artist-profile-muted">New discoveries from similar artists will appear here when ListenBrainz has recommendations.</p>'}</section>
             </div>
             <p class="artist-radio-disclaimer">Discovery links open Spotify. Sleeve plays music from your local library; Spotify playback remains in Spotify.</p>
           </div>
@@ -1100,7 +1100,9 @@ async function deleteAllDetectedDuplicateCopies(button) {
                 }).join('')}</div><p class="artist-profile-muted artist-profile-provider-note">Recommendations from ListenBrainz</p>`
               : profileState.status === 'loading' || profileState.status === 'searching'
                 ? '<p class="artist-profile-muted">Finding related artists…</p>'
-                : '<p class="artist-profile-muted">No similar-artist recommendations are available for this artist yet.</p>'}
+                : profileData.radioError
+                  ? `<p class="artist-profile-muted">${escapeHtml(profileData.radioError)}</p>`
+                  : '<p class="artist-profile-muted">No similar-artist recommendations are available for this artist yet.</p>'}
           </section>
         </div>
         <section class="artist-discography" aria-label="Artist collection">
