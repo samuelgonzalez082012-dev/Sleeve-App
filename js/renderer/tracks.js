@@ -855,6 +855,7 @@
     const raw = String(value || '').trim() || 'Unknown Album';
     if (raw === 'Unknown Album') return raw;
     const canonical = raw
+      .replace(/^\s*(?:cd|disc|disk)\s*[-_.# ]*0*\d+\s*[-_.: ]+\s*/i, '')
       .replace(/\s*[\[(（]?\s*(?:cd|disc|disk)\s*[-_.#]?\s*0*\d+\s*[\])）]?\s*$/i, '')
       .replace(/[\s._-]+$/, '')
       .trim();
@@ -865,7 +866,8 @@
     const tagged = Number(track && track.discNum);
     if (Number.isSafeInteger(tagged) && tagged > 0) return tagged;
     const source = [track && track.sourcePath, track && track.title, track && track.album].filter(Boolean).join(' ').replace(/[\\/]+/g, ' ');
-    const match = source.match(/(?:^|[\s._()-])(?:cd|disc|disk)[\s._-]*0*(\d+)(?=$|[\s._()-])/i);
+    const match = source.match(/(?:^|[\s._(-])(?:cd|disc|disk)[\s._-]*0*(\d+)(?=$|[\s._)-])/i)
+      || String(track && track.album || '').match(/^\s*(?:cd|disc|disk)[\s._-]*0*(\d+)\s*[-_.: ]/i);
     return match ? Math.max(1, Number(match[1]) || 1) : 1;
   }
 
