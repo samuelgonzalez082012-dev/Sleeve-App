@@ -469,7 +469,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
           ? playlist.map((t, i) => ({ t, i }))
               .filter(({ t }) => t.kind !== 'video'
                 && ((t.artist || '').trim() || 'Unknown Artist') === currentView.artist
-                && ((t.album || '').trim() || 'Unknown Album') === currentView.album)
+                && canonicalAlbumName(t.album) === canonicalAlbumName(currentView.album))
               .map(({ i }) => i)
           : (isBrowseGroup
               ? playlist.map((t, i) => ({ t, i }))
