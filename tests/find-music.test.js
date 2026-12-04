@@ -798,6 +798,8 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
   const { getArtistProfile } = require('../js/main/find-music').search;
   const artistId = '55555555-5555-4555-8555-555555555555';
   const similarId = '66666666-6666-4666-8666-666666666666';
+  const seedRecordingId = '77777777-7777-4777-8777-777777777777';
+  const relatedRecordingId = '88888888-8888-4888-8888-888888888888';
   const calls = [];
   const result = await getArtistProfile({ artistId, forceRefresh: true }, {
     minIntervalMs: 0,
@@ -825,8 +827,22 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
       if (String(url).includes('api.listenbrainz.org/1/lb-radio/artist/')) {
         return {
           ok: true, status: 200, json: async () => ({
-            [artistId]: [{ recording_name: 'Seed Artist Song', release_name: 'Seed Artist Album', total_listen_count: 50 }],
-            [similarId]: [{ similar_artist_name: 'Related Test Artist', recording_name: 'Related Test Song', release_name: 'Related Test Album', total_listen_count: 42 }]
+            [artistId]: [{ recording_mbid: seedRecordingId, similar_artist_mbid: artistId, similar_artist_name: 'Profile Test Artist', total_listen_count: 50 }],
+            [similarId]: [{ recording_mbid: relatedRecordingId, similar_artist_mbid: similarId, similar_artist_name: 'Related Test Artist', total_listen_count: 42 }]
+          })
+        };
+      }
+      if (String(url).includes('/ws/2/recording/')) {
+        const parsed = new URL(String(url));
+        assert.match(parsed.searchParams.get('query'), /rid:\(/);
+        assert.match(parsed.searchParams.get('query'), new RegExp(seedRecordingId));
+        assert.match(parsed.searchParams.get('query'), new RegExp(relatedRecordingId));
+        return {
+          ok: true, status: 200, json: async () => ({
+            recordings: [
+              { id: seedRecordingId, title: 'Seed Artist Song', 'artist-credit': [{ name: 'Profile Test Artist', joinphrase: '' }], releases: [{ title: 'Seed Artist Album' }] },
+              { id: relatedRecordingId, title: 'Related Test Song', 'artist-credit': [{ name: 'Related Test Artist', joinphrase: '' }], releases: [{ title: 'Related Test Album' }] }
+            ]
           })
         };
       }
@@ -839,12 +855,12 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
   assert.equal(result.beginDate, '1998');
   assert.equal(result.biography, 'A short verified biography.');
   assert.equal(result.similarArtists[0].name, 'Related Test Artist');
-  assert.ok(result.radioTracks.some(track => track.title === 'Seed Artist Song' && track.artist === 'Profile Test Artist' && track.album === 'Seed Artist Album'));
-  assert.ok(result.radioTracks.some(track => track.title === 'Related Test Song' && track.artist === 'Related Test Artist' && track.album === 'Related Test Album'));
+  assert.ok(result.radioTracks.some(track => track.recordingMbid === seedRecordingId && track.title === 'Seed Artist Song' && track.artist === 'Profile Test Artist' && track.album === 'Seed Artist Album'));
+  assert.ok(result.radioTracks.some(track => track.recordingMbid === relatedRecordingId && track.title === 'Related Test Song' && track.artist === 'Related Test Artist' && track.album === 'Related Test Album'));
   assert.match(result.radioTracks[0].spotifyTrackUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyAlbumUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyArtistUrl, /^https:\/\/open\.spotify\.com\/search\//);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   await assert.rejects(
     getArtistProfile({ artistId: 'not-a-valid-mbid' }),
     /valid MusicBrainz artist/
