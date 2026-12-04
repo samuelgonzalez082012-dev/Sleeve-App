@@ -16,9 +16,9 @@
       return playlist.filter(t => t.kind !== 'video'
         && ((t.artist || '').trim() || 'Unknown Artist') === currentView.artist
         && ((t.album || '').trim() || 'Unknown Album') === currentView.album)
-        .sort((a,b) => settings.albumTrackOrder
+        .sort((a,b) => getAlbumDiscNumber(a) - getAlbumDiscNumber(b) || (settings.albumTrackOrder
           ? (a.trackNum || Number.MAX_SAFE_INTEGER) - (b.trackNum || Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title)
-          : playlist.indexOf(a) - playlist.indexOf(b)).map(t => t.id);
+          : playlist.indexOf(a) - playlist.indexOf(b))).map(t => t.id);
     }
     if (currentView.type === 'browseGroup'){
       return playlist.filter(t => t.kind !== 'video' && (currentView.mode === 'year'
