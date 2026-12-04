@@ -663,6 +663,55 @@ async function deleteAllDetectedDuplicateCopies(button) {
     cardGrid.innerHTML = '';
     albumDetail.innerHTML = '';
 
+    // Artist Radio is a home-only discovery shelf; it stays outside the track grid
+    // so existing track sorting, pagination, and virtualization remain unchanged.
+    const artistRadioHome = document.getElementById('artistRadioHome');
+    const artistRadioHomeGrid = document.getElementById('artistRadioHomeGrid');
+    if (artistRadioHome && artistRadioHomeGrid) {
+      const showArtistRadios = currentView.type === 'home' && !activePlaylist;
+      artistRadioHome.hidden = !showArtistRadios;
+      artistRadioHomeGrid.innerHTML = '';
+      if (showArtistRadios) {
+        const radioArtists = getArtists().map(artist => ({
+          ...artist,
+          totalPlays: artist.tracks.reduce((sum, track) => sum + Math.max(0, Number(track.playCount) || 0), 0)
+        })).sort((a, b) => b.totalPlays - a.totalPlays || b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
+        artistRadioHome.hidden = radioArtists.length === 0;
+        radioArtists.forEach(artist => {
+          const thumb = artistThumbs.get(artist.name);
+          const leadTrack = artist.tracks.slice().sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0))[0];
+          const cover = thumb && thumb.url ? thumb.url : (leadTrack && leadTrack.thumbUrl ? leadTrack.thumbUrl : '');
+          const profileState = getArtistProfileState(artist.name);
+          const similar = profileState.profile && Array.isArray(profileState.profile.similarArtists)
+            ? profileState.profile.similarArtists.slice(0, 2).map(item => item.name).filter(Boolean).join(' · ')
+            : '';
+          const card = document.createElement('article');
+          card.className = 'artist-radio-card';
+          card.innerHTML = `
+            <button class="artist-radio-card-art" type="button" data-radio-open-artist aria-label="Open ${escapeHtml(artist.name)} Radio">
+              ${cover ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async">` : '<span class="artist-radio-art-monogram" aria-hidden="true">♪</span>'}
+              <span class="artist-radio-art-shade" aria-hidden="true"></span>
+              <span class="artist-radio-art-label">ARTIST RADIO</span>
+              <strong>${escapeHtml(artist.name)}</strong>
+            </button>
+            <div class="artist-radio-card-meta"><span>${artist.tracks.length} library tracks</span><span>${artist.totalPlays.toLocaleString()} plays</span></div>
+            <p class="artist-radio-card-similar">${escapeHtml(similar || 'Your artist mix · refreshed daily')}</p>
+            <button class="artist-radio-card-play" type="button" data-radio-play-artist>▶ <span>Play radio</span></button>`;
+          card.querySelector('[data-radio-open-artist]').addEventListener('click', () => {
+            currentView = { type: 'artistAlbums', artist: artist.name };
+            scheduleRender(searchInput.value);
+          });
+          card.querySelector('[data-radio-play-artist]').addEventListener('click', () => {
+            const first = artist.tracks.find(track => track.kind !== 'video');
+            if (!first) return;
+            const index = playlist.findIndex(track => track.id === first.id);
+            if (index !== -1) playTrackAt(index, true, artist.tracks.filter(track => track.kind !== 'video').map(track => track.id));
+          });
+          artistRadioHomeGrid.appendChild(card);
+        });
+      }
+    }
+
     if (!isBrowse){
       cardGrid.classList.remove('browse-grid');
       if (settings.view === 'grid' || settings.view === 'shelf'){
@@ -923,6 +972,29 @@ async function deleteAllDetectedDuplicateCopies(button) {
         .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0)
           || String(a.title || '').localeCompare(String(b.title || '')))
         .slice(0, 5);
+      const profileRadioTracks = Array.isArray(profileData.radioTracks) ? profileData.radioTracks.slice(0, 12) : [];
+      const radioLocalTracks = profileTracks.filter(track => track.kind !== 'video').slice()
+        .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0)).slice(0, 5);
+      const profileRadioMarkup = `
+        <section class="artist-radio-feature" aria-label="${escapeHtml(currentView.artist)} Artist Radio">
+          <div class="artist-radio-feature-art"${profileThumb && profileThumb.url ? ` style="--artist-radio-image:url('${escapeHtml(profileThumb.url)}')"` : ''}>
+            <span class="artist-radio-eyebrow">SLEEVE PRESENTS</span>
+            <div><span class="artist-radio-feature-kicker">PERSONALIZED ARTIST MIX</span><h3>${escapeHtml(currentView.artist)} Radio</h3>
+            <p>Owned favorites, related artists and new discoveries.</p></div>
+          </div>
+          <div class="artist-radio-feature-body">
+            <div class="artist-radio-feature-actions">
+              <button class="artist-radio-primary" type="button" data-radio-play ${radioLocalTracks.length ? '' : 'disabled'}>▶ Play your library mix</button>
+              <button class="artist-radio-secondary" type="button" data-radio-refresh>↻ Refresh radio</button>
+              <span class="artist-radio-refresh-note">${profileData.generatedAt ? `Updated ${new Date(profileData.generatedAt).toLocaleDateString()}` : 'Recommendations load as Sleeve learns this artist'}</span>
+            </div>
+            <div class="artist-radio-columns">
+              <section><h4>Your tracks</h4>${radioLocalTracks.length ? radioLocalTracks.map(track => `<button class="artist-radio-track-local" type="button" data-radio-local-track="${escapeHtml(track.id)}"><span>${escapeHtml(track.title || 'Untitled')}</span><small>${Math.max(0, Number(track.playCount) || 0)} plays · In your library</small></button>`).join('') : '<p class="artist-profile-muted">Add this artist’s music to your library to play it here.</p>'}</section>
+              <section><h4>Discover something new</h4>${profileRadioTracks.length ? profileRadioTracks.map(track => `<article class="artist-radio-discovery"><div><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist)} · Recommended</small></div><div class="artist-radio-links"><button type="button" data-radio-url="${escapeHtml(track.spotifyTrackUrl)}">Track</button><button type="button" data-radio-url="${escapeHtml(track.spotifyAlbumUrl)}">Album</button><button type="button" data-radio-url="${escapeHtml(track.spotifyArtistUrl)}">Artist</button></div></article>`).join('') : '<p class="artist-profile-muted">New discoveries from similar artists will appear here when ListenBrainz has recommendations.</p>'}</section>
+            </div>
+            <p class="artist-radio-disclaimer">Discovery links open Spotify. Sleeve plays music from your local library; Spotify playback remains in Spotify.</p>
+          </div>
+        </section>`;
       const profileBackdrop = profileThumb && profileThumb.url
         ? `<img class="artist-profile-backdrop-image" src="${escapeHtml(profileThumb.url)}" alt="" loading="lazy" decoding="async">`
         : '';
@@ -965,6 +1037,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
             }).join('') : '<p class="artist-popular-empty">Your most-played tracks will appear here as you listen to this artist.</p>'}
           </div>
         </section>
+        ${profileRadioMarkup}
         <div class="artist-profile-stats" aria-label="Collection statistics">
           <div class="artist-profile-stat"><strong>${profileAlbumCount}</strong><span>Albums in library</span></div>
           <div class="artist-profile-stat"><strong>${profileTracks.length}</strong><span>Tracks</span></div>
@@ -1019,6 +1092,24 @@ async function deleteAllDetectedDuplicateCopies(button) {
         </section>
       `;
       profile.querySelector('.artist-profile-photo-btn').addEventListener('click', () => openArtistThumbPicker(currentView.artist));
+      const radioPlayButton = profile.querySelector('[data-radio-play]');
+      if (radioPlayButton) radioPlayButton.addEventListener('click', () => {
+        const first = radioLocalTracks[0];
+        const index = first ? playlist.findIndex(track => track.id === first.id) : -1;
+        if (index !== -1) playTrackAt(index, true, radioLocalTracks.map(track => track.id));
+      });
+      const radioRefreshButton = profile.querySelector('[data-radio-refresh]');
+      if (radioRefreshButton) radioRefreshButton.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
+      profile.querySelectorAll('[data-radio-local-track]').forEach(button => button.addEventListener('click', () => {
+        const index = playlist.findIndex(track => String(track.id) === button.dataset.radioLocalTrack);
+        if (index !== -1) playTrackAt(index, true, radioLocalTracks.map(track => track.id));
+      }));
+      profile.querySelectorAll('[data-radio-url]').forEach(button => button.addEventListener('click', () => {
+        const url = button.dataset.radioUrl;
+        if (url && window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
+          window.electronAPI.findMusicOpenUrl(url).catch(error => console.warn('Could not open Spotify discovery link:', error));
+        }
+      }));
       const removePhotoButton = profile.querySelector('.artist-profile-remove-photo');
       if (removePhotoButton) removePhotoButton.addEventListener('click', () => clearArtistThumb(currentView.artist));
       profile.querySelectorAll('[data-profile-artist-id]').forEach(button => {
@@ -1129,7 +1220,8 @@ async function deleteAllDetectedDuplicateCopies(button) {
         });
       });
       cardGrid.appendChild(profile);
-      if (profileState.status === 'idle') loadArtistProfile(currentView.artist);
+      const radioIsDue = profileState.profile && Date.now() - Number(profileState.profile.generatedAt || 0) >= 24 * 60 * 60 * 1000;
+      if (profileState.status === 'idle' || radioIsDue) loadArtistProfile(currentView.artist, Boolean(radioIsDue));
 
       // Phase 6.2 — compare the full MusicBrainz release-group catalog with local albums.
       const catalogState = profileCatalogState;

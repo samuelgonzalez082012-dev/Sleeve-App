@@ -698,13 +698,14 @@
     if (!key) return;
     const previous = getArtistProfileState(artistName);
     if (previous && ['searching', 'loading'].includes(previous.status)) return;
-    if (previous && previous.status === 'loaded' && !forceRefresh) return;
+    const profileAge = Date.now() - Number(previous && previous.profile && previous.profile.generatedAt || 0);
+    if (previous && previous.status === 'loaded' && !forceRefresh && profileAge < 24 * 60 * 60 * 1000) return;
     const catalog = artistDiscographyCache.get(key);
     if (catalog && catalog.selectedArtist && catalog.selectedArtist.id){
       await fetchArtistProfile(artistName, catalog.selectedArtist, forceRefresh);
       return;
     }
-    artistProfileCache.set(key, { status: 'searching', candidates: [] });
+    artistProfileCache.set(key, { status: 'searching', candidates: [], profile: previous.profile || null });
     refreshArtistProfileIfVisible(artistName);
     try{
       if (!window.electronAPI || typeof window.electronAPI.findMusicSearchArtistCatalog !== 'function'){
