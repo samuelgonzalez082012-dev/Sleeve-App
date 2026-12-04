@@ -160,6 +160,9 @@
         year: null,
         genre: null,
         trackNum: null,
+        discNum: null,
+        recordLabel: null,
+        catalogNumber: null,
         duration: null,
         manualMetadata: {},
         playCount: 0,
@@ -219,6 +222,12 @@
         const year = (yearRaw.match(/\d{4}/) || [])[0] || null;
         const trackRaw = (tags.track || '').toString().trim();
         const trackNum = trackRaw ? (parseInt(trackRaw, 10) || null) : null;
+        const discTag = tags.disk || tags.disc || tags.discnumber || '';
+        const discValue = discTag && typeof discTag === 'object' ? (discTag.no || discTag.number || '') : discTag;
+        const discRaw = String(discValue || '').trim();
+        const discNum = discRaw ? (parseInt((discRaw.match(/\d+/) || [])[0], 10) || null) : null;
+        const recordLabel = String(tags.publisher || tags.label || '').trim() || null;
+        const catalogNumber = String(tags.catalognumber || tags.catalogNumber || '').trim() || null;
         let changed = false;
         const manual = track.manualMetadata || {};
         if (!manual.artist && artist && artist !== track.artist){ track.artist = artist; changed = true; }
@@ -226,6 +235,9 @@
         if (!manual.genre && genre && genre !== track.genre){ track.genre = genre; changed = true; }
         if (!manual.year && year && year !== track.year){ track.year = year; changed = true; }
         if (trackNum != null && trackNum !== track.trackNum){ track.trackNum = trackNum; changed = true; }
+        if (discNum != null && discNum !== track.discNum){ track.discNum = discNum; changed = true; }
+        if (recordLabel && recordLabel !== track.recordLabel){ track.recordLabel = recordLabel; changed = true; }
+        if (catalogNumber && catalogNumber !== track.catalogNumber){ track.catalogNumber = catalogNumber; changed = true; }
         if (changed){
           dbPut(track);
           scheduleDuplicateScan();
@@ -839,6 +851,14 @@
     return albumThumbs.get(albumKey(artist, album)) || null;
   }
 
+  function getAlbumDiscNumber(track){
+    const tagged = Number(track && track.discNum);
+    if (Number.isSafeInteger(tagged) && tagged > 0) return tagged;
+    const source = [track && track.sourcePath, track && track.title].filter(Boolean).join(' ');
+    const match = source.match(/(?:^|[\\/_\\s.()[\\]-])(?:cd|disc|disk)[\\s._-]*0*(\\d+)(?=$|[\\/_\\s.()[\\]-])/i);
+    return match ? Math.max(1, Number(match[1]) || 1) : 1;
+  }
+
   function renderAlbumDetail(artistName, albumName, visible){
     const key = albumKey(artistName, albumName);
     const art = albumThumbs.get(key);
@@ -847,16 +867,34 @@
       .filter(t => t.kind !== 'video'
         && ((t.artist || '').trim() || 'Unknown Artist') === artistName
         && ((t.album || '').trim() || 'Unknown Album') === albumName)
-      .sort((a, b) => settings.albumTrackOrder
-        ? (a.trackNum || Number.MAX_SAFE_INTEGER) - (b.trackNum || Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title)
-        : playlist.indexOf(a) - playlist.indexOf(b));
+      .sort((a, b) => {
+        const discA = getAlbumDiscNumber(a), discB = getAlbumDiscNumber(b);
+        if (discA !== discB) return discA - discB;
+        return settings.albumTrackOrder
+          ? (a.trackNum || Number.MAX_SAFE_INTEGER) - (b.trackNum || Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title)
+          : playlist.indexOf(a) - playlist.indexOf(b);
+      });
     const visibleTracks = visible
       .map(({ t }) => t)
       .sort((a, b) => albumTracks.indexOf(a) - albumTracks.indexOf(b));
+    const albumDiscNumbers = Array.from(new Set(albumTracks.map(track => getAlbumDiscNumber(track)))).sort((a, b) => a - b);
+    const multiDiscAlbum = albumDiscNumbers.length > 1 || albumDiscNumbers.some(number => number !== 1);
+    const albumPlayCount = albumTracks.reduce((sum, track) => sum + Math.max(0, Number(track.playCount) || 0), 0);
+    const albumLabels = [...new Set(albumTracks.map(track => String(track.recordLabel || '').trim()).filter(Boolean))];
+    const albumCatalogNumbers = [...new Set(albumTracks.map(track => String(track.catalogNumber || '').trim()).filter(Boolean))];
+    const albumGenres = [...new Set(albumTracks.map(track => String(track.genre || '').trim()).filter(Boolean))];
+    const albumFirstAdded = albumTracks.map(track => Number(track.addedAt) || 0).filter(Boolean).sort((a, b) => a - b)[0] || 0;
+    const albumFavoriteKey = key;
+    let albumFavorites = new Set();
+    try {
+      const storedFavorites = JSON.parse(localStorage.getItem('sleeveAlbumFavorites') || '[]');
+      if (Array.isArray(storedFavorites)) albumFavorites = new Set(storedFavorites.map(String));
+    } catch (error) { albumFavorites = new Set(); }
+    const albumIsFavorite = albumFavorites.has(albumFavoriteKey);
     const totalDuration = albumTracks.reduce((sum, track) => sum + (track.duration || 0), 0);
     const years = albumTracks.map(track => track.year).filter(Boolean);
     const genres = albumTracks.map(track => track.genre).filter(Boolean);
-    const meta = [years[0] || '', genres[0] || '', `${albumTracks.length} track${albumTracks.length === 1 ? '' : 's'}`, totalDuration ? formatTime(totalDuration) : 'Runtime pending']
+    const meta = [years[0] || '', genres[0] || '', `${albumTracks.length} track${albumTracks.length === 1 ? '' : 's'}`, totalDuration ? formatTime(totalDuration) : 'Runtime pending', `${albumPlayCount.toLocaleString()} plays`]
       .filter(Boolean).join('  •  ');
     const artInner = albumArtMarkup(art, albumName);
     const spotifyBackdrop = spotifyPreset && art
@@ -866,10 +904,51 @@
       : '';
 
     albumTracks.forEach(track => probeDuration(track));
+    const albumTracksByDisc = new Map();
+    albumTracks.forEach(track => {
+      const discNumber = getAlbumDiscNumber(track);
+      if (!albumTracksByDisc.has(discNumber)) albumTracksByDisc.set(discNumber, []);
+      albumTracksByDisc.get(discNumber).push(track);
+    });
+    const visibleTracksByDisc = new Map();
+    visibleTracks.forEach(track => {
+      const discNumber = getAlbumDiscNumber(track);
+      if (!visibleTracksByDisc.has(discNumber)) visibleTracksByDisc.set(discNumber, []);
+      visibleTracksByDisc.get(discNumber).push(track);
+    });
+    const trackRowsMarkup = Array.from(visibleTracksByDisc.entries()).map(([discNumber, discVisibleTracks]) => {
+      const fullDiscTracks = albumTracksByDisc.get(discNumber) || [];
+      const discRuntime = fullDiscTracks.reduce((sum, track) => sum + (track.duration || 0), 0);
+      const heading = multiDiscAlbum
+        ? '<div class="album-disc-heading"><div class="album-disc-heading-main"><span class="album-disc-graphic" aria-hidden="true"></span><span class="album-disc-copy"><strong>Disc ' + discNumber + '</strong><small>' + fullDiscTracks.length + ' tracks' + (discRuntime ? ' · ' + formatTime(discRuntime) : '') + '</small></span></div><div class="album-disc-actions"><button type="button" data-disc-play="' + discNumber + '">Play disc</button><button type="button" data-disc-shuffle="' + discNumber + '">Shuffle</button></div></div>'
+        : '';
+      const rows = discVisibleTracks.map(track => {
+        const number = track.trackNum || fullDiscTracks.indexOf(track) + 1;
+        const rating = Math.min(5, Math.max(0, Number(track.rating) || 0));
+        return '<div class="album-track-row' + (playlist.indexOf(track) === currentIndex ? ' active' : '') + '" data-track-id="' + track.id + '">'
+          + '<span class="album-track-num">' + number + '</span>'
+          + '<span class="album-track-title" title="' + escapeHtml(track.title) + '">' + escapeHtml(track.title) + '</span>'
+          + '<button class="album-track-artist metadata-link" type="button" data-nav="artist" data-value="' + escapeHtml(track.artist || artistName) + '">' + escapeHtml(track.artist || artistName) + '</button>'
+          + '<span class="album-track-year">' + escapeHtml(track.year || '—') + '</span>'
+          + '<button class="album-track-genre metadata-link" type="button" data-nav="genre" data-value="' + escapeHtml(track.genre || '') + '" ' + (track.genre ? '' : 'disabled') + '>' + escapeHtml(track.genre || '—') + '</button>'
+          + '<button class="album-track-rating" type="button" data-track-rating="' + track.id + '" title="Set rating: ' + rating + ' of 5">' + '★'.repeat(rating) + '☆'.repeat(5-rating) + '</button>'
+          + '<span class="album-track-plays">' + Math.max(0, Number(track.playCount) || 0).toLocaleString() + '</span>'
+          + '<span class="album-track-duration">' + (track.duration ? formatTime(track.duration) : '--:--') + '</span>'
+          + '<button class="album-track-more" type="button" title="More options" aria-label="More options">…</button></div>';
+      }).join('');
+      return heading + rows;
+    }).join('');
     albumDetail.innerHTML = `
       <section class="album-detail-hero${spotifyPreset ? ' spotify-album-hero' : ''}">
         ${spotifyBackdrop}
-        <button class="album-detail-art" type="button" title="Set album thumbnail">${artInner}</button>
+        <div class="album-detail-art-wrap">
+          <button class="album-detail-art" type="button" title="Set album thumbnail">${artInner}</button>
+          <div class="album-art-tools">
+            <button type="button" class="album-art-restore">Restore embedded</button>
+            <button type="button" class="album-art-apply" ${art && art.blob ? '' : 'disabled'}>Apply artwork to tracks</button>
+            ${art ? '<button type="button" class="album-art-remove">Remove artwork</button>' : ''}
+          </div>
+        </div>
         <div class="album-detail-info">
           ${spotifyPreset ? '<div class="spotify-album-type">Album</div>' : ''}
           <div class="album-detail-title">${escapeHtml(albumName)}</div>
@@ -878,43 +957,116 @@
           <div class="album-detail-actions">
             <button class="album-detail-play" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Play</button>
             <button class="album-detail-shuffle" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg> Shuffle</button>
+            <button class="album-detail-queue" type="button">Add to Queue</button>
+            <button class="album-detail-favorite${albumIsFavorite ? ' active' : ''}" type="button" aria-pressed="${albumIsFavorite}">${albumIsFavorite ? '♥ Favorited' : '♡ Favorite Album'}</button>
             <button class="album-detail-delete" type="button" title="Remove this album from your library">Delete album</button>
           </div>
         </div>
       </section>
       <section class="album-track-table${spotifyPreset ? ' spotify-album-tracks' : ''}" aria-label="Tracks">
-        <div class="album-track-header"><span>#</span><span>Title</span><span>Artist</span><span>Album</span><span>Year</span><span>Genre</span><span>Time</span></div>
-        ${visibleTracks.map(t => {
-          const number = t.trackNum || albumTracks.indexOf(t) + 1;
-          return `<div class="album-track-row${playlist.indexOf(t) === currentIndex ? ' active' : ''}" data-track-id="${t.id}">
-            <span class="album-track-num">${number}</span>
-            <span class="album-track-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
-            <button class="album-track-artist metadata-link" type="button" data-nav="artist" data-value="${escapeHtml(t.artist || artistName)}">${escapeHtml(t.artist || artistName)}</button>
-            <span class="album-track-year">${escapeHtml(t.year || '—')}</span>
-            <button class="album-track-genre metadata-link" type="button" data-nav="genre" data-value="${escapeHtml(t.genre || '')}" ${t.genre ? '' : 'disabled'}>${escapeHtml(t.genre || '—')}</button>
-            <span class="album-track-duration">${t.duration ? formatTime(t.duration) : '--:--'}</span>
-            <button class="album-track-more" type="button" title="More options" aria-label="More options">…</button>
-          </div>`;
-        }).join('')}
+        <div class="album-track-header"><span>#</span><span>Title</span><span>Artist</span><span>Year</span><span>Genre</span><span>Rating</span><span>Plays</span><span>Time</span><span></span></div>
+        ${trackRowsMarkup}
+      </section>
+      <section class="album-about-panel">
+        <div class="album-about-heading"><div><span>THE RECORD</span><h3>About This Album</h3></div><small>${multiDiscAlbum ? albumDiscNumbers.length + ' discs' : 'Album details'}</small></div>
+        <div class="album-about-grid">
+          <div class="album-about-item"><span>Album artist</span><strong>${escapeHtml(artistName)}</strong></div>
+          <div class="album-about-item"><span>Release year</span><strong>${escapeHtml(years[0] || 'Not available in file tags')}</strong></div>
+          <div class="album-about-item"><span>Genre</span><strong>${escapeHtml(albumGenres.join(', ') || 'Not available in file tags')}</strong></div>
+          <div class="album-about-item"><span>Record label</span><strong>${escapeHtml(albumLabels.join(', ') || 'Not available in file tags')}</strong></div>
+          <div class="album-about-item"><span>Catalog number</span><strong>${escapeHtml(albumCatalogNumbers.join(', ') || 'Not available in file tags')}</strong></div>
+          <div class="album-about-item"><span>Tracks</span><strong>${albumTracks.length}</strong></div>
+          <div class="album-about-item"><span>Total runtime</span><strong>${totalDuration ? formatTime(totalDuration) : 'Still being measured'}</strong></div>
+          <div class="album-about-item"><span>Lifetime plays</span><strong>${albumPlayCount.toLocaleString()}</strong></div>
+          <div class="album-about-item"><span>Added to Sleeve</span><strong>${albumFirstAdded ? new Date(albumFirstAdded).toLocaleDateString() : 'Date unavailable'}</strong></div>
+        </div>
       </section>`;
 
     albumDetail.querySelector('.album-detail-art').addEventListener('click', () => openAlbumThumbPicker(key));
+    albumDetail.querySelector('.album-art-restore').addEventListener('click', () => {
+      const candidates = albumTracks.filter(track => track.file && track.kind !== 'video');
+      if (typeof jsmediatags === 'undefined') { alert('Embedded artwork reading is unavailable.'); return; }
+      const inspect = index => {
+        if (index >= candidates.length) { alert('No embedded artwork was found in this album’s files.'); return; }
+        jsmediatags.read(candidates[index].file, {
+          onSuccess: result => {
+            const picture = result && result.tags && result.tags.picture;
+            if (!picture || !picture.data || !picture.data.length) { inspect(index + 1); return; }
+            const mime = String(picture.format || 'image/jpeg').toLowerCase();
+            if (!mime.startsWith('image/')) { inspect(index + 1); return; }
+            const blob = new Blob([new Uint8Array(picture.data)], { type: mime });
+            const previous = albumThumbs.get(key);
+            if (previous && previous.url) { try { URL.revokeObjectURL(previous.url); } catch (error) {} }
+            albumThumbs.set(key, { blob, url: URL.createObjectURL(blob), kind: 'image' });
+            dbPutAlbumThumb(key, blob, 'image');
+            scheduleRender(searchInput.value);
+          },
+          onError: () => inspect(index + 1)
+        });
+      };
+      inspect(0);
+    });
+    albumDetail.querySelector('.album-art-apply').addEventListener('click', () => {
+      const entry = albumThumbs.get(key);
+      if (!entry || !entry.blob) return;
+      albumTracks.forEach(track => {
+        if (track.thumbUrl) { try { URL.revokeObjectURL(track.thumbUrl); } catch (error) {} }
+        track.thumb = entry.blob;
+        track.thumbUrl = URL.createObjectURL(entry.blob);
+        track.thumbKind = entry.kind || 'image';
+        dbPut(track);
+      });
+      scheduleRender(searchInput.value);
+    });
+    albumDetail.querySelector('.album-art-remove')?.addEventListener('click', () => clearAlbumThumb(key));
     albumDetail.querySelector('.album-detail-artist').addEventListener('click', () => {
       currentView = { type: 'artistAlbums', artist: artistName };
       scheduleRender(searchInput.value);
     });
-    albumDetail.querySelector('.album-detail-play').addEventListener('click', () => {
-      activeQueueIds = albumTracks.map(track => track.id);
-      if (albumTracks.length) playTrackAt(playlist.indexOf(albumTracks[0]), true);
-    });
-    albumDetail.querySelector('.album-detail-shuffle').addEventListener('click', () => {
-      activeQueueIds = albumTracks.map(track => track.id);
-      for (let i = activeQueueIds.length - 1; i > 0; i--){
-        const j = Math.floor(Math.random() * (i + 1));
-        [activeQueueIds[i], activeQueueIds[j]] = [activeQueueIds[j], activeQueueIds[i]];
+    const playAlbumSelection = (selectedTracks, shouldShuffle) => {
+      const ids = selectedTracks.map(track => track.id);
+      if (shouldShuffle) {
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
       }
-      if (activeQueueIds.length) playTrackAt(playlist.findIndex(track => track.id === activeQueueIds[0]), true);
+      activeQueueIds = ids;
+      if (ids.length) playTrackAt(playlist.findIndex(track => track.id === ids[0]), true);
+    };
+    albumDetail.querySelector('.album-detail-play').addEventListener('click', () => playAlbumSelection(albumTracks, false));
+    albumDetail.querySelector('.album-detail-shuffle').addEventListener('click', () => playAlbumSelection(albumTracks, true));
+    albumDetail.querySelectorAll('[data-disc-play]').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      playAlbumSelection(albumTracksByDisc.get(Number(button.dataset.discPlay)) || [], false);
+    }));
+    albumDetail.querySelectorAll('[data-disc-shuffle]').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      playAlbumSelection(albumTracksByDisc.get(Number(button.dataset.discShuffle)) || [], true);
+    }));
+    albumDetail.querySelector('.album-detail-queue').addEventListener('click', () => {
+      albumTracks.forEach(track => queueTrack(track.id, 'end'));
+      alert('Added ' + albumTracks.length + ' album tracks to your queue.');
     });
+    albumDetail.querySelector('.album-detail-favorite').addEventListener('click', event => {
+      let stored = [];
+      try { stored = JSON.parse(localStorage.getItem('sleeveAlbumFavorites') || '[]'); } catch (error) {}
+      const next = new Set(Array.isArray(stored) ? stored.map(String) : []);
+      if (next.has(albumFavoriteKey)) next.delete(albumFavoriteKey); else next.add(albumFavoriteKey);
+      localStorage.setItem('sleeveAlbumFavorites', JSON.stringify(Array.from(next)));
+      const active = next.has(albumFavoriteKey);
+      event.currentTarget.classList.toggle('active', active);
+      event.currentTarget.setAttribute('aria-pressed', String(active));
+      event.currentTarget.textContent = active ? '♥ Favorited' : '♡ Favorite Album';
+    });
+    albumDetail.querySelectorAll('.album-track-rating').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      const track = albumTracks.find(item => String(item.id) === String(button.dataset.trackRating));
+      if (!track) return;
+      track.rating = event.shiftKey ? 0 : ((Math.max(0, Number(track.rating) || 0)) % 5) + 1;
+      dbPut(track);
+      scheduleRender(searchInput.value);
+    }));
     albumDetail.querySelector('.album-detail-delete').addEventListener('click', async () => {
       if (!confirm('Remove the entire album "' + albumName + '" by ' + artistName + ' from your Sleeve library? The original files on disk will not be deleted.')) return;
       const ids = albumTracks.map(track => track.id);
@@ -941,7 +1093,7 @@
         scheduleRender(searchInput.value);
       }));
       row.addEventListener('click', event => {
-        if (event.target.closest('.album-track-more, .metadata-link')) return;
+        if (event.target.closest('.album-track-more, .metadata-link, .album-track-rating')) return;
         const id = Number(row.dataset.trackId);
         if (handleTrackSelectionClick(id, event, row)) return;
         activeQueueIds = albumTracks.map(track => track.id);
