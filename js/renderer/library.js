@@ -178,10 +178,10 @@
       const tracks = playlist.filter(t => t.kind !== 'video'
         && (t.artist || 'Unknown Artist') === artistName
         && (t.album || 'Unknown Album') === albumName);
-      const sorted = tracks.sort((a, b) => settings.albumTrackOrder
+      const sorted = tracks.sort((a, b) => getAlbumDiscNumber(a) - getAlbumDiscNumber(b) || (settings.albumTrackOrder
         ? (a.trackNum || Number.MAX_SAFE_INTEGER) - (b.trackNum || Number.MAX_SAFE_INTEGER) || a.title.localeCompare(b.title)
-        : playlist.indexOf(a) - playlist.indexOf(b));
-      return sorted.map(t => ({ id: t.id, title: t.title, trackNum: t.trackNum || null }));
+        : playlist.indexOf(a) - playlist.indexOf(b)));
+      return sorted.map(t => ({ id: t.id, title: t.title, trackNum: t.trackNum || null, discNum: getAlbumDiscNumber(t) }));
     },
     playAlbumTrack: (artistName, albumName, trackId, autoplay = true) => {
       currentView = { type: 'album', artist: artistName, album: albumName };
