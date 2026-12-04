@@ -825,7 +825,7 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
       if (String(url).includes('api.listenbrainz.org/1/lb-radio/artist/')) {
         return {
           ok: true, status: 200, json: async () => ({
-            [artistId]: [],
+            [artistId]: [{ recording_name: 'Seed Artist Song', release_name: 'Seed Artist Album', total_listen_count: 50 }],
             [similarId]: [{ similar_artist_name: 'Related Test Artist', recording_name: 'Related Test Song', release_name: 'Related Test Album', total_listen_count: 42 }]
           })
         };
@@ -839,8 +839,8 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
   assert.equal(result.beginDate, '1998');
   assert.equal(result.biography, 'A short verified biography.');
   assert.equal(result.similarArtists[0].name, 'Related Test Artist');
-  assert.equal(result.radioTracks[0].title, 'Related Test Song');
-  assert.equal(result.radioTracks[0].artist, 'Related Test Artist');
+  assert.ok(result.radioTracks.some(track => track.title === 'Seed Artist Song' && track.artist === 'Profile Test Artist'));
+  assert.ok(result.radioTracks.some(track => track.title === 'Related Test Song' && track.artist === 'Related Test Artist'));
   assert.match(result.radioTracks[0].spotifyTrackUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyAlbumUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyArtistUrl, /^https:\/\/open\.spotify\.com\/search\//);
