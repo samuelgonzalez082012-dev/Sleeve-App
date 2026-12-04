@@ -854,8 +854,8 @@
   function getAlbumDiscNumber(track){
     const tagged = Number(track && track.discNum);
     if (Number.isSafeInteger(tagged) && tagged > 0) return tagged;
-    const source = [track && track.sourcePath, track && track.title].filter(Boolean).join(' ');
-    const match = source.match(/(?:^|[\\/_\\s.()[\\]-])(?:cd|disc|disk)[\\s._-]*0*(\\d+)(?=$|[\\/_\\s.()[\\]-])/i);
+    const source = [track && track.sourcePath, track && track.title].filter(Boolean).join(' ').replace(/[\\/]+/g, ' ');
+    const match = source.match(/(?:^|[\s._()-])(?:cd|disc|disk)[\s._-]*0*(\d+)(?=$|[\s._()-])/i);
     return match ? Math.max(1, Number(match[1]) || 1) : 1;
   }
 
