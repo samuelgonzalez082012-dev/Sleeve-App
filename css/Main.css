@@ -3384,3 +3384,25 @@ button.artist-radio-page-row:hover,.artist-radio-page-row.is-playing{background:
 .artist-profile .artist-radio-profile-card-action{display:grid;width:38px;height:38px;flex-shrink:0;place-items:center;border:1px solid rgba(255,255,255,.45);border-radius:50%;background:rgba(255,255,255,.13);font-size:13px;}
 .artist-profile .artist-radio-profile-card:hover{border-color:var(--accent,var(--accent-blue-bright));filter:brightness(1.08);}
 @media(max-width:680px){.artist-profile .artist-radio-profile-card{min-height:78px;margin:11px 0 15px;padding:13px 15px;}.artist-profile .artist-radio-profile-card-action{width:34px;height:34px;}}
+
+
+/* Use the same compact card layout for Artist Radio on artist profiles. */
+.artist-profile .artist-radio-profile-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(178px,220px));
+  gap:14px;
+  margin:14px 0 18px;
+}
+.artist-profile .artist-radio-profile-home-card{width:100%;min-width:0;}
+@media(max-width:680px){
+  .artist-profile .artist-radio-profile-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:9px;
+  }
+  .artist-profile .artist-radio-profile-home-card{padding:7px;}
+  .artist-profile .artist-radio-profile-home-card .artist-radio-card-art{
+    min-height:125px;
+    padding:10px;
+  }
+  .artist-profile .artist-radio-profile-home-card .artist-radio-card-art strong{font-size:16px;}
+}
