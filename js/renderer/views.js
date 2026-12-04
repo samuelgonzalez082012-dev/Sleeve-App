@@ -1556,22 +1556,21 @@ async function deleteAllDetectedDuplicateCopies(button) {
       const totalSeconds = localTracks.reduce((sum, track) => sum + Math.max(0, Number(track.duration) || 0), 0);
       const durationLabel = totalSeconds > 0 ? formatTime(totalSeconds) : '';
       page.innerHTML = `
-        <section class="artist-radio-card artist-radio-page-card" aria-label="${escapeHtml(currentView.artist)} Radio">
-          <div class="artist-radio-card-art artist-radio-page-card-art">
-            ${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="" loading="lazy" decoding="async">` : '<span class="artist-radio-art-monogram" aria-hidden="true">♪</span>'}
-            <span class="artist-radio-art-shade" aria-hidden="true"></span>
-            <span class="artist-radio-art-label">ARTIST RADIO</span>
-            <strong>${escapeHtml(currentView.artist)}</strong>
+        <header class="artist-radio-page-hero"${coverUrl ? ` style="--artist-radio-page-image:url('${escapeHtml(coverUrl)}')"` : ''}>
+          <div class="artist-radio-page-cover">${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">♫</span>'}</div>
+          <div class="artist-radio-page-heading">
+            <span class="artist-radio-eyebrow">SLEEVE PRESENTS · ARTIST RADIO</span>
+            <h2>${escapeHtml(currentView.artist)} Radio</h2>
+            <p>Your artist, similar artists from your library and fresh discoveries</p>
+            <span class="artist-radio-page-meta">${radioMix.length} songs · ${localTracks.length} in your library · ${discoveries.length} discoveries${durationLabel ? ' · ' + durationLabel : ''}</span>
           </div>
-          <div class="artist-radio-card-meta"><span>${localTracks.length} library tracks</span><span>${discoveries.length} discoveries</span></div>
-          <p class="artist-radio-card-similar">${radioMix.length} songs in your mix${durationLabel ? ' · ' + durationLabel : ''}</p>
-          <div class="artist-radio-page-toolbar">
-            <button class="artist-radio-primary artist-radio-page-play" type="button" data-radio-page-play ${localIds.length ? '' : 'disabled'}>▶ Play radio</button>
-            <button class="artist-radio-secondary" type="button" data-radio-page-shuffle ${localIds.length ? '' : 'disabled'}>⇄ Shuffle</button>
-            <button class="artist-radio-secondary" type="button" data-radio-page-refresh>↻ Refresh</button>
-            <span class="artist-radio-refresh-note">${profileData.generatedAt ? 'Updated ' + new Date(profileData.generatedAt).toLocaleDateString() : 'Building your daily mix'}</span>
-          </div>
-        </section>
+        </header>
+        <div class="artist-radio-page-toolbar">
+          <button class="artist-radio-primary artist-radio-page-play" type="button" data-radio-page-play ${localIds.length ? '' : 'disabled'}>▶ Play library tracks</button>
+          <button class="artist-radio-secondary" type="button" data-radio-page-shuffle ${localIds.length ? '' : 'disabled'}>⇄ Shuffle</button>
+          <button class="artist-radio-secondary" type="button" data-radio-page-refresh>↻ Refresh</button>
+          <span class="artist-radio-refresh-note">${profileData.generatedAt ? 'Updated ' + new Date(profileData.generatedAt).toLocaleDateString() : 'Building your daily mix'}</span>
+        </div>
         <div class="artist-radio-page-list-wrap">
           <div class="artist-radio-page-list-head"><span>#</span><span>Title</span><span>Album</span><span>Source</span><span>Length / Links</span></div>
           <div class="artist-radio-page-list">
