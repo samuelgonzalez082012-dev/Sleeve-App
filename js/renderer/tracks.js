@@ -897,7 +897,7 @@
     const meta = [years[0] || '', genres[0] || '', `${albumTracks.length} track${albumTracks.length === 1 ? '' : 's'}`, totalDuration ? formatTime(totalDuration) : 'Runtime pending', `${albumPlayCount.toLocaleString()} plays`]
       .filter(Boolean).join('  •  ');
     const artInner = albumArtMarkup(art, albumName);
-    const spotifyBackdrop = spotifyPreset && art
+    const spotifyBackdrop = art && settings.dynamicArtworkBackground !== false
       ? `<div class="spotify-album-backdrop" aria-hidden="true">${art.kind === 'video'
         ? `<video src="${escapeHtml(art.url)}" muted loop autoplay playsinline></video>`
         : `<img src="${escapeHtml(art.url)}" alt="">`}</div>`
@@ -939,7 +939,7 @@
       return heading + rows;
     }).join('');
     albumDetail.innerHTML = `
-      <section class="album-detail-hero${spotifyPreset ? ' spotify-album-hero' : ''}">
+      <section class="album-detail-hero${spotifyPreset ? ' spotify-album-hero' : ''}${art && settings.dynamicArtworkBackground !== false ? ' album-has-backdrop' : ''}">
         ${spotifyBackdrop}
         <div class="album-detail-art-wrap">
           <button class="album-detail-art" type="button" title="Set album thumbnail">${artInner}</button>
