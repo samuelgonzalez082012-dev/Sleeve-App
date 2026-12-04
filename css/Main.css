@@ -3131,3 +3131,46 @@ body.reduce-motion .album-disc-graphic{animation:none}
   .album-detail-art-wrap .album-detail-art { max-width: 260px; justify-self: center; }
   .album-art-tools { display: grid; grid-template-columns: 1fr; }
 }
+
+
+/* Keep playlist detail rows on their own 10-column grid.
+   This must follow the generic album-track grid above. */
+.playlist-track-header,
+.playlist-track-row {
+  grid-template-columns: 24px 38px 36px minmax(0,1.4fr) minmax(90px,1fr) minmax(90px,1fr) 60px 130px 56px 24px;
+  gap: 14px;
+}
+.playlist-track-row .album-track-title {
+  min-width: 0;
+  justify-self: stretch;
+  text-align: left;
+}
+.album-disc-graphic {
+  background: repeating-radial-gradient(circle at center,
+    var(--bg-elevated-2) 0 1px,
+    var(--bg) 2px 4px,
+    var(--bg-card) 5px 6px);
+  border-color: var(--line-bright);
+  box-shadow: 0 3px 9px rgba(0,0,0,.24);
+}
+.album-disc-graphic::before {
+  background: var(--bg-elevated-2);
+  border: 2px solid var(--line-bright);
+}
+.album-disc-graphic::after { background: var(--bg); }
+@media (max-width: 950px) {
+  .playlist-track-header,
+  .playlist-track-row {
+    grid-template-columns: 22px 32px 30px minmax(0,1fr) 56px 24px;
+    gap: 8px;
+  }
+  .playlist-track-header span:nth-child(5),
+  .playlist-track-header span:nth-child(6),
+  .playlist-track-header span:nth-child(7),
+  .playlist-track-header span:nth-child(8) { display: none; }
+  .playlist-track-row .album-track-artist,
+  .playlist-track-row .album-track-album,
+  .playlist-track-row .album-track-year,
+  .playlist-track-row .album-track-genre { display: none; }
+  .playlist-track-cover { width: 32px; height: 32px; }
+}
