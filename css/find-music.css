@@ -403,3 +403,14 @@ body.find-music-open { overflow: hidden; }
 .fm-taste-spotify-link{border-color:rgba(30,215,96,.24)}
 .fm-taste-discovery-results[hidden]{display:none!important}
 @media(max-width:620px){.fm-taste-discovery-actions{align-items:stretch;flex-direction:column}.fm-taste-discovery-actions button{width:100%}.fm-taste-artist-card{align-items:flex-start;flex-direction:column}.fm-taste-artist-actions{justify-content:flex-start;width:100%}.fm-taste-artist-open{white-space:normal}}
+
+
+/* Core Find Music surfaces follow Sleeve's active theme and custom palette. */
+.find-music-overlay{--fm-border:var(--line-bright);--fm-muted:var(--text-dim);--fm-text:var(--text);--fm-card:var(--bg-card);--fm-surface:var(--bg-elevated);--fm-field:var(--bg-sidebar);}
+.find-music-panel{background:var(--bg-elevated)!important;color:var(--text)!important;border-color:var(--line-bright)!important;box-shadow:var(--shadow-lift)!important}
+.find-music-header{background:var(--bg-card)!important;border-bottom-color:var(--line)!important}
+.find-music-kicker,.find-music-header p,.find-music-card p{color:var(--text-dim)!important}
+.find-music-card{background:var(--bg-card)!important;border-color:var(--line-bright)!important}
+.find-music-card label{color:var(--text)!important}
+.find-music-panel input,.find-music-panel select{background:var(--bg-sidebar)!important;color:var(--text)!important;border-color:var(--line-bright)!important}
+.find-music-panel input::placeholder{color:var(--text-dimmer)!important}

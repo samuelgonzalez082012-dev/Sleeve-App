@@ -25,7 +25,7 @@
     pattern: false,
     nowPlayingThumb: false,
     dynamicArtworkBackground: true,
-    visualizerStyle: 'off',
+    visualizerStyle: 'spectrum',
     lyricsVisualizerBackground: false,
     visualizerColor: '#72c8ff',
     visualizerSensitivity: 1.25,
@@ -47,10 +47,10 @@
     autoplayNext: true,
     reduceMotion: false,
     videoSize: 'standard',
-    detailedAlbumView: false,
-    detailedPlaylistView: false,
+    detailedAlbumView: true,
+    detailedPlaylistView: true,
     albumTrackOrder: true,
-    albumArtAsTrackThumb: false,
+    albumArtAsTrackThumb: true,
     thumbRadius: 10,
     previewRadius: 10,
     uiScale: 100,
@@ -729,7 +729,9 @@
   const topPageNavItems = [
     document.getElementById('navHome'),
     document.getElementById('navArtists'),
-    document.getElementById('navBrowse')
+    document.getElementById('navBrowse'),
+    document.getElementById('navStats'),
+    document.getElementById('navHistory')
   ];
   const spotifyLibrarySidebar = document.querySelector('.sidebar');
   document.querySelectorAll('.spotify-library-filter').forEach(button => {
@@ -952,8 +954,11 @@
   });
 
   function openDrawer(){
+    const mainContent = document.querySelector('.main-content');
+    if (mainContent && customizeDrawer.parentElement !== mainContent) mainContent.appendChild(customizeDrawer);
+    document.body.classList.add('settings-page-active');
     customizeDrawer.classList.add('open');
-    drawerOverlay.classList.add('open');
+    drawerOverlay.classList.remove('open');
     navCustomize.classList.add('active');
 
     createAudioOutputControls();
@@ -975,10 +980,11 @@
   function closeDrawer(){
     customizeDrawer.classList.remove('open');
     drawerOverlay.classList.remove('open');
+    document.body.classList.remove('settings-page-active');
     navCustomize.classList.remove('active');
   }
   navCustomize.addEventListener('click', () => {
-    if (customizeDrawer.classList.contains('open')) closeDrawer(); else openDrawer();
+    if (document.body.classList.contains('settings-page-active')) closeDrawer(); else openDrawer();
   });
   drawerClose.addEventListener('click', closeDrawer);
   drawerOverlay.addEventListener('click', closeDrawer);

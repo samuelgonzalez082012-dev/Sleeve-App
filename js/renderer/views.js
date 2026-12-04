@@ -2534,6 +2534,9 @@ console.log("SLEEVE RENDERER LOADED");
   document.getElementById('statisticsDrilldownClose')?.addEventListener('click',()=>{document.getElementById('statisticsDrilldown').hidden=true;});
   document.getElementById('navHome')?.addEventListener('click',closeStatisticsPage);
   document.querySelectorAll('.nav-item:not(#navStats)').forEach(btn=>btn.addEventListener('click',()=>{if(document.body.classList.contains('statistics-page-active'))closeStatisticsPage();}));
+  document.addEventListener('click', event => {
+    if (event.target.closest('#musicPlaylistList, #videoPlaylistList, #spotifyAlbumList, #trackListSidebar')) closeStatisticsPage();
+  }, true);
   document.getElementById('statisticsPage')?.addEventListener('click',event=>{
     const rangeBtn=event.target.closest('[data-stat-range]');
     if(rangeBtn){range=rangeBtn.dataset.statRange;renderStatisticsPage();return;}
@@ -2711,6 +2714,9 @@ console.log("SLEEVE RENDERER LOADED");
   document.getElementById('historyClose')?.addEventListener('click',closeListeningHistoryPage);
   document.getElementById('navHome')?.addEventListener('click',closeListeningHistoryPage);
   document.querySelectorAll('.nav-item:not(#navHistory)').forEach(button=>button.addEventListener('click',()=>{if(document.body.classList.contains('listening-history-page-active'))closeListeningHistoryPage();}));
+  document.addEventListener('click', event => {
+    if (event.target.closest('#musicPlaylistList, #videoPlaylistList, #spotifyAlbumList, #trackListSidebar')) closeListeningHistoryPage();
+  }, true);
   document.getElementById('historySearch')?.addEventListener('input',event=>{historySearch=event.target.value||'';renderListeningHistoryPage();const input=document.getElementById('historySearch');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}});
   document.getElementById('listeningHistoryPage')?.addEventListener('click',event=>{
     const rangeButton=event.target.closest('[data-history-range]');

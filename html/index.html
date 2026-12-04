@@ -134,7 +134,7 @@
         <section class="statistics-page" id="statisticsPage" aria-labelledby="statisticsTitle" hidden>
           <div class="statistics-page-head">
             <div><div class="statistics-eyebrow">YOUR LISTENING, DECODED</div><h2 id="statisticsTitle">Listening statistics</h2><p>Explore the patterns, discoveries and little surprises hidden in your music library.</p></div>
-            <button class="statistics-close" id="statisticsClose" type="button">Back to your shelf</button>
+            <button class="statistics-close" id="statisticsClose" type="button">Home</button>
           </div>
           <div class="statistics-toolbar">
             <div class="statistics-range" role="group" aria-label="Statistics date range">
@@ -148,7 +148,7 @@
         <section class="listening-history-page" id="listeningHistoryPage" aria-labelledby="listeningHistoryTitle" hidden>
           <div class="statistics-page-head">
             <div><div class="statistics-eyebrow">YOUR MUSIC, RECENTLY PLAYED</div><h2 id="listeningHistoryTitle">Listening History</h2><p>Pick up where you left off, revisit a session, or find a track you remember.</p></div>
-            <button class="statistics-close" id="historyClose" type="button">Back to your shelf</button>
+            <button class="statistics-close" id="historyClose" type="button">Home</button>
           </div>
           <div class="history-toolbar">
             <label class="history-search"><span class="sr-only">Search listening history</span><input id="historySearch" type="search" placeholder="Search tracks, artists, albums or playlists…" autocomplete="off"></label>
@@ -408,7 +408,7 @@
     </div>
   </div>
 
-  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <div class="drawer-overlay" id="drawerOverlay" aria-hidden="true"></div>
   <aside class="drawer" id="customizeDrawer">
     <div class="drawer-header">
       <h3>Settings</h3>
@@ -682,7 +682,7 @@
       </div>
 
       <div class="drawer-section visualizer-settings-section">
-        <div class="drawer-section-title">Audio visualizers</div>
+        <div class="drawer-section-title">Audio visualizers <small class="recommended-setting">Recommended</small></div>
         <label class="visualizer-setting-label" for="visualizerStyleSelect">Visualizer style</label>
         <select class="audio-output-select" id="visualizerStyleSelect">
           <option value="off">Off</option>
@@ -782,19 +782,19 @@
           <label class="switch"><input type="checkbox" id="toggleReduceMotion"><span class="switch-track"></span></label>
         </div>
         <div class="drawer-toggle-row">
-          <span>Detailed album page</span>
+          <span>Detailed album page <small class="recommended-setting">Recommended</small></span>
           <label class="switch"><input type="checkbox" id="toggleDetailedAlbum"><span class="switch-track"></span></label>
         </div>
         <div class="drawer-toggle-row">
-          <span>Detailed playlist page</span>
+          <span>Detailed playlist page <small class="recommended-setting">Recommended</small></span>
           <label class="switch"><input type="checkbox" id="toggleDetailedPlaylist"><span class="switch-track"></span></label>
         </div>
         <div class="drawer-toggle-row">
-          <span>Order album tracks by #</span>
+          <span>Order album tracks by # <small class="recommended-setting">Recommended</small></span>
           <label class="switch"><input type="checkbox" id="toggleAlbumTrackOrder" checked><span class="switch-track"></span></label>
         </div>
         <div class="drawer-toggle-row">
-          <span>Use album art as track thumbnail</span>
+          <span>Use album art as track thumbnail <small class="recommended-setting">Recommended</small></span>
           <label class="switch"><input type="checkbox" id="toggleAlbumArtThumb"><span class="switch-track"></span></label>
         </div>
       </div>
@@ -826,7 +826,7 @@
       <div class="drawer-section">
         <div class="drawer-section-title">Navigation</div>
         <div class="drawer-toggle-row">
-          <span>Show Home, Artists and Browse at the top</span>
+          <span>Show Home, Artists, Browse, Statistics and Listening History at the top</span>
           <label class="switch"><input type="checkbox" id="toggleTopPageNavigation"><span class="switch-track"></span></label>
         </div>
       </div>
