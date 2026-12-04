@@ -759,6 +759,7 @@ async function getArtistProfile(payload, options = {}) {
         radioTracks.push({
           title,
           artist: recordingArtist,
+          album: String(recording && recording.release_name || ''),
           listenCount: Math.max(0, Number(recording && recording.total_listen_count) || 0),
           spotifyTrackUrl: `https://open.spotify.com/search/${trackQuery}`,
           spotifyAlbumUrl: `https://open.spotify.com/search/${albumQuery}`,
