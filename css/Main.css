@@ -3270,3 +3270,57 @@ button.artist-radio-page-row:hover,.artist-radio-page-row.is-playing{background:
 .artist-radio-page-empty{padding:26px 12px;color:var(--text-dim);font-size:12px;text-align:center;}
 @media(max-width:760px){.artist-radio-page-hero{min-height:160px;gap:12px;padding:14px 14px;}.artist-radio-page-cover{width:clamp(92px,22vw,124px);}.artist-radio-page-heading h2{font-size:clamp(28px,7vw,42px);}.artist-radio-page-list-head,.artist-radio-page-row{grid-template-columns:24px minmax(140px,2fr) minmax(75px,1fr) 78px;gap:7px;padding-left:7px;padding-right:7px;}.artist-radio-page-list-head span:nth-child(4),.artist-radio-page-row .artist-radio-page-source{display:none;}.artist-radio-page-links button{padding:4px;font-size:8px;}.artist-radio-page-thumb{width:36px;height:36px;}}
 @media(max-width:480px){.artist-radio-page-hero{align-items:flex-start;flex-direction:row;gap:10px;min-height:0;padding:12px;}.artist-radio-page-cover{width:88px;}.artist-radio-page-list-head,.artist-radio-page-row{grid-template-columns:20px minmax(120px,1fr) 66px;}.artist-radio-page-list-head span:nth-child(3),.artist-radio-page-row .artist-radio-page-album{display:none;}.artist-radio-page-row .artist-radio-page-links{grid-column:3;}.artist-radio-page-toolbar{gap:7px;}.artist-radio-page-toolbar .artist-radio-refresh-note{flex-basis:100%;}}
+
+
+/* Compact Artist Radio on artist profile pages */
+.artist-profile-page .artist-radio-feature,
+.artist-page .artist-radio-feature{
+  margin-bottom:12px;
+  border-radius:12px;
+}
+.artist-profile-page .artist-radio-feature-art,
+.artist-page .artist-radio-feature-art{
+  min-height:128px;
+  padding:14px 18px;
+}
+.artist-profile-page .artist-radio-feature-art h3,
+.artist-page .artist-radio-feature-art h3{
+  margin:4px 0;
+  font-size:clamp(24px,3vw,34px);
+}
+.artist-profile-page .artist-radio-feature-art p,
+.artist-page .artist-radio-feature-art p{
+  max-width:520px;
+  font-size:11px;
+}
+.artist-profile-page .artist-radio-feature-body,
+.artist-page .artist-radio-feature-body{
+  padding:10px 14px 9px;
+}
+.artist-profile-page .artist-radio-feature-actions,
+.artist-page .artist-radio-feature-actions{
+  gap:7px;
+  margin-bottom:10px;
+}
+.artist-profile-page .artist-radio-secondary,
+.artist-page .artist-radio-secondary,
+.artist-profile-page .artist-radio-primary,
+.artist-page .artist-radio-primary{
+  min-height:30px;
+  padding:0 11px;
+  font-size:10px;
+}
+.artist-profile-page .artist-radio-mixed-row,
+.artist-page .artist-radio-mixed-row{
+  gap:9px;
+  padding:5px 0;
+}
+.artist-profile-page .artist-radio-mixed-art,
+.artist-page .artist-radio-mixed-art{
+  width:32px;
+  height:32px;
+}
+.artist-profile-page .artist-radio-mixed-meta strong,
+.artist-page .artist-radio-mixed-meta strong{font-size:10px;}
+.artist-profile-page .artist-radio-mixed-meta small,
+.artist-page .artist-radio-mixed-meta small{font-size:8px;}
