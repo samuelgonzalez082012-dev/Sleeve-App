@@ -675,7 +675,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
         const radioArtists = getArtists().map(artist => ({
           ...artist,
           totalPlays: artist.tracks.reduce((sum, track) => sum + Math.max(0, Number(track.playCount) || 0), 0)
-        })).sort((a, b) => b.totalPlays - a.totalPlays || b.tracks.length - a.tracks.length || a.name.localeCompare(b.name)).slice(0, 8);
+        })).sort((a, b) => b.totalPlays - a.totalPlays || b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
         artistRadioHome.hidden = radioArtists.length === 0;
         radioArtists.forEach(artist => {
           const thumb = artistThumbs.get(artist.name);
