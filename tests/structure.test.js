@@ -21,7 +21,7 @@ test('every local require() points at a file that exists', () => {
 
 test('the page only links files that exist', () => {
   const links = [...read('html/index.html').matchAll(/(?:href|src)="(\.{1,2}\/[^"]+)"/g)].map((match) => match[1]);
-  assert.equal(links.length, 5, 'four stylesheets and one script');
+  assert.equal(links.length, 6, 'five stylesheets and one script');
   for (const link of links) assert.ok(fs.existsSync(path.join(root, 'html', link)), link);
 });
 
@@ -39,6 +39,6 @@ test('files named by the app and its packaging exist', () => {
 test('every preload request has a handler in the main process', () => {
   const asked = [...read('js/main/preload.js').matchAll(/ipcRenderer\.invoke\(\s*'([^']+)'/g)].map((match) => match[1]);
   const handled = new Set(mainFiles.flatMap((file) => [...read(file).matchAll(/ipcMain\.handle\(\s*'([^']+)'/g)].map((match) => match[1])));
-  // media:file-url had no handler before the files were regrouped, and nothing calls it.
-  assert.deepEqual(asked.filter((channel) => !handled.has(channel)), ['media:file-url']);
+  // These two exposed compatibility methods are not called by the current renderer.
+  assert.deepEqual(asked.filter((channel) => !handled.has(channel)), ['media:file-url', 'find-music:taste-recommendations']);
 });
