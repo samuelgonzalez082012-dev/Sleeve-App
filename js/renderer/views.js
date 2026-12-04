@@ -995,15 +995,28 @@ async function deleteAllDetectedDuplicateCopies(button) {
         ? window.SleeveTasteAnalysis.buildArtistRadioMix(playlist, currentView.artist, profileData.similarArtists, profileData.radioTracks, { limit: 12 })
         : profileTracks.filter(track => track.kind !== 'video').slice(0, 12).map(track => ({ kind: 'owned', source: 'artist', track }));
       const radioQueueIds = radioMix.filter(item => item.kind === 'owned').map(item => item.track.id);
+      const profileRadioLeadTrack = profileTracks.slice()
+        .sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0))[0];
+      const profileRadioCover = profileThumb && profileThumb.url
+        ? profileThumb.url
+        : (profileRadioLeadTrack && profileRadioLeadTrack.thumbUrl ? profileRadioLeadTrack.thumbUrl : '');
+      const profileRadioSimilar = Array.isArray(profileData.similarArtists)
+        ? profileData.similarArtists.slice(0, 2).map(item => item.name).filter(Boolean).join(' · ')
+        : '';
       const profileRadioMarkup = `
-        <button class="artist-radio-profile-card" type="button" data-radio-open-page${profileThumb && profileThumb.url ? ` style="--artist-radio-image:url('${escapeHtml(profileThumb.url)}')"` : ''} aria-label="Open ${escapeHtml(currentView.artist)} Radio">
-          <span class="artist-radio-profile-card-copy">
-            <span class="artist-radio-profile-card-eyebrow">SLEEVE RADIO</span>
-            <strong>${escapeHtml(currentView.artist)} Radio</strong>
-            <small>Your music, similar artists and new discoveries</small>
-          </span>
-          <span class="artist-radio-profile-card-action" aria-hidden="true">▶</span>
-        </button>`
+        <div class="artist-radio-profile-grid">
+          <article class="artist-radio-card artist-radio-profile-home-card">
+            <button class="artist-radio-card-art" type="button" data-radio-open-page aria-label="Open ${escapeHtml(currentView.artist)} Radio">
+              ${profileRadioCover ? `<img src="${escapeHtml(profileRadioCover)}" alt="" loading="lazy" decoding="async">` : '<span class="artist-radio-art-monogram" aria-hidden="true">♪</span>'}
+              <span class="artist-radio-art-shade" aria-hidden="true"></span>
+              <span class="artist-radio-art-label">ARTIST RADIO</span>
+              <strong>${escapeHtml(currentView.artist)}</strong>
+            </button>
+            <div class="artist-radio-card-meta"><span>${profileTracks.length} library tracks</span><span>${profilePlays.toLocaleString()} plays</span></div>
+            <p class="artist-radio-card-similar">${escapeHtml(profileRadioSimilar || 'Your artist mix · refreshed daily')}</p>
+            <button class="artist-radio-card-play" type="button" data-radio-play>▶ <span>Play radio</span></button>
+          </article>
+        </div>`
       const profileBackdrop = profileThumb && profileThumb.url
         ? `<img class="artist-profile-backdrop-image" src="${escapeHtml(profileThumb.url)}" alt="" loading="lazy" decoding="async">`
         : '';
