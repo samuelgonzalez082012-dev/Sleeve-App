@@ -1945,7 +1945,7 @@ body.preset-spotify .album-disc-actions button{background:#282828;border-color:r
 body.preset-spotify .album-disc-actions button:hover{background:#383838;border-color:#1ed760}
 @media(max-width:760px){
  body.preset-spotify .spotify-album-tracks .album-track-header,
- body.preset-spotify .spotify-album-tracks .album-track-row{grid-template-columns:22px minmax(0,1fr) 22px;gap:8px}
+ body.preset-spotify .spotify-album-tracks .album-track-row{grid-template-columns:22px minmax(0,1fr) 58px 22px;gap:8px}
  body.preset-spotify .spotify-album-tracks .album-track-header span:nth-child(6),
  body.preset-spotify .spotify-album-tracks .album-track-header span:nth-child(7),
  body.preset-spotify .spotify-album-tracks .album-track-row .album-track-rating,
