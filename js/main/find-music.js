@@ -726,6 +726,10 @@ async function getArtistProfile(payload, options = {}) {
       'ListenBrainz',
       options
     );
+    if (radioResponse && typeof radioResponse === 'object' && radioResponse.error) {
+      radioError = String(radioResponse.error.message || radioResponse.error || 'ListenBrainz could not generate this artist radio.');
+      radioResponse = null;
+    }
     if (radioResponse && typeof radioResponse === 'object') {
       similarArtists = Object.entries(radioResponse)
         .filter(([id, recordings]) => id !== artistId && Array.isArray(recordings) && recordings.length)
@@ -817,6 +821,9 @@ async function getArtistProfile(payload, options = {}) {
           spotifyArtistUrl: `https://open.spotify.com/search/${encodeURIComponent(recordingArtist)}`
         });
       });
+      if (!radioTracks.length) {
+        radioMetadataError = 'ListenBrainz returned recording IDs, but MusicBrainz could not resolve their song details.';
+      }
     } catch (error) {
       radioMetadataError = String(error && error.message || 'Could not resolve recommended recording details from MusicBrainz.');
     }
