@@ -742,30 +742,81 @@ async function getArtistProfile(payload, options = {}) {
     // Similar-artist recommendations are optional; never fail the core profile.
   }
 
+  // ListenBrainz Artist Radio returns recording MBIDs, not display-ready titles.
+  // Resolve the returned IDs in one MusicBrainz search request instead of
+  // assuming recording_name/title fields that the Artist Radio API does not send.
   const radioTrackKeys = new Set();
   const radioTracks = [];
-  if (radioResponse && typeof radioResponse === 'object') {
+  const radioRecordingSeeds = [];
+  const radioArtistNames = new Map();
+  let radioMetadataError = '';
+  if (radioResponse && typeof radioResponse === 'object' && !Array.isArray(radioResponse) && !radioResponse.error) {
     Object.entries(radioResponse).filter(([, recordings]) => Array.isArray(recordings))
       .forEach(([recordingArtistId, recordings]) => recordings.forEach(recording => {
-        const title = String(recording && (recording.recording_name || recording.title) || '').trim();
-        const recordingArtist = recordingArtistId === artistId
+        const recordingMbid = String(recording && recording.recording_mbid || '').trim().toLowerCase();
+        if (!MUSICBRAINZ_ARTIST_ID_RE.test(recordingArtistId) || !MUSICBRAINZ_ARTIST_ID_RE.test(recordingMbid)) return;
+        const suggestedArtistName = recordingArtistId === artistId
           ? String(artist.name || '').trim()
-          : String(recording && (recording.similar_artist_name || recording.artist_name) || '').trim();
+          : String(recording && recording.similar_artist_name || '').trim();
+        if (suggestedArtistName && recordingArtistId !== artistId) {
+          radioArtistNames.set(recordingArtistId, suggestedArtistName);
+        }
+        radioRecordingSeeds.push({
+          recordingMbid,
+          recordingArtistId,
+          suggestedArtistName,
+          listenCount: Math.max(0, Number(recording && recording.total_listen_count) || 0)
+        });
+      }));
+  }
+
+  const recordingMbids = [...new Set(radioRecordingSeeds.map(item => item.recordingMbid))].slice(0, 60);
+  if (recordingMbids.length) {
+    try {
+      // MusicBrainz supports searching by multiple recording IDs in one Lucene
+      // query (rid), which keeps this lookup within its public API rate limits.
+      const params = new URLSearchParams({
+        query: `rid:(${recordingMbids.join(' OR ')})`,
+        fmt: 'json',
+        limit: '100',
+        inc: 'releases+artist-credits'
+      });
+      const metadata = await requestMusicBrainzJson(`${MUSICBRAINZ_URL}?${params.toString()}`, options);
+      const recordingsById = new Map(
+        (Array.isArray(metadata && metadata.recordings) ? metadata.recordings : [])
+          .filter(recording => recording && MUSICBRAINZ_ARTIST_ID_RE.test(String(recording.id || '')))
+          .map(recording => [String(recording.id).toLowerCase(), recording])
+      );
+
+      radioRecordingSeeds.forEach(seed => {
+        const recording = recordingsById.get(seed.recordingMbid);
+        if (!recording) return;
+        const title = String(recording.title || '').trim();
+        const artistCredit = artistCreditName(recording['artist-credit']);
+        const recordingArtist = artistCredit || seed.suggestedArtistName
+          || radioArtistNames.get(seed.recordingArtistId)
+          || (seed.recordingArtistId === artistId ? String(artist.name || '').trim() : '');
         const key = (title + '|' + recordingArtist).toLocaleLowerCase();
         if (!title || !recordingArtist || radioTrackKeys.has(key)) return;
         radioTrackKeys.add(key);
+        const releases = Array.isArray(recording.releases) ? recording.releases : [];
+        const album = String(releases[0] && releases[0].title || '').trim();
         const trackQuery = encodeURIComponent(title + ' ' + recordingArtist);
-        const albumQuery = encodeURIComponent((recording && recording.release_name || title) + ' ' + recordingArtist);
+        const albumQuery = encodeURIComponent((album || title) + ' ' + recordingArtist);
         radioTracks.push({
+          recordingMbid: seed.recordingMbid,
           title,
           artist: recordingArtist,
-          album: String(recording && recording.release_name || ''),
-          listenCount: Math.max(0, Number(recording && recording.total_listen_count) || 0),
+          album,
+          listenCount: seed.listenCount,
           spotifyTrackUrl: `https://open.spotify.com/search/${trackQuery}`,
           spotifyAlbumUrl: `https://open.spotify.com/search/${albumQuery}`,
           spotifyArtistUrl: `https://open.spotify.com/search/${encodeURIComponent(recordingArtist)}`
         });
-      }));
+      });
+    } catch (error) {
+      radioMetadataError = String(error && error.message || 'Could not resolve recommended recording details from MusicBrainz.');
+    }
   }
 
   const profile = {
@@ -783,6 +834,7 @@ async function getArtistProfile(payload, options = {}) {
     musicBrainzUrl: `https://musicbrainz.org/artist/${encodeURIComponent(artistId)}`,
     similarArtists,
     radioTracks: radioTracks.slice(0, 40),
+    radioMetadataError,
     generatedAt: Date.now()
   };
   return artistProfileCacheWrite(artistId, profile);
