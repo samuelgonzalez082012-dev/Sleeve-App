@@ -3324,3 +3324,17 @@ button.artist-radio-page-row:hover,.artist-radio-page-row.is-playing{background:
 .artist-page .artist-radio-mixed-meta strong{font-size:10px;}
 .artist-profile-page .artist-radio-mixed-meta small,
 .artist-page .artist-radio-mixed-meta small{font-size:8px;}
+
+
+/* Compact Artist Radio inside the artist profile */
+.artist-profile .artist-radio-feature{margin-bottom:12px;border-radius:12px;}
+.artist-profile .artist-radio-feature-art{min-height:128px;padding:14px 18px;}
+.artist-profile .artist-radio-feature-art h3{margin:4px 0;font-size:clamp(24px,3vw,34px);}
+.artist-profile .artist-radio-feature-art p{max-width:520px;font-size:11px;}
+.artist-profile .artist-radio-feature-body{padding:10px 14px 9px;}
+.artist-profile .artist-radio-feature-actions{gap:7px;margin-bottom:10px;}
+.artist-profile .artist-radio-secondary,.artist-profile .artist-radio-primary{min-height:30px;padding:0 11px;font-size:10px;}
+.artist-profile .artist-radio-mixed-row{gap:9px;padding:5px 0;}
+.artist-profile .artist-radio-mixed-art{width:32px;height:32px;}
+.artist-profile .artist-radio-mixed-meta strong{font-size:10px;}
+.artist-profile .artist-radio-mixed-meta small{font-size:8px;}
