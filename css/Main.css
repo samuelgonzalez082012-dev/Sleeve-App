@@ -723,7 +723,7 @@
     transition: background 0.12s var(--ease);
   }
   .playlist-track-header, .playlist-track-row{
-    grid-template-columns: 24px 38px 36px 1.4fr 1fr 1fr 60px 130px 56px;
+    grid-template-columns: 24px 38px 36px minmax(0,1.4fr) minmax(90px,1fr) minmax(90px,1fr) 60px 130px 56px 24px;
   }
   .playlist-track-cover{
     width:36px; height:36px; display:flex; align-items:center; justify-content:center;
@@ -743,7 +743,8 @@
   .album-track-duration{ font-size:12.5px; color: var(--text-dim); text-align:right; font-variant-numeric: tabular-nums; }
   @media (max-width: 760px){
     .album-track-header, .album-track-row{ grid-template-columns: 30px 1fr 56px; }
-    .playlist-track-header, .playlist-track-row{ grid-template-columns: 22px 30px 30px 1fr 56px; }
+    .playlist-track-header, .playlist-track-row{ grid-template-columns: 22px 30px 30px minmax(0,1fr) 56px 24px; }
+    .playlist-track-header span:nth-child(5), .playlist-track-header span:nth-child(6), .playlist-track-header span:nth-child(7), .playlist-track-header span:nth-child(8){ display:none; }
     .playlist-track-cover{ width:30px; height:30px; }
     .album-track-artist, .album-track-album, .album-track-year, .album-track-genre{ display:none; }
     .album-detail-hero{ flex-direction:column; align-items:flex-start; }
