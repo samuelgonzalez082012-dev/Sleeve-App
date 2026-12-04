@@ -839,8 +839,8 @@ test('loads verified artist facts, similar artists, and Artist Radio discoveries
   assert.equal(result.beginDate, '1998');
   assert.equal(result.biography, 'A short verified biography.');
   assert.equal(result.similarArtists[0].name, 'Related Test Artist');
-  assert.ok(result.radioTracks.some(track => track.title === 'Seed Artist Song' && track.artist === 'Profile Test Artist'));
-  assert.ok(result.radioTracks.some(track => track.title === 'Related Test Song' && track.artist === 'Related Test Artist'));
+  assert.ok(result.radioTracks.some(track => track.title === 'Seed Artist Song' && track.artist === 'Profile Test Artist' && track.album === 'Seed Artist Album'));
+  assert.ok(result.radioTracks.some(track => track.title === 'Related Test Song' && track.artist === 'Related Test Artist' && track.album === 'Related Test Album'));
   assert.match(result.radioTracks[0].spotifyTrackUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyAlbumUrl, /^https:\/\/open\.spotify\.com\/search\//);
   assert.match(result.radioTracks[0].spotifyArtistUrl, /^https:\/\/open\.spotify\.com\/search\//);

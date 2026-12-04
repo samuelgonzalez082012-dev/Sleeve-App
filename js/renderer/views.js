@@ -423,6 +423,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
     let activePlaylist = currentView.type === 'playlist' ? playlists.find(p => p.id === currentView.id) : null;
     if (currentView.type === 'playlist' && !activePlaylist) currentView = { type: 'home' };
 
+    if (currentView.type === 'artistRadio' && !getArtists().some(artist => artist.name === currentView.artist)) {
+      currentView = { type: 'home' };
+    }
+    const isArtistRadio = currentView.type === 'artistRadio';
+    const radioArtist = isArtistRadio ? getArtists().find(artist => artist.name === currentView.artist) : null;
     const isArtists = currentView.type === 'artists';
     const isArtistAlbums = currentView.type === 'artistAlbums';
     const isAlbum = currentView.type === 'album';
@@ -495,7 +500,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
     }
 
     // Back-link (breadcrumb) above the grid for the nested artist/album/browse views.
-    if (isArtistAlbums){
+    if (isArtistRadio) {
+      viewBackBtn.style.display = 'inline-flex';
+      viewBackBtnLabel.textContent = currentView.artist;
+      viewBackBtn.onclick = () => { currentView = { type: 'artistAlbums', artist: currentView.artist }; scheduleRender(searchInput.value); };
+    } else if (isArtistAlbums){
       viewBackBtn.style.display = 'inline-flex';
       viewBackBtnLabel.textContent = 'All artists';
       viewBackBtn.onclick = () => { currentView = { type: 'artists' }; scheduleRender(searchInput.value); };
@@ -522,7 +531,9 @@ async function deleteAllDetectedDuplicateCopies(button) {
       browseSwitchGenre.classList.toggle('active', currentView.mode === 'genre');
     }
 
-    if (isArtists){
+    if (isArtistRadio) {
+      greeting.textContent = currentView.artist + ' Radio';
+    } else if (isArtists){
       greeting.textContent = 'Artists';
     } else if (isArtistAlbums){
       greeting.textContent = currentView.artist;
@@ -536,14 +547,15 @@ async function deleteAllDetectedDuplicateCopies(button) {
       greeting.textContent = activePlaylist ? activePlaylist.name : 'Your shelf';
     }
 
-    const hasAnyInView = isArtists ? artistsData.length > 0
+    const hasAnyInView = isArtistRadio ? !!radioArtist
+      : isArtists ? artistsData.length > 0
       : isArtistAlbums ? getArtists().some(artist => artist.name === currentView.artist)
       : isBrowse ? browseData.length > 0
       : (baseIndices.length > 0 || !!(activePlaylist && Array.isArray(activePlaylist.externalTracks) && activePlaylist.externalTracks.length));
 
     const useDetailedAlbum = isAlbum && settings.detailedAlbumView && baseIndices.length > 0;
     const useDetailedPlaylist = !!(activePlaylist && settings.detailedPlaylistView && baseIndices.length > 0);
-    const useDetailedPage = useDetailedAlbum || useDetailedPlaylist;
+    const useDetailedPage = useDetailedAlbum || useDetailedPlaylist || isArtistRadio;
 
     greeting.style.display = useDetailedPage ? 'none' : '';
     subhead.style.display = useDetailedPage ? 'none' : '';
@@ -551,7 +563,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
     emptyMain.style.display = useDetailedPage ? 'none' : (hasAnyInView ? 'none' : 'block');
     cardGrid.style.display = useDetailedPage ? 'none' : (hasAnyInView ? 'grid' : 'none');
 
-    if (isArtists){
+    if (isArtistRadio) {
+      const localCount = radioArtist ? radioArtist.tracks.filter(track => track.kind !== 'video').length : 0;
+      const recommendedCount = (getArtistProfileState(currentView.artist).profile?.radioTracks || []).length;
+      subhead.textContent = `${localCount + recommendedCount} songs · ${localCount} in your library · ${recommendedCount} discoveries`;
+    } else if (isArtists){
       subhead.textContent = artistsData.length
         ? `${artistsData.length} artist${artistsData.length === 1 ? '' : 's'} in your library`
         : 'Artist names are read automatically from your files\u2019 tags';
@@ -577,7 +593,10 @@ async function deleteAllDetectedDuplicateCopies(button) {
         : (activePlaylist ? 'This playlist is empty — use the + button on any track to add it here.' : 'Add audio or video files from your computer to start playing');
     }
 
-    if (isArtists){
+    if (isArtistRadio) {
+      emptyMain.querySelector('h3').textContent = 'Artist Radio unavailable';
+      emptyMain.querySelector('p').textContent = 'Add this artist’s music to your library to build a radio.';
+    } else if (isArtists){
       emptyMain.querySelector('h3').textContent = 'No artists found yet';
       emptyMain.querySelector('p').textContent = 'Add some music with artist tags — most MP3s already have them — and they\u2019ll show up here automatically.';
     } else if (isArtistAlbums){
@@ -595,7 +614,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
         ? 'Add tracks to this playlist using the + button that appears on any track in your library.'
         : 'Almost any audio or video file works — MP3, WAV, FLAC, AAC, M4A, OGG, MP4, WebM, MOV, and more. Everything you add is saved in this browser automatically.';
     }
-    emptyMain.querySelector('.add-btn').style.display = (activePlaylist || isArtistAlbums || isAlbum || isBrowse || isBrowseGroup) ? 'none' : 'inline-flex';
+    emptyMain.querySelector('.add-btn').style.display = (activePlaylist || isArtistRadio || isArtistAlbums || isAlbum || isBrowse || isBrowseGroup) ? 'none' : 'inline-flex';
 
     if (!skipSidebar) {
     trackListSidebar.innerHTML = '';
@@ -698,7 +717,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
             <p class="artist-radio-card-similar">${escapeHtml(similar || 'Your artist mix · refreshed daily')}</p>
             <button class="artist-radio-card-play" type="button" data-radio-play-artist>▶ <span>Play radio</span></button>`;
           card.querySelector('[data-radio-open-artist]').addEventListener('click', () => {
-            currentView = { type: 'artistAlbums', artist: artist.name };
+            currentView = { type: 'artistRadio', artist: artist.name };
             scheduleRender(searchInput.value);
           });
           card.querySelector('[data-radio-play-artist]').addEventListener('click', () => {
@@ -984,7 +1003,8 @@ async function deleteAllDetectedDuplicateCopies(button) {
           </div>
           <div class="artist-radio-feature-body">
             <div class="artist-radio-feature-actions">
-              <button class="artist-radio-primary" type="button" data-radio-play ${radioLocalTracks.length ? '' : 'disabled'}>▶ Play your library mix</button>
+              <button class="artist-radio-primary" type="button" data-radio-open-page>Open full radio ↗</button>
+              <button class="artist-radio-secondary" type="button" data-radio-play ${radioLocalTracks.length ? '' : 'disabled'}>▶ Play your library mix</button>
               <button class="artist-radio-secondary" type="button" data-radio-refresh>↻ Refresh radio</button>
               <span class="artist-radio-refresh-note">${profileData.generatedAt ? `Updated ${new Date(profileData.generatedAt).toLocaleDateString()}` : 'Recommendations load as Sleeve learns this artist'}</span>
             </div>
@@ -1092,6 +1112,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
         </section>
       `;
       profile.querySelector('.artist-profile-photo-btn').addEventListener('click', () => openArtistThumbPicker(currentView.artist));
+      const radioOpenPageButton = profile.querySelector('[data-radio-open-page]');
+      if (radioOpenPageButton) radioOpenPageButton.addEventListener('click', () => {
+        currentView = { type: 'artistRadio', artist: currentView.artist };
+        scheduleRender(searchInput.value);
+      });
       const radioPlayButton = profile.querySelector('[data-radio-play]');
       if (radioPlayButton) radioPlayButton.addEventListener('click', () => {
         const first = radioLocalTracks[0];
@@ -1494,6 +1519,96 @@ async function deleteAllDetectedDuplicateCopies(button) {
         scheduleRender(searchInput.value);
       });
       cardGrid.appendChild(relatedSections);
+    } else if (isArtistRadio) {
+      const profileState = getArtistProfileState(currentView.artist);
+      const profileData = profileState.profile || {};
+      const localTracks = (radioArtist ? radioArtist.tracks : []).filter(track => track.kind !== 'video')
+        .slice().sort((a, b) => (Number(b.playCount) || 0) - (Number(a.playCount) || 0)
+          || String(a.title || '').localeCompare(String(b.title || '')));
+      const discoveries = Array.isArray(profileData.radioTracks) ? profileData.radioTracks : [];
+      const artistThumb = artistThumbs.get(currentView.artist);
+      const leadTrack = localTracks[0];
+      const coverUrl = artistThumb && artistThumb.url ? artistThumb.url : (leadTrack && leadTrack.thumbUrl || '');
+      const page = document.createElement('section');
+      page.className = 'artist-radio-page';
+      page.setAttribute('aria-label', currentView.artist + ' Radio playlist');
+      const localIds = localTracks.map(track => track.id);
+      const totalSeconds = localTracks.reduce((sum, track) => sum + Math.max(0, Number(track.duration) || 0), 0);
+      const durationLabel = totalSeconds > 0 ? formatTime(totalSeconds) : '';
+      page.innerHTML = `
+        <header class="artist-radio-page-hero"${coverUrl ? ` style="--artist-radio-page-image:url('${escapeHtml(coverUrl)}')"` : ''}>
+          <div class="artist-radio-page-cover">${coverUrl ? `<img src="${escapeHtml(coverUrl)}" alt="" loading="lazy" decoding="async">` : '<span aria-hidden="true">♫</span>'}</div>
+          <div class="artist-radio-page-heading">
+            <span class="artist-radio-eyebrow">PUBLIC PLAYLIST · SLEEVE RADIO</span>
+            <h2>${escapeHtml(currentView.artist)} Radio</h2>
+            <p>Featuring ${escapeHtml(currentView.artist)}, similar artists and new discoveries</p>
+            <span class="artist-radio-page-meta">${localTracks.length + discoveries.length} songs · ${localTracks.length} in your library${durationLabel ? ' · ' + durationLabel : ''}</span>
+          </div>
+        </header>
+        <div class="artist-radio-page-toolbar">
+          <button class="artist-radio-primary artist-radio-page-play" type="button" data-radio-page-play ${localTracks.length ? '' : 'disabled'}>▶ Play</button>
+          <button class="artist-radio-secondary" type="button" data-radio-page-shuffle ${localTracks.length ? '' : 'disabled'}>⇄ Shuffle</button>
+          <button class="artist-radio-secondary" type="button" data-radio-page-refresh>↻ Refresh</button>
+          <span class="artist-radio-refresh-note">${profileData.generatedAt ? 'Updated ' + new Date(profileData.generatedAt).toLocaleDateString() : 'Building your daily mix'}</span>
+        </div>
+        <div class="artist-radio-page-list-wrap">
+          <div class="artist-radio-page-list-head"><span>#</span><span>Title</span><span>Album</span><span>Source</span><span>Length / Links</span></div>
+          <div class="artist-radio-page-list">
+            ${localTracks.map((track, index) => {
+              const art = track.thumbUrl ? `<img src="${escapeHtml(track.thumbUrl)}" alt="" loading="lazy" decoding="async">`
+                : (albumArtForTrack(track) ? albumArtMarkup(albumArtForTrack(track), track.album || track.title) : '<span>♪</span>');
+              return `<button class="artist-radio-page-row is-owned${playlist[currentIndex] && playlist[currentIndex].id === track.id ? ' is-playing' : ''}" type="button" data-radio-page-local="${escapeHtml(String(track.id))}">
+                <span class="artist-radio-page-number">${index + 1}</span>
+                <span class="artist-radio-page-track"><span class="artist-radio-page-thumb">${art}</span><span><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || currentView.artist)}</small></span></span>
+                <span class="artist-radio-page-album">${escapeHtml(track.album || 'Unknown Album')}</span>
+                <span class="artist-radio-page-source">In your library</span>
+                <span class="artist-radio-page-duration">${Number(track.duration) > 0 ? formatTime(Number(track.duration)) : '—'}</span>
+              </button>`;
+            }).join('')}
+            ${discoveries.map((track, index) => `<article class="artist-radio-page-row is-discovery">
+              <span class="artist-radio-page-number">${localTracks.length + index + 1}</span>
+              <span class="artist-radio-page-track"><span class="artist-radio-page-thumb artist-radio-page-discovery-art">♫</span><span><strong>${escapeHtml(track.title || 'Untitled')}</strong><small>${escapeHtml(track.artist || 'Related artist')}</small></span></span>
+              <span class="artist-radio-page-album">${escapeHtml(track.album || 'Recommended')}</span>
+              <span class="artist-radio-page-source">Spotify discovery</span>
+              <span class="artist-radio-page-links">
+                <button type="button" data-radio-page-url="${escapeHtml(track.spotifyTrackUrl || '')}" aria-label="Open track on Spotify">Track</button>
+                <button type="button" data-radio-page-url="${escapeHtml(track.spotifyAlbumUrl || '')}" aria-label="Open album on Spotify">Album</button>
+                <button type="button" data-radio-page-url="${escapeHtml(track.spotifyArtistUrl || '')}" aria-label="Open artist on Spotify">Artist</button>
+              </span>
+            </article>`).join('')}
+          </div>
+          ${!localTracks.length && !discoveries.length ? '<p class="artist-radio-page-empty">Your Artist Radio is being prepared. Check back after Sleeve finds recommendations.</p>' : ''}
+        </div>
+        <p class="artist-radio-disclaimer">Sleeve plays tracks from your library. Recommended tracks are discovery links and open in Spotify.</p>`;
+      const playRadio = ids => {
+        const firstId = ids[0];
+        const index = playlist.findIndex(track => String(track.id) === String(firstId));
+        if (index !== -1) playTrackAt(index, true, ids);
+      };
+      page.querySelector('[data-radio-page-play]')?.addEventListener('click', () => playRadio(localIds));
+      page.querySelector('[data-radio-page-shuffle]')?.addEventListener('click', () => {
+        const shuffled = localIds.slice();
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        playRadio(shuffled);
+      });
+      page.querySelector('[data-radio-page-refresh]')?.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
+      page.querySelectorAll('[data-radio-page-local]').forEach(row => row.addEventListener('click', () => {
+        const index = playlist.findIndex(track => String(track.id) === row.dataset.radioPageLocal);
+        if (index !== -1) playTrackAt(index, true, localIds);
+      }));
+      page.querySelectorAll('[data-radio-page-url]').forEach(button => button.addEventListener('click', async () => {
+        const url = button.dataset.radioPageUrl;
+        if (url && window.electronAPI && typeof window.electronAPI.findMusicOpenUrl === 'function') {
+          try { await window.electronAPI.findMusicOpenUrl(url); }
+          catch (error) { console.warn('Could not open Spotify discovery:', error); }
+        }
+      }));
+      albumDetail.appendChild(page);
+      const radioIsDue = profileData.generatedAt && Date.now() - Number(profileData.generatedAt) >= 24 * 60 * 60 * 1000;
+      if (profileState.status === 'idle' || radioIsDue) loadArtistProfile(currentView.artist, Boolean(radioIsDue));
     } else if (isBrowse){
       cardGrid.classList.add('browse-grid');
       cardGrid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(200px, 1fr))';

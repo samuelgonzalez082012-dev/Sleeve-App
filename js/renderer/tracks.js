@@ -649,7 +649,7 @@
   }
 
   function refreshArtistProfileIfVisible(artistName){
-    if (currentView.type === 'artistAlbums'
+    if (['artistAlbums', 'artistRadio'].includes(currentView.type)
       && normalizeArtistCredit(currentView.artist) === normalizeArtistCredit(artistName)){
       scheduleRender(searchInput.value);
     }
