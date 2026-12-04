@@ -542,7 +542,7 @@
       if (t.kind === 'video') return;
       const artist = (t.artist || '').trim() || 'Unknown Artist';
       if (artist !== artistName) return;
-      const album = (t.album || '').trim() || 'Unknown Album';
+      const album = canonicalAlbumName(t.album);
       if (!map.has(album)) map.set(album, []);
       map.get(album).push(t);
     });
@@ -847,26 +847,37 @@
     if (!settings.albumArtAsTrackThumb) return null;
     if (!track || track.kind === 'video' || track.thumbUrl) return null;
     const artist = (track.artist || '').trim() || 'Unknown Artist';
-    const album = (track.album || '').trim() || 'Unknown Album';
+    const album = canonicalAlbumName(track.album);
     return albumThumbs.get(albumKey(artist, album)) || null;
+  }
+
+  function canonicalAlbumName(value){
+    const raw = String(value || '').trim() || 'Unknown Album';
+    if (raw === 'Unknown Album') return raw;
+    const canonical = raw
+      .replace(/\s*[\[(（]?\s*(?:cd|disc|disk)\s*[-_.#]?\s*0*\d+\s*[\])）]?\s*$/i, '')
+      .replace(/[\s._-]+$/, '')
+      .trim();
+    return canonical || raw;
   }
 
   function getAlbumDiscNumber(track){
     const tagged = Number(track && track.discNum);
     if (Number.isSafeInteger(tagged) && tagged > 0) return tagged;
-    const source = [track && track.sourcePath, track && track.title].filter(Boolean).join(' ').replace(/[\\/]+/g, ' ');
+    const source = [track && track.sourcePath, track && track.title, track && track.album].filter(Boolean).join(' ').replace(/[\\/]+/g, ' ');
     const match = source.match(/(?:^|[\s._()-])(?:cd|disc|disk)[\s._-]*0*(\d+)(?=$|[\s._()-])/i);
     return match ? Math.max(1, Number(match[1]) || 1) : 1;
   }
 
   function renderAlbumDetail(artistName, albumName, visible){
+    albumName = canonicalAlbumName(albumName);
     const key = albumKey(artistName, albumName);
     const art = albumThumbs.get(key);
     const spotifyPreset = settings.appPreset === 'spotify';
     const albumTracks = playlist
       .filter(t => t.kind !== 'video'
         && ((t.artist || '').trim() || 'Unknown Artist') === artistName
-        && ((t.album || '').trim() || 'Unknown Album') === albumName)
+        && canonicalAlbumName(t.album) === albumName)
       .sort((a, b) => {
         const discA = getAlbumDiscNumber(a), discB = getAlbumDiscNumber(b);
         if (discA !== discB) return discA - discB;
@@ -955,7 +966,7 @@
           <button class="album-detail-artist" type="button">${escapeHtml(artistName)}</button>
           <div class="album-detail-metaline">${escapeHtml(meta)}</div>
           <div class="album-detail-actions">
-            <button class="album-detail-play" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Play</button>
+            <button class="album-detail-play album-page-play" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Play</button>
             <button class="album-detail-shuffle" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg> Shuffle</button>
             <button class="album-detail-queue" type="button">Add to Queue</button>
             <button class="album-detail-favorite${albumIsFavorite ? ' active' : ''}" type="button" aria-pressed="${albumIsFavorite}">${albumIsFavorite ? '♥ Favorited' : '♡ Favorite Album'}</button>
