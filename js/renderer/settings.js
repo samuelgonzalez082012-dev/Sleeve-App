@@ -39,6 +39,7 @@
     view: 'grid',
     homeDisplayMode: 'flat',
     homeSortBy: 'title',
+    pinnedAlbums: [],
     cardSize: 160,
     cardGap: 18,
     sidebarWidth: 260,

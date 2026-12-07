@@ -211,6 +211,10 @@
           <button class="browse-switch-btn" id="browseSwitchGenre" type="button">Filter by genre</button>
         </div>
         <div class="album-detail" id="albumDetail" style="display:none;"></div>
+        <section class="pinned-albums-home" id="pinnedAlbumsHome" aria-label="Pinned albums" hidden>
+          <div class="pinned-albums-home-heading"><div><span class="artist-radio-eyebrow">YOUR FAVORITES</span><h3>Pinned Albums</h3><p>Albums you want close at hand.</p></div></div>
+          <div class="pinned-albums-home-grid" id="pinnedAlbumsHomeGrid"></div>
+        </section>
         <section class="artist-radio-home" id="artistRadioHome" aria-label="Artist Radios" hidden>
           <div class="artist-radio-home-heading"><div><span class="artist-radio-eyebrow">MADE FOR YOUR LISTENING</span><h3>Artist Radios</h3><p>Daily mixes built around the artists in your library.</p></div></div>
           <div class="artist-radio-home-grid" id="artistRadioHomeGrid"></div>
@@ -419,6 +423,12 @@
       <button class="drawer-close" id="drawerClose" title="Close" type="button">&times;</button>
     </div>
     <div class="drawer-body">
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">Duplicate detection</div>
+        <p class="drawer-hint">Run a fresh scan to review possible duplicate tracks, including groups you previously ignored or dismissed.</p>
+        <button class="drawer-reset-btn" id="scanDuplicatesBtn" type="button">Scan for Duplicates</button>
+      </div>
 
       <div class="drawer-section-title settings-customize-heading">Updates</div>
       <section class="drawer-section resource-updates-section" aria-labelledby="resourceUpdatesHeading">

@@ -34,6 +34,19 @@
     scheduleRender(searchInput.value);
   });
 
+  // Pinned albums are stored by the same stable key used for album artwork.
+  function isAlbumPinned(artist, album){
+    const key = albumKey(artist, album);
+    return Array.isArray(settings.pinnedAlbums) && settings.pinnedAlbums.includes(key);
+  }
+  function togglePinnedAlbum(artist, album){
+    const key = albumKey(artist, album);
+    const pinned = Array.isArray(settings.pinnedAlbums) ? settings.pinnedAlbums.slice() : [];
+    settings.pinnedAlbums = pinned.includes(key) ? pinned.filter(item => item !== key) : [...pinned, key];
+    saveSettings();
+    scheduleRender(searchInput.value);
+  }
+
   // ---------- Performance: coalesce expensive UI renders ----------
   let renderFramePending = false;
   let pendingRenderQuery = null;
@@ -43,6 +56,7 @@
   const ignoredDuplicateKeys = new Set();
   let duplicateGroupsCache = [];
   let duplicateScanQueued = false;
+  let duplicateBannerDismissed = false;
   function refreshDuplicateDetection(){
     if (!window.SleeveDuplicateDetection) return;
     duplicateGroupsCache = window.SleeveDuplicateDetection.findDuplicateGroups(playlist, ignoredDuplicateKeys);
@@ -50,7 +64,7 @@
     const label = document.getElementById('dupeBannerText');
     if (!banner || !label) return;
     const copies = duplicateGroupsCache.reduce((n, group) => n + group.tracks.length - 1, 0);
-    banner.hidden = duplicateGroupsCache.length === 0;
+    banner.hidden = duplicateGroupsCache.length === 0 || duplicateBannerDismissed;
     label.textContent = duplicateGroupsCache.length ? duplicateGroupsCache.length + ' possible duplicate group' + (duplicateGroupsCache.length === 1 ? '' : 's') + ' — ' + copies + ' extra cop' + (copies === 1 ? 'y' : 'ies') + ' found. Review before removing anything.' : '';
   }
   function scheduleDuplicateScan(){
@@ -223,8 +237,8 @@ async function deleteAllDetectedDuplicateCopies(button) {
     const overlay = document.getElementById('dupeModalOverlay');
     const list = document.getElementById('dupeGroupList');
     if (!overlay || !list) return;
-    
-    
+    list.innerHTML = '';
+
     const extraCopyCount = duplicateGroupsCache.reduce(
       (total, group) => total + Math.max(0, group.tracks.length - 1),
       0
@@ -332,7 +346,17 @@ async function deleteAllDetectedDuplicateCopies(button) {
   }
   function closeDuplicateReview(){ const overlay=document.getElementById('dupeModalOverlay'); if(overlay){overlay.hidden=true;overlay.setAttribute('aria-hidden','true');} }
   document.getElementById('dupeReviewBtn')?.addEventListener('click', openDuplicateReview);
-  document.getElementById('dupeBannerDismiss')?.addEventListener('click', () => { const b=document.getElementById('dupeBanner'); if(b) b.hidden=true; });
+  document.getElementById('dupeBannerDismiss')?.addEventListener('click', () => {
+    duplicateBannerDismissed = true;
+    const banner = document.getElementById('dupeBanner');
+    if (banner) banner.hidden = true;
+  });
+  document.getElementById('scanDuplicatesBtn')?.addEventListener('click', () => {
+    ignoredDuplicateKeys.clear();
+    duplicateBannerDismissed = false;
+    refreshDuplicateDetection();
+    openDuplicateReview();
+  });
   document.getElementById('dupeModalClose')?.addEventListener('click', closeDuplicateReview);
   document.getElementById('dupeModalOverlay')?.addEventListener('click', event => { if(event.target.id==='dupeModalOverlay') closeDuplicateReview(); });
 
@@ -681,6 +705,47 @@ async function deleteAllDetectedDuplicateCopies(button) {
 
     cardGrid.innerHTML = '';
     albumDetail.innerHTML = '';
+
+    // Pinned albums are a quick-access shelf above Artist Radio.
+    const pinnedAlbumsHome = document.getElementById('pinnedAlbumsHome');
+    const pinnedAlbumsHomeGrid = document.getElementById('pinnedAlbumsHomeGrid');
+    if (pinnedAlbumsHome && pinnedAlbumsHomeGrid) {
+      const showPinnedAlbums = currentView.type === 'home' && !activePlaylist;
+      pinnedAlbumsHome.hidden = !showPinnedAlbums;
+      pinnedAlbumsHomeGrid.innerHTML = '';
+      if (showPinnedAlbums) {
+        const availableAlbums = new Map();
+        getArtists().forEach(artist => {
+          getAlbumsForArtist(artist.name).forEach(album => {
+            if (!album.name || album.name === 'Unknown Album') return;
+            const key = albumKey(artist.name, album.name);
+            if (!availableAlbums.has(key)) availableAlbums.set(key, { ...album, artist: artist.name, key });
+          });
+        });
+        const pinnedAlbums = (Array.isArray(settings.pinnedAlbums) ? settings.pinnedAlbums : [])
+          .map(key => availableAlbums.get(key)).filter(Boolean);
+        pinnedAlbumsHome.hidden = pinnedAlbums.length === 0;
+        pinnedAlbums.forEach(album => {
+          const leadTrack = album.tracks.find(track => track.thumbUrl) || album.tracks[0];
+          const artEntry = albumThumbs.get(album.key) || (leadTrack ? albumArtForTrack(leadTrack) : null);
+          const card = document.createElement('article');
+          card.className = 'pinned-album-card';
+          card.innerHTML = `
+            <button class="pinned-album-open" type="button" data-open-pinned-album aria-label="Open ${escapeHtml(album.name)} by ${escapeHtml(album.artist)}">
+              <span class="pinned-album-art">${albumArtMarkup(artEntry, album.name)}</span>
+              <span class="pinned-album-meta"><strong>${escapeHtml(album.name)}</strong><small>${escapeHtml(album.artist)} · ${album.tracks.length} tracks</small></span>
+            </button>
+            <button class="pinned-album-unpin" type="button" data-unpin-album aria-label="Unpin ${escapeHtml(album.name)}" title="Unpin album">×</button>
+          `;
+          card.querySelector('[data-open-pinned-album]').addEventListener('click', () => {
+            currentView = { type: 'album', artist: album.artist, album: album.name };
+            scheduleRender(searchInput.value);
+          });
+          card.querySelector('[data-unpin-album]').addEventListener('click', () => togglePinnedAlbum(album.artist, album.name));
+          pinnedAlbumsHomeGrid.appendChild(card);
+        });
+      }
+    }
 
     // Artist Radio is a home-only discovery shelf; it stays outside the track grid
     // so existing track sorting, pagination, and virtualization remain unchanged.
@@ -1422,18 +1487,23 @@ async function deleteAllDetectedDuplicateCopies(button) {
         card.innerHTML = `
           <div class="card-art">${cardArtInner}</div>
           <button class="card-thumb-btn" type="button" title="Set album thumbnail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+          <button class="album-pin-toggle" type="button" aria-pressed="${isAlbumPinned(currentView.artist, name)}" title="${isAlbumPinned(currentView.artist, name) ? 'Unpin album' : 'Pin album'}">${isAlbumPinned(currentView.artist, name) ? '★ Pinned' : '☆ Pin album'}</button>
           ${thumbClearHtml}
           <div class="card-title">${escapeHtml(name)}</div>
           <div class="card-sub">${tracks.length} track${tracks.length === 1 ? '' : 's'}</div>
         `;
         card.addEventListener('click', (e) => {
-          if (e.target.closest('.card-thumb-btn') || e.target.closest('.card-thumb-clear-btn')) return;
+          if (e.target.closest('.card-thumb-btn') || e.target.closest('.card-thumb-clear-btn') || e.target.closest('.album-pin-toggle')) return;
           currentView = { type: 'album', artist: currentView.artist, album: name };
           scheduleRender();
         });
         card.querySelector('.card-thumb-btn').addEventListener('click', (e) => {
           e.stopPropagation();
           openAlbumThumbPicker(key);
+        });
+        card.querySelector('.album-pin-toggle').addEventListener('click', (e) => {
+          e.stopPropagation();
+          togglePinnedAlbum(currentView.artist, name);
         });
         const albumClearBtn = card.querySelector('.card-thumb-clear-btn');
         if (albumClearBtn) albumClearBtn.addEventListener('click', (e) => {
