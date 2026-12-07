@@ -1965,7 +1965,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
   }
 
   function updateNowPlayingArt(track){
-    const spotifyAlbumArt = settings.appPreset === 'spotify' && track && track.kind !== 'video'
+    const spotifyAlbumArt = settings.appPreset === 'spotify' && settings.nowPlayingThumb && track && track.kind !== 'video'
       ? albumThumbs.get(albumKey((track.artist || '').trim() || 'Unknown Artist', (track.album || '').trim() || 'Unknown Album'))
       : null;
     const albumArtEntry = spotifyAlbumArt || albumArtForTrack(track);
