@@ -1088,10 +1088,10 @@ async function deleteAllDetectedDuplicateCopies(button) {
           </article>
         </div>`
       const profileBanner = artistThumbs.get('banner:' + currentView.artist) || null;
-      const profileBannerPosition = (() => { try { return localStorage.getItem('sleeveArtistBannerPosition:' + currentView.artist) || 'center'; } catch (_) { return 'center'; } })();
+      const profileBannerPosition = (() => { try { return Math.max(0, Math.min(100, Number(localStorage.getItem('sleeveArtistBannerPosition:' + currentView.artist) ?? 50))); } catch (_) { return 50; } })();
       const bannerImage = profileBanner && profileBanner.url ? profileBanner : profileThumb;
       const profileBackdrop = bannerImage && bannerImage.url
-        ? `<img class="artist-profile-backdrop-image" style="object-position:center ${profileBannerPosition}" src="${escapeHtml(bannerImage.url)}" alt="" loading="lazy" decoding="async">`
+        ? `<img class="artist-profile-backdrop-image" style="object-position:center ${profileBannerPosition}%" src="${escapeHtml(bannerImage.url)}" alt="" loading="lazy" decoding="async">`
         : '';
       const profile = document.createElement('section');
       profile.className = 'artist-profile';
@@ -1109,15 +1109,19 @@ async function deleteAllDetectedDuplicateCopies(button) {
             <p>${profileTracks.length.toLocaleString()} tracks <span aria-hidden="true">·</span> ${profileAlbumCount.toLocaleString()} albums in your library</p>
             <div class="artist-profile-actions">
               <button class="artist-profile-action artist-profile-photo-btn" type="button">${profileThumb ? 'Change artist portrait' : 'Add artist portrait'}</button>
-              <button class="artist-profile-action artist-profile-banner-btn" type="button">${profileBanner ? 'Change banner' : 'Add banner'}</button>
+              <button class="artist-profile-action artist-profile-edit-banner-btn" type="button" aria-expanded="false">Edit banner</button>
               ${profileThumb ? '<button class="artist-profile-action artist-profile-remove-photo" type="button">Remove portrait</button>' : ''}
-              ${profileBanner ? '<button class="artist-profile-action artist-profile-remove-banner" type="button">Remove banner</button>' : ''}
             </div>
-            <div class="artist-profile-banner-focus" role="group" aria-label="Banner image focus">
-              <span>Banner focus</span>
-              <button type="button" data-banner-position="top" aria-pressed="${profileBannerPosition === 'top'}">Top</button>
-              <button type="button" data-banner-position="center" aria-pressed="${profileBannerPosition === 'center'}">Center</button>
-              <button type="button" data-banner-position="bottom" aria-pressed="${profileBannerPosition === 'bottom'}">Bottom</button>
+            <div class="artist-profile-banner-editor" hidden>
+              <div class="artist-profile-banner-editor-actions">
+                <button class="artist-profile-action artist-profile-banner-btn" type="button">${profileBanner ? 'Change banner image' : 'Add banner image'}</button>
+                ${profileBanner ? '<button class="artist-profile-action artist-profile-remove-banner" type="button">Remove banner' : ''}
+              </div>
+              <label class="artist-profile-banner-focus" for="artistBannerFocusRange">
+                <span>Banner framing</span>
+                <input id="artistBannerFocusRange" type="range" min="0" max="100" step="1" value="${profileBannerPosition}" aria-label="Adjust banner vertical focus">
+                <output id="artistBannerFocusValue">${profileBannerPosition}%</output>
+              </label>
             </div>
           </div>
         </header>
@@ -1200,11 +1204,22 @@ async function deleteAllDetectedDuplicateCopies(button) {
         </section>
       `;
       profile.querySelector('.artist-profile-photo-btn').addEventListener('click', () => openArtistThumbPicker(currentView.artist));
+      const bannerEditor = profile.querySelector('.artist-profile-banner-editor');
+      const editBannerButton = profile.querySelector('.artist-profile-edit-banner-btn');
+      editBannerButton.addEventListener('click', () => {
+        const opening = bannerEditor.hidden;
+        bannerEditor.hidden = !opening;
+        editBannerButton.setAttribute('aria-expanded', String(opening));
+      });
       profile.querySelector('.artist-profile-banner-btn').addEventListener('click', () => openArtistBannerPicker(currentView.artist));
-      profile.querySelectorAll('[data-banner-position]').forEach(button => button.addEventListener('click', () => {
-        try { localStorage.setItem('sleeveArtistBannerPosition:' + currentView.artist, button.dataset.bannerPosition); } catch (_) {}
-        scheduleRender(searchInput.value);
-      }));
+      const bannerFocusRange = profile.querySelector('#artistBannerFocusRange');
+      bannerFocusRange.addEventListener('input', () => {
+        const focus = Math.max(0, Math.min(100, Number(bannerFocusRange.value)));
+        try { localStorage.setItem('sleeveArtistBannerPosition:' + currentView.artist, String(focus)); } catch (_) {}
+        const backdrop = profile.querySelector('.artist-profile-backdrop-image');
+        if (backdrop) backdrop.style.objectPosition = 'center ' + focus + '%';
+        profile.querySelector('#artistBannerFocusValue').textContent = focus + '%';
+      });
       const removeBannerButton = profile.querySelector('.artist-profile-remove-banner');
       if (removeBannerButton) removeBannerButton.addEventListener('click', () => clearArtistBanner(currentView.artist));
       const radioOpenPageButton = profile.querySelector('[data-radio-open-page]');
