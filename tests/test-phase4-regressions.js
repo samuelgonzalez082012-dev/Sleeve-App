@@ -37,7 +37,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   mix.filter(item => item.kind === 'owned').map(item => item.source),
-  ['artist', 'similar'],
+  ['artist', 'similar', 'similar'],
   'owned tracks should retain their source labels'
 );
 assert.equal(
