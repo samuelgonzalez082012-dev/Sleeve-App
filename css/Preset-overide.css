@@ -1732,7 +1732,7 @@ body.preset-amazonMusic .play-btn,
 body.preset-amazonMusic .play-button {
     background: var(--accent-blue);
     border-color: var(--accent-blue);
-    color: #fff;
+    color: var(--on-accent, #071019);
 }
 
 body.preset-spotify #playBtn:hover,
@@ -1742,7 +1742,7 @@ body.preset-amazonMusic .play-btn:hover,
 body.preset-amazonMusic .play-button:hover {
     background: var(--accent-blue-bright);
     border-color: var(--accent-blue-bright);
-    color: #fff;
+    color: var(--on-accent-bright, #071019);
 }
 
 body.preset-spotify input[type="range"],

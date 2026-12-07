@@ -2047,11 +2047,13 @@ async function deleteAllDetectedDuplicateCopies(button) {
   currentIndex = index;
     currentIndex = index;
     const track = playlist[index];
+    // Reset the per-load play marker. The marker is set only by an engine
+    // after playback really starts, never merely by loading/selecting a song.
+    track._playMarkedForLoad = false;
     // Once a manually-queued ("Add to queue") track actually starts
     // playing, it's done its job — drop it so it doesn't keep reappearing
     // in the queue every time the order gets recomputed.
     if (manualQueueIds.includes(track.id)) manualQueueIds = manualQueueIds.filter(id => id !== track.id);
-    markPlayed(track);
     renderQueue();
     const isVideo = track.kind === 'video';
     stagePanel.classList.remove('stage-closed');
@@ -2200,11 +2202,23 @@ async function deleteAllDetectedDuplicateCopies(button) {
   });
   mediaEl.addEventListener('timeupdate', () => {
     updateTimeDisplay(mediaEl.currentTime, mediaEl.duration);
+    emitPlaybackProgress(mediaEl.currentTime, true);
     savePlaybackState();
   });
-  mediaEl.addEventListener('play', () => { restoreMediaAudio(); setPlayingUI(true); savePlaybackState(); notifyVisualizerPlaybackState(); });
-  mediaEl.addEventListener('pause', () => { setPlayingUI(false); savePlaybackState(); notifyVisualizerPlaybackState(); });
-  mediaEl.addEventListener('ended', () => { if (settings.autoplayNext) playNext(); else setPlayingUI(false); savePlaybackState(); });
+  mediaEl.addEventListener('play', () => {
+    if (currentEngine === 'media') markCurrentTrackPlayed();
+    emitPlaybackProgress(mediaEl.currentTime, true, true);
+    restoreMediaAudio(); setPlayingUI(true); savePlaybackState(); notifyVisualizerPlaybackState();
+  });
+  mediaEl.addEventListener('pause', () => {
+    emitPlaybackProgress(mediaEl.currentTime, false);
+    setPlayingUI(false); savePlaybackState(); notifyVisualizerPlaybackState();
+  });
+  mediaEl.addEventListener('ended', () => {
+    emitPlaybackCompleted(mediaEl.duration);
+    if (settings.autoplayNext) playNext(); else setPlayingUI(false);
+    savePlaybackState();
+  });
 
   // ---------- Fullscreen for music videos ----------
   const fullscreenBtn = document.getElementById('fullscreenBtn');
@@ -2483,6 +2497,10 @@ seekBar.addEventListener('change', () => {
       if (metadataEditorBackdrop.classList.contains('open')) closeMetadataEditor();
       return;
     }
+
+    // Leave browser, operating-system, and Electron accelerator combinations
+    // alone; Sleeve's single-key shortcuts must not shadow Ctrl/Cmd shortcuts.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     if (lyricsModal.classList.contains('open') && lyricsSyncPane.style.display !== 'none' && e.code === 'Space' && tag !== 'TEXTAREA'){
       e.preventDefault();
@@ -2893,27 +2911,66 @@ console.log("SLEEVE RENDERER LOADED");
   });
   document.getElementById('statisticsDateFrom')?.addEventListener('change',event=>{customFrom=event.target.value;renderStatisticsPage();});
   document.getElementById('statisticsDateTo')?.addEventListener('change',event=>{customTo=event.target.value;renderStatisticsPage();});
-  if(typeof mediaEl!=='undefined'&&mediaEl){
-    mediaEl.addEventListener('timeupdate',()=>{
-      if(typeof currentIndex!=='number'||currentIndex<0)return;
-      const track=playlist[currentIndex];if(!track||!Array.isArray(track.playHistory))return;
-      const event=track.playHistory.findLast?track.playHistory.findLast(x=>x.id===track._activePlayHistoryId):track.playHistory.slice().reverse().find(x=>x.id===track._activePlayHistoryId);
-      if(!event)return;
-      const now=Number(mediaEl.currentTime)||0;
-      if(lastProgressTime!==null&&activeTrackId===track.id){const delta=now-lastProgressTime;if(delta>0&&delta<=4)event.listenedSeconds=Math.round((event.listenedSeconds||0)+delta);}
-      lastProgressTime=now;activeTrackId=track.id;
-      if(Date.now()-lastPersistAt>15000){lastPersistAt=Date.now();if(!track.remoteNetworkTrack)dbPut(track);refreshStatisticsIfOpen();}
-    });
-    mediaEl.addEventListener('play',()=>{lastProgressTime=Number(mediaEl.currentTime)||0;activeTrackId=typeof currentIndex==='number'&&currentIndex>=0?playlist[currentIndex]?.id:null;});
-    mediaEl.addEventListener('pause',()=>{if(typeof currentIndex==='number'&&currentIndex>=0){const track=playlist[currentIndex];if(track&&!track.remoteNetworkTrack&&Array.isArray(track.playHistory))dbPut(track);}lastProgressTime=null;});
-    mediaEl.addEventListener('ended',()=>{
-      if(typeof currentIndex!=='number'||currentIndex<0)return;
-      const track=playlist[currentIndex];if(!track)return;
-      const event=Array.isArray(track.playHistory)?track.playHistory.find(x=>x.id===track._activePlayHistoryId):null;
-      if(event){event.completed=true;event.listenedSeconds=Math.max(Number(event.listenedSeconds)||0,Number(track.duration)||0);if(!track.remoteNetworkTrack)dbPut(track);}
-      lastProgressTime=null;refreshStatisticsIfOpen();
-    });
+  function findActivePlayEvent(track){
+    if (!track || !Array.isArray(track.playHistory)) return null;
+    return track.playHistory.findLast
+      ? track.playHistory.findLast(item => item.id === track._activePlayHistoryId)
+      : track.playHistory.slice().reverse().find(item => item.id === track._activePlayHistoryId);
   }
+
+  // All playback engines report through this event so FLAC/WASM and stem
+  // playback contribute to the same per-play history as regular audio.
+  window.addEventListener('sleeve-playback-progress', event => {
+    const detail = event.detail || {};
+    const track = playlist.find(item => String(item.id) === String(detail.trackId));
+    if (!track) return;
+    const playEvent = findActivePlayEvent(track);
+    const now = Math.max(0, Number(detail.currentTime) || 0);
+
+    if (detail.reset || activeTrackId !== track.id) {
+      lastProgressTime = now;
+      activeTrackId = track.id;
+    } else if (lastProgressTime !== null) {
+      const delta = now - lastProgressTime;
+      if (delta > 0 && delta <= 4 && playEvent) {
+        // Keep fractional seconds between frequent WASM animation-frame ticks.
+        playEvent.listenedSeconds = Math.max(0, Number(playEvent.listenedSeconds) || 0) + delta;
+      }
+      lastProgressTime = now;
+    }
+
+    if (detail.playing === false) {
+      if (!track.remoteNetworkTrack) dbPut(track);
+      lastProgressTime = null;
+      activeTrackId = null;
+      refreshStatisticsIfOpen();
+      return;
+    }
+
+    if (Date.now() - lastPersistAt > 15000) {
+      lastPersistAt = Date.now();
+      if (!track.remoteNetworkTrack) dbPut(track);
+      refreshStatisticsIfOpen();
+    }
+  });
+
+  window.addEventListener('sleeve-playback-completed', event => {
+    const detail = event.detail || {};
+    const track = playlist.find(item => String(item.id) === String(detail.trackId));
+    if (!track) return;
+    const playEvent = findActivePlayEvent(track);
+    if (playEvent) {
+      playEvent.completed = true;
+      playEvent.listenedSeconds = Math.max(
+        Number(playEvent.listenedSeconds) || 0,
+        Number(detail.duration) || Number(track.duration) || 0
+      );
+      if (!track.remoteNetworkTrack) dbPut(track);
+    }
+    lastProgressTime = null;
+    activeTrackId = null;
+    refreshStatisticsIfOpen();
+  });
 
   // Listening History is built from the same per-play records used by Statistics.
   // Older lifetime counters remain available in Statistics but have no timestamps,

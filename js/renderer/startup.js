@@ -398,6 +398,33 @@ if (isMiniPlayerWindow) {
 const mediaEl = document.getElementById('mediaEl');
 mediaEl.volume = 1;
 
+// Shared playback telemetry keeps per-play history consistent across the
+// HTMLMediaElement, FLAC/WASM decoder, and synchronized stem audio elements.
+function emitPlaybackProgress(currentTime, playing, reset = false){
+  const track = typeof currentIndex === 'number' && currentIndex >= 0
+    ? playlist[currentIndex]
+    : null;
+  if (!track) return;
+  window.dispatchEvent(new CustomEvent('sleeve-playback-progress', {
+    detail: {
+      trackId: track.id,
+      currentTime: Number(currentTime) || 0,
+      playing: Boolean(playing),
+      reset: Boolean(reset)
+    }
+  }));
+}
+
+function emitPlaybackCompleted(duration){
+  const track = typeof currentIndex === 'number' && currentIndex >= 0
+    ? playlist[currentIndex]
+    : null;
+  if (!track) return;
+  window.dispatchEvent(new CustomEvent('sleeve-playback-completed', {
+    detail: { trackId: track.id, duration: Number(duration) || 0 }
+  }));
+}
+
   let playlist = []; // { id, file, url, title, kind, error, loading, wasmBuffer }
   let currentIndex = -1;
   let activeQueueIds = null; // array of track ids defining the current playback order, or null = whole library
@@ -914,7 +941,7 @@ function createStemMixerUI() {
     if (preset) applyStemMix(preset.volumes, { presetId: preset.id });
   });
   document.getElementById('stemPresetSave').addEventListener('click', async () => {
-    const name = prompt('Name this stem preset:');
+    const name = await showPrompt('Name this stem preset:');
     if (name === null) return;
     try {
       if (!await saveCustomStemPreset(name, stemVolumes)) alert('Enter a valid preset name.');
@@ -930,7 +957,7 @@ function createStemMixerUI() {
   document.getElementById('stemPresetDuplicate').addEventListener('click', async () => {
     const preset = getStemPresetById(selectedStemPresetId);
     if (!preset) return;
-    const name = prompt('Name the duplicated preset:', preset.name + ' Copy');
+    const name = await showPrompt('Name the duplicated preset:', preset.name + ' Copy');
     if (name === null) return;
     try {
       if (!await saveCustomStemPreset(name, stemVolumes)) alert('Enter a valid preset name.');
@@ -997,24 +1024,30 @@ async function playStems() {
   if (!stemMode) return;
 
   const currentTime = getStemTime();
-
   setAllStemTimes(currentTime);
 
   await Promise.allSettled(
     Object.values(stemAudio).map((audio) => audio.play())
   );
 
-  setPlayingUI(true);
+  const playing = !stemAudio.drums.paused;
+  setPlayingUI(playing);
+  if (playing) {
+    markCurrentTrackPlayed();
+    emitPlaybackProgress(getStemTime(), true, true);
+  }
   notifyVisualizerPlaybackState();
 }
 
 function pauseStems() {
+  const currentTime = getStemTime();
   Object.values(stemAudio).forEach((audio) => {
     try {
       audio.pause();
     } catch (e) {}
   });
 
+  emitPlaybackProgress(currentTime, false);
   setPlayingUI(false);
   notifyVisualizerPlaybackState();
 }
@@ -1029,6 +1062,7 @@ Object.keys(stemAudio).forEach((name) => {
   stemAudio[name].addEventListener('timeupdate', () => {
     if (!stemMode || name !== 'drums') return;
 
+    emitPlaybackProgress(stemAudio[name].currentTime, true);
     updateTimeDisplay(
       stemAudio[name].currentTime,
       getStemDuration()
@@ -1053,6 +1087,7 @@ Object.keys(stemAudio).forEach((name) => {
 stemAudio.drums.addEventListener('ended', () => {
   if (!stemMode) return;
 
+  emitPlaybackCompleted(getStemDuration());
   Object.values(stemAudio).forEach((audio) => {
     try {
       audio.pause();
