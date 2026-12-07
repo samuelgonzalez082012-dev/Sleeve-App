@@ -3407,3 +3407,26 @@ button.artist-radio-page-row:hover,.artist-radio-page-row.is-playing{background:
   }
   .artist-profile .artist-radio-profile-home-card .artist-radio-card-art strong{font-size:16px;}
 }
+
+
+/* Artist profile banner controls and independent image framing. */
+.artist-profile-banner-focus{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;color:var(--text-dim);font-size:11px}
+.artist-profile-banner-focus span{margin-right:4px}
+.artist-profile-banner-focus button{padding:5px 9px;border:1px solid var(--line-bright);border-radius:7px;background:var(--bg-card);color:var(--text-dim);font:inherit;cursor:pointer}
+.artist-profile-banner-focus button[aria-pressed="true"]{background:var(--accent-blue-bright);border-color:var(--accent-blue-bright);color:#111;font-weight:700}
+.artist-profile-backdrop-image{object-fit:cover;}
+
+/* Tidal uses white as its accent. Selected controls that use that accent as
+   a fill must switch their foreground to dark ink to remain legible. */
+body.theme-tidal .settings-tab-button.active,
+body.theme-tidal .artist-profile-banner-focus button[aria-pressed="true"],
+body.theme-tidal .segmented button.active,
+body.theme-tidal .video-size-btn.active,
+body.theme-tidal .browse-switch-btn.active,
+body.theme-tidal .lyrics-tab.active,
+body.theme-tidal .theme-swatch.active,
+body.theme-tidal .studio-theme-card.active,
+body.theme-tidal .studio-theme-card[aria-pressed="true"]{color:#111!important}
+body.theme-tidal .settings-tab-button.active *,
+body.theme-tidal .segmented button.active *,
+body.theme-tidal .video-size-btn.active *{color:#111!important}
