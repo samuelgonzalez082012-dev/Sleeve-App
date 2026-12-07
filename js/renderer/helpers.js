@@ -699,7 +699,7 @@
       source.ORIGINALDATE, source.releasedate, source.releaseDate, source.RELEASEDATE,
       source.date_recorded, source.TDRC, source.TYER
     ].find(value => value != null && String(value).trim()) || '';
-    return (String(raw).match(/\\d{4}/) || [])[0] || null;
+    return (String(raw).match(/\d{4}/) || [])[0] || null;
   }
   return { canonicalAlbumName, normalizeLabel, normalizeAlbumKey, normalizeGenreKey, extractReleaseYear };
 });
