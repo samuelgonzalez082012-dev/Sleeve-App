@@ -596,6 +596,7 @@
     document.body.classList.toggle('no-card-lift', !!settings.noCardLift);
     document.body.classList.toggle('soft-atmosphere', !!settings.atmosphere);
     document.body.classList.toggle('high-contrast', !!settings.highContrast);
+    document.body.classList.toggle('no-hairlines', settings.hairlines === false);
     document.body.classList.toggle('patterned-page', !!settings.pattern);
     document.body.classList.toggle('theme-paper', settings.theme === 'paper');
     document.body.classList.toggle('thumbnail-fit', settings.thumbnailFit === 'contain');
