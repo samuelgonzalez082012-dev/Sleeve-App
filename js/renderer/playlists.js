@@ -151,8 +151,11 @@
   function closeQueue(){ document.getElementById('queuePanel')?.classList.remove('open'); }
 
   function markPlayed(track){
-    if (!track || track._playMarkedForSession) return;
-    track._playMarkedForSession = true;
+    // A play is counted once per load, not once per application session.
+    // Merely selecting/loading a track does not count; the playback engines
+    // call markCurrentTrackPlayed() only after playback actually starts.
+    if (!track || track._playMarkedForLoad) return false;
+    track._playMarkedForLoad = true;
     const startedAt = Date.now();
     track.playCount = (track.playCount || 0) + 1;
     track.lastPlayedAt = startedAt;
@@ -178,6 +181,14 @@
     if (!track.remoteNetworkTrack) dbPut(track);
     if (typeof refreshRuleSmartPlaylists === 'function' && refreshRuleSmartPlaylists()) scheduleRender(searchInput.value);
     if (typeof refreshStatisticsIfOpen === 'function') refreshStatisticsIfOpen();
+    return true;
+  }
+
+  function markCurrentTrackPlayed(){
+    const track = typeof currentIndex === 'number' && currentIndex >= 0
+      ? playlist[currentIndex]
+      : null;
+    return markPlayed(track);
   }
 
   // ---------- Playlists ----------
