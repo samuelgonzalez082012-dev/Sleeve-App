@@ -2064,3 +2064,33 @@ body.settings-page-active #customizeDrawer .settings-help-panel{padding:0 4px 28
 .settings-help-footnote{margin-top:16px;color:var(--text-dim,#999);font-size:11px;line-height:1.6;}
 @media(max-width:760px){body.settings-page-active #customizeDrawer .drawer-body{grid-template-columns:132px minmax(0,1fr);gap:12px;}body.settings-page-active #customizeDrawer .settings-tab-button{font-size:11px;padding:8px;}}
 @media(max-width:560px){body.settings-page-active #customizeDrawer .drawer-body{grid-template-columns:1fr;}body.settings-page-active #customizeDrawer .settings-tab-sidebar{grid-column:1;grid-row:auto;position:static;flex-direction:row;overflow-x:auto;}body.settings-page-active #customizeDrawer .settings-tab-button{width:auto;flex:0 0 auto;}body.settings-page-active #customizeDrawer .settings-tab-content,body.settings-page-active #customizeDrawer .settings-help-panel{grid-column:1;}}
+
+
+/* Spotify's layout must not lock the user's independent appearance toggles. */
+body.preset-spotify .card,
+body.preset-spotify .album-card,
+body.preset-spotify .artist-card,
+body.preset-spotify .playlist-card,
+body.preset-spotify .track-card{border-color:var(--line)!important}
+
+body.preset-spotify.sidebar-blur .sidebar{
+  background:color-mix(in srgb,var(--bg-sidebar) 68%,transparent)!important;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+body.preset-spotify:not(.sidebar-blur) .sidebar{
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+body.preset-spotify.soft-atmosphere .main{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important;
+}
+body.preset-spotify.patterned-page .main{
+  background-color:var(--bg)!important;
+  background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px)!important;
+  background-size:12px 12px!important;
+}
+body.preset-spotify.patterned-page.soft-atmosphere .main{
+  background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px),linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important;
+  background-size:12px 12px,100% 100%!important;
+}
