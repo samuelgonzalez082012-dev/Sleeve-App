@@ -146,10 +146,13 @@
   }
   function deriveAccentFromCustom(hex){
     const [h,s,l] = hexToHsl(hex);
+    // Keep neutral custom colors neutral. Forcing a minimum saturation here
+    // assigns achromatic colors (especially white, whose hue is treated as 0)
+    // an arbitrary red tint whenever applySettings() runs again.
     return {
-      blue: hslToHex(h, Math.max(20,s*0.75), Math.max(20, l*0.62)),
+      blue: hslToHex(h, s*0.75, Math.max(20, l*0.62)),
       bright: hex,
-      ice: hslToHex(h, Math.max(15,s*0.5), Math.min(88, l+30)),
+      ice: hslToHex(h, s*0.5, Math.min(88, l+30)),
     };
   }
 
