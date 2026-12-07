@@ -2156,3 +2156,20 @@ body.preset-spotify.hairlines-off{--line:transparent}
 body.preset-spotify.soft-atmosphere .main{background:linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important}
 body.preset-spotify.patterned-page .main{background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px)!important;background-size:12px 12px!important}
 body.preset-spotify.patterned-page.soft-atmosphere .main{background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px),linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important;background-size:12px 12px,100% 100%!important}
+
+
+/* Radius and divider preferences remain live under the Spotify preset. */
+body.preset-spotify .card,
+body.preset-spotify .album-card,
+body.preset-spotify .artist-card,
+body.preset-spotify .playlist-card,
+body.preset-spotify .track-card{border-radius:var(--radius-card,8px)!important}
+body.preset-spotify .sidebar .playlist-thumb-wrap,
+body.preset-spotify .sidebar .playlist-thumb-wrap img{border-radius:var(--radius-thumb,3px)!important}
+body.preset-spotify.no-hairlines:not(.high-contrast) .card,
+body.preset-spotify.no-hairlines:not(.high-contrast) .album-card,
+body.preset-spotify.no-hairlines:not(.high-contrast) .artist-card,
+body.preset-spotify.no-hairlines:not(.high-contrast) .playlist-card,
+body.preset-spotify.no-hairlines:not(.high-contrast) .track-card,
+body.preset-spotify.no-hairlines:not(.high-contrast) .sidebar,
+body.preset-spotify.no-hairlines:not(.high-contrast) .settings-panel{border-color:transparent!important}
