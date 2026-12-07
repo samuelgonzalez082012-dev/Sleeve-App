@@ -1080,7 +1080,8 @@
       else {
         const title = sectionTitle(element);
         if (title.includes('duplicate') || title === 'stats') currentSection = 'library';
-        else if (title.includes('audio visualizer') || title === 'behavior' || title.includes('audio output')) currentSection = 'playback';
+        else if (title.includes('audio visualizer') || title.includes('audio output') || title === 'behavior') currentSection = 'playback';
+        else if (['headings','library view','sidebar row density','card size','video player size','spacing','main sidebar width','overall app scale','mini player size','navigation'].includes(title)) currentSection = 'customization';
       }
       element.dataset.settingsTab = currentSection;
       element.classList.add('settings-tab-content');
@@ -1108,7 +1109,6 @@
   }
 
   function openDrawer(){
-    initializeSettingsTabs();
     const mainContent = document.querySelector('.main-content');
     if (mainContent && customizeDrawer.parentElement !== mainContent) mainContent.appendChild(customizeDrawer);
     document.body.classList.add('settings-page-active');
@@ -1117,6 +1117,7 @@
     navCustomize.classList.add('active');
 
     createAudioOutputControls();
+    initializeSettingsTabs();
     syncDrawerControls();
     syncAudioOutputControls();
 
