@@ -437,6 +437,7 @@ function emitPlaybackCompleted(duration){
   let seeking = false;
   let currentEngine = 'media';
   let pendingAutoplayId = null;
+  let pendingPlaybackRestore = null;
 // ---------- Demucs stem playback ----------
 
 let stemMode = false;
@@ -1077,6 +1078,7 @@ Object.keys(stemAudio).forEach((name) => {
   stemAudio[name].addEventListener('loadedmetadata', () => {
     if (!stemMode || name !== 'drums') return;
 
+    if (typeof applyPendingPlaybackRestore === 'function') applyPendingPlaybackRestore('stems');
     updateTimeDisplay(
       stemAudio[name].currentTime,
       getStemDuration()
