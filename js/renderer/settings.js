@@ -64,7 +64,7 @@
     playlistThumbSize: 24,
     libraryThumbSize: 34,
     topPageNavigation: false,
-    navPositions: { navHome:'bottom', navArtists:'bottom', navBrowse:'bottom', navStats:'bottom', navHistory:'bottom', navFindMusic:'bottom', navCustomize:'bottom' },
+    navPositions: null,
     appPreset: 'sleeve',
     smartCollapsed: {},
     smartRecentlyAdded: true,
@@ -1145,6 +1145,7 @@
       (position === 'top' ? topPageNav : mainNav).appendChild(item);
     });
   }
+  window.addEventListener('sleeve:navigation-items-ready', applyTopPageNavigation);
   function closeDrawer(){
     customizeDrawer.classList.remove('open');
     drawerOverlay.classList.remove('open');
@@ -1348,7 +1349,7 @@
   document.getElementById('toggleSidebarBlur').addEventListener('change', (e) => updateSetting({ sidebarBlur: e.target.checked }));
   document.querySelectorAll('[data-nav-position]').forEach(select => {
     select.addEventListener('change', () => {
-      const navPositions = Object.assign({}, settings.navPositions || {});
+      const navPositions = Object.assign({}, settings.navPositions || Object.fromEntries(['navHome','navArtists','navBrowse','navStats','navHistory','sleeveFindMusicButton','navCustomize'].map(id => [id, settings.topPageNavigation && id !== 'navCustomize' ? 'top' : 'bottom'])));
       navPositions[select.dataset.navPosition] = select.value;
       updateSetting({ navPositions, topPageNavigation:false });
       applyTopPageNavigation();
