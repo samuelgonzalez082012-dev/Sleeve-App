@@ -790,11 +790,40 @@ async function deleteAllDetectedDuplicateCopies(button) {
             currentView = { type: 'artistRadio', artist: artist.name };
             scheduleRender(searchInput.value);
           });
-          card.querySelector('[data-radio-play-artist]').addEventListener('click', () => {
-            const first = artist.tracks.find(track => track.kind !== 'video');
-            if (!first) return;
-            const index = playlist.findIndex(track => track.id === first.id);
-            if (index !== -1) playTrackAt(index, true, artist.tracks.filter(track => track.kind !== 'video').map(track => track.id));
+          card.querySelector('[data-radio-play-artist]').addEventListener('click', async (event) => {
+            const playButton = event.currentTarget;
+            const originalLabel = playButton.innerHTML;
+            playButton.disabled = true;
+            playButton.innerHTML = '… <span>Building radio</span>';
+            try {
+              // Fetch the artist profile on demand so the Home-page shortcut
+              // uses the same similar-artist mix as the full radio page.
+              let profileState = getArtistProfileState(artist.name);
+              if (!profileState.profile && profileState.status === 'idle') {
+                await loadArtistProfile(artist.name);
+                profileState = getArtistProfileState(artist.name);
+              }
+              const profile = profileState.profile || {};
+              const radioMix = window.SleeveTasteAnalysis
+                && typeof window.SleeveTasteAnalysis.buildArtistRadioMix === 'function'
+                ? window.SleeveTasteAnalysis.buildArtistRadioMix(
+                    playlist, artist.name, profile.similarArtists, profile.radioTracks
+                  )
+                : [];
+              const radioIds = radioMix
+                .filter(item => item.kind === 'owned' && item.track)
+                .map(item => item.track.id);
+              const fallbackIds = artist.tracks
+                .filter(track => track.kind !== 'video')
+                .map(track => track.id);
+              const queueIds = radioIds.length ? radioIds : fallbackIds;
+              const firstId = queueIds[0];
+              const index = playlist.findIndex(track => String(track.id) === String(firstId));
+              if (index !== -1) playTrackAt(index, true, queueIds);
+            } finally {
+              playButton.disabled = false;
+              playButton.innerHTML = originalLabel;
+            }
           });
           artistRadioHomeGrid.appendChild(card);
         });
