@@ -510,6 +510,39 @@
     }catch(err){ console.warn('Sleeve: could not set artist thumbnail', err); }
   });
 
+  // Artist banners are stored separately from the artist portrait so users
+  // can choose different images for the square identity and wide hero.
+  const artistBannerInput = document.getElementById('artistBannerInput');
+  let artistBannerEditKey = null;
+  function openArtistBannerPicker(artistName){
+    artistBannerEditKey = artistName;
+    artistBannerInput.value = '';
+    artistBannerInput.click();
+  }
+  artistBannerInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    const artistName = artistBannerEditKey;
+    artistBannerEditKey = null;
+    if (!file || !artistName) return;
+    try{
+      const blob = await makeThumbBlob(file);
+      const key = 'banner:' + artistName;
+      const existing = artistThumbs.get(key);
+      if (existing && existing.url){ try{ URL.revokeObjectURL(existing.url); }catch(err){} }
+      artistThumbs.set(key, { blob, url: URL.createObjectURL(blob) });
+      await dbPutArtistThumb(key, blob);
+      scheduleRender(searchInput.value);
+    }catch(err){ console.warn('Sleeve: could not set artist banner', err); }
+  });
+  function clearArtistBanner(artistName){
+    const key = 'banner:' + artistName;
+    const existing = artistThumbs.get(key);
+    if (existing && existing.url){ try{ URL.revokeObjectURL(existing.url); }catch(err){} }
+    artistThumbs.delete(key);
+    dbDeleteArtistThumb(key);
+    scheduleRender(searchInput.value);
+  }
+
   function clearArtistThumb(key){
     const existing = artistThumbs.get(key);
     if (existing && existing.url){ try{ URL.revokeObjectURL(existing.url); }catch(err){} }
