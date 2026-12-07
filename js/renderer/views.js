@@ -1101,8 +1101,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
           ${profileBackdrop}
           <div class="artist-profile-hero-shade" aria-hidden="true"></div>
           <div class="artist-profile-heading">
-            <div class="artist-profile-eyebrow"><span class="artist-profile-eyebrow-mark" aria-hidden="true">♪</span> ARTIST</div>
-            <h2>${escapeHtml(currentView.artist)}</h2>
+            <div class="artist-profile-identity">
+              <div class="artist-profile-avatar">${profileThumb && profileThumb.url ? `<img src="${escapeHtml(profileThumb.url)}" alt="" loading="lazy" decoding="async">` : '<span class="artist-profile-avatar-placeholder" aria-hidden="true">♪</span>'}</div>
+              <div><div class="artist-profile-eyebrow"><span class="artist-profile-eyebrow-mark" aria-hidden="true">♪</span> ARTIST</div>
+              <h2>${escapeHtml(currentView.artist)}</h2></div>
+            </div>
             <p>${profileTracks.length.toLocaleString()} tracks <span aria-hidden="true">·</span> ${profileAlbumCount.toLocaleString()} albums in your library</p>
             <div class="artist-profile-actions">
               <button class="artist-profile-action artist-profile-photo-btn" type="button">${profileThumb ? 'Change artist portrait' : 'Add artist portrait'}</button>
