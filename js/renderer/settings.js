@@ -489,7 +489,11 @@
     window.dispatchEvent(new CustomEvent('sleeve-settings-updated', { detail: Object.assign({}, settings) }));
   }
 
-  function savePlaybackState(){
+  const PLAYBACK_SESSION_KEY = 'sleevePlaybackSession.v1';
+  let isRestoringPlaybackSession = false;
+  let lastPlaybackSessionWriteAt = 0;
+
+  function savePlaybackState(forceSessionSave = false){
     try {
       const currentTrack = currentIndex >= 0 ? playlist[currentIndex] : null;
       const currentDuration = currentEngine === 'wasm'
@@ -508,6 +512,11 @@
             ? Object.values(stemAudio || {}).some(audio => audio && !audio.paused)
             : !!(mediaEl && !mediaEl.paused)
       ) : false;
+      const pendingTime = pendingPlaybackRestore && currentTrack
+        && String(pendingPlaybackRestore.trackId) === String(currentTrack.id)
+        ? Number(pendingPlaybackRestore.currentTime)
+        : null;
+      const sessionTime = Number.isFinite(pendingTime) && pendingTime >= 0 ? pendingTime : currentTime;
       const payload = {
         id: currentTrack ? currentTrack.id : null,
         title: currentTrack ? currentTrack.title : 'Nothing playing',
@@ -525,11 +534,35 @@
         updatedAt: Date.now(),
       };
       localStorage.setItem(MINI_STATE_KEY, JSON.stringify(payload));
+      const now = Date.now();
+      if (currentTrack && !isRestoringPlaybackSession
+        && (forceSessionSave || now - lastPlaybackSessionWriteAt >= 1000)) {
+        const session = {
+          version: 1,
+          trackId: currentTrack.id,
+          queueIds: Array.isArray(queueIds) ? queueIds.slice() : [],
+          manualQueueIds: Array.isArray(manualQueueIds) ? manualQueueIds.slice() : [],
+          shuffleEnabled: !!shuffleEnabled,
+          repeatMode,
+          currentTime: sessionTime,
+          duration: Number(currentDuration) || 0,
+          volume: Number.isFinite(Number(volBar.value)) ? Number(volBar.value) : 1,
+          speed: Number(currentSpeed) || 1,
+          wasPlaying: !!isPlaying,
+          updatedAt: now
+        };
+        localStorage.setItem(PLAYBACK_SESSION_KEY, JSON.stringify(session));
+        lastPlaybackSessionWriteAt = now;
+      }
       if (miniPlayerWindow && !miniPlayerWindow.closed) {
         try { miniPlayerWindow.postMessage({ source: 'sleeve-main-player' }, window.location.origin); } catch (e) {}
       }
     } catch (e) {}
   }
+
+  window.addEventListener('pagehide', () => savePlaybackState(true));
+  window.addEventListener('beforeunload', () => savePlaybackState(true));
+  window.setInterval(() => savePlaybackState(), 1000);
 
   function handleMiniPlayerAction(action, value){
     if (!action) return;
