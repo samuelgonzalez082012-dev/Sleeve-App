@@ -1975,34 +1975,105 @@ body.preset-spotify .album-disc-actions button:hover{background:#383838;border-c
 .album-pin-toggle { position: absolute; top: 9px; right: 9px; z-index: 2; padding: 5px 8px; border: 1px solid var(--line, rgba(255,255,255,.15)); border-radius: 999px; background: var(--bg-elevated, #222); color: var(--text, #fff); font-size: 10px; cursor: pointer; }
 .album-pin-toggle[aria-pressed="true"] { color: var(--preset-accent, var(--accent-blue-bright)); border-color: currentColor; }
 
-/* Keep the Spotify Now Playing sidebar alongside Settings instead of hiding it. */
-@media (min-width: 1050px) {
-  body.preset-spotify.settings-page-active .main-content {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(250px, 310px);
-    align-items: stretch;
-    gap: 18px;
-  }
-  body.preset-spotify.settings-page-active .main-content > #customizeDrawer {
-    grid-column: 1;
-    grid-row: 1;
-    width: 100%;
-    min-width: 0;
-  }
-  body.preset-spotify.settings-page-active .main-content > #stagePanel {
-    display: flex !important;
-    grid-column: 2;
-    grid-row: 1;
-    position: sticky;
-    top: 12px;
-    align-self: start;
-    width: 100%;
-    min-width: 0;
-    max-height: calc(100vh - var(--player-h, 84px) - 28px);
-    min-height: 420px;
-    margin: 0;
-  }
+/* Settings is a real content page: one page scroll, no drawer animation or nested scroll area. */
+body.settings-page-active .drawer-overlay { display: none !important; }
+body.settings-page-active .main-content {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 340px);
+  grid-template-rows: auto;
+  align-items: start;
+  align-content: start;
+  gap: 22px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto !important;
+  padding: 18px 28px 42px;
 }
-@media (max-width: 1049px) {
-  body.preset-spotify.settings-page-active .main-content > #stagePanel { display: none !important; }
+body.settings-page-active .main-content > *:not(#customizeDrawer):not(#stagePanel) {
+  display: none !important;
+}
+body.settings-page-active .main-content > #customizeDrawer {
+  grid-column: 1;
+  grid-row: 1;
+  position: static !important;
+  inset: auto !important;
+  display: flex !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 100%;
+  overflow: visible !important;
+  transform: none !important;
+  transition: none !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  z-index: 1;
+}
+body.settings-page-active #customizeDrawer .drawer-header {
+  position: static;
+  padding: 8px 4px 18px;
+  border-bottom: 1px solid var(--line);
+}
+body.settings-page-active #customizeDrawer .drawer-header h3 {
+  font-size: 25px;
+}
+body.settings-page-active #customizeDrawer .drawer-body {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: visible !important;
+  padding: 22px 4px 36px;
+  gap: 26px;
+}
+body.settings-page-active #customizeDrawer .drawer-close {
+  font-size: 0;
+  width: auto;
+  min-width: 58px;
+  padding: 8px 13px;
+  border: 1px solid var(--line-bright);
+  border-radius: 8px;
+}
+body.settings-page-active #customizeDrawer .drawer-close::after {
+  content: 'Home';
+  font-size: 12px;
+}
+body.settings-page-active .main-content > #stagePanel#stagePanel:not(.stage-closed) {
+  display: flex !important;
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 14px;
+  align-self: start;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  max-height: calc(100vh - var(--player-h, 90px) - 34px);
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 16px;
+}
+body.settings-page-active #stagePanel .stage-visual {
+  width: 100% !important;
+  height: auto !important;
+  max-width: none;
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+}
+body.settings-page-active #stagePanel .stage-text {
+  width: 100%;
+  min-width: 0;
+}
+body.settings-page-active #stagePanel .stage-title,
+body.settings-page-active #stagePanel .stage-sub {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  body.settings-page-active .main-content { grid-template-columns: minmax(0, 1fr); }
+  body.settings-page-active .main-content > #stagePanel#stagePanel { display: none !important; }
 }
