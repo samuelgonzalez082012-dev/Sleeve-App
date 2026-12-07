@@ -613,7 +613,7 @@
     document.documentElement.style.setProperty('--stage-artwork-blur', `${Math.max(0, Math.min(64, Number(settings.artworkBackgroundBlur ?? 38)))}px`);
     document.documentElement.style.setProperty('--stage-artwork-intensity', String(Math.max(0, Math.min(100, Number(settings.artworkBackgroundIntensity ?? 72))) / 100));
     document.documentElement.style.setProperty('--stage-artwork-saturation', `${Math.max(0, Math.min(200, Number(settings.artworkBackgroundSaturation ?? 125)))}%`);
-    stagePanel.classList.toggle('artwork-background-enabled', settings.dynamicArtworkBackground !== false && settings.appPreset !== 'spotify' && !stagePanel.classList.contains('has-video'));
+    stagePanel.classList.toggle('artwork-background-enabled', settings.dynamicArtworkBackground !== false && !stagePanel.classList.contains('has-video'));
     document.body.classList.toggle('spotify-now-playing', settings.appPreset === 'spotify' && settings.showStage && !stagePanel.classList.contains('stage-closed'));
     
     cardGrid.classList.toggle('view-list', settings.view === 'list');
