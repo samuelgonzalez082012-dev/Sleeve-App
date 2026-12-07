@@ -728,20 +728,23 @@ async function deleteAllDetectedDuplicateCopies(button) {
         pinnedAlbums.forEach(album => {
           const leadTrack = album.tracks.find(track => track.thumbUrl) || album.tracks[0];
           const artEntry = albumThumbs.get(album.key) || (leadTrack ? albumArtForTrack(leadTrack) : null);
-          const card = document.createElement('article');
-          card.className = 'pinned-album-card';
+          const card = document.createElement('div');
+          card.className = 'card pinned-album-card';
           card.innerHTML = `
-            <button class="pinned-album-open" type="button" data-open-pinned-album aria-label="Open ${escapeHtml(album.name)} by ${escapeHtml(album.artist)}">
-              <span class="pinned-album-art">${albumArtMarkup(artEntry, album.name)}</span>
-              <span class="pinned-album-meta"><strong>${escapeHtml(album.name)}</strong><small>${escapeHtml(album.artist)} · ${album.tracks.length} tracks</small></span>
-            </button>
-            <button class="pinned-album-unpin" type="button" data-unpin-album aria-label="Unpin ${escapeHtml(album.name)}" title="Unpin album">×</button>
+            <div class="card-art">${albumArtMarkup(artEntry, album.name)}</div>
+            <button class="album-pin-toggle" type="button" aria-label="Unpin ${escapeHtml(album.name)}" title="Unpin album">★ Pinned</button>
+            <div class="card-title">${escapeHtml(album.name)}</div>
+            <div class="card-sub">${escapeHtml(album.artist)} · ${album.tracks.length} track${album.tracks.length === 1 ? '' : 's'}</div>
           `;
-          card.querySelector('[data-open-pinned-album]').addEventListener('click', () => {
+          card.addEventListener('click', (event) => {
+            if (event.target.closest('.album-pin-toggle')) return;
             currentView = { type: 'album', artist: album.artist, album: album.name };
             scheduleRender(searchInput.value);
           });
-          card.querySelector('[data-unpin-album]').addEventListener('click', () => togglePinnedAlbum(album.artist, album.name));
+          card.querySelector('.album-pin-toggle').addEventListener('click', (event) => {
+            event.stopPropagation();
+            togglePinnedAlbum(album.artist, album.name);
+          });
           pinnedAlbumsHomeGrid.appendChild(card);
         });
       }

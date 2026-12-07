@@ -1954,24 +1954,17 @@ body.preset-spotify .album-disc-actions button:hover{background:#383838;border-c
 }
 
 
-/* Pinned album quick-access shelf on Home. */
+/* Pinned albums use the same full-size album cards as the library grid. */
 .pinned-albums-home { margin: 0 0 24px; }
 .pinned-albums-home[hidden] { display: none !important; }
 .pinned-albums-home-heading { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 12px; }
 .pinned-albums-home-heading h3 { margin: 3px 0 0; font-size: 19px; }
 .pinned-albums-home-heading p { margin: 4px 0 0; color: var(--text-dim, #a7a7a7); font-size: 12px; }
-.pinned-albums-home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.pinned-album-card { position: relative; min-width: 0; border: 1px solid var(--preset-border, rgba(255,255,255,.08)); border-radius: 10px; background: var(--preset-card, var(--bg-card)); overflow: hidden; }
-.pinned-album-open { display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0; padding: 10px 38px 10px 10px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
-.pinned-album-open:hover { background: var(--preset-hover, rgba(255,255,255,.06)); }
-.pinned-album-art { display: grid; flex: 0 0 52px; width: 52px; height: 52px; overflow: hidden; place-items: center; border-radius: 6px; background: var(--bg-elevated-2, #292929); }
-.pinned-album-art img, .pinned-album-art video { width: 100%; height: 100%; object-fit: cover; }
-.pinned-album-meta { display: grid; min-width: 0; gap: 4px; }
-.pinned-album-meta strong, .pinned-album-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pinned-album-meta strong { font-size: 12px; }
-.pinned-album-meta small { color: var(--text-dim, #a7a7a7); font-size: 10px; }
-.pinned-album-unpin { position: absolute; top: 7px; right: 7px; width: 25px; height: 25px; border: 0; border-radius: 50%; background: transparent; color: var(--text-dim, #a7a7a7); font-size: 19px; cursor: pointer; }
-.pinned-album-unpin:hover { background: var(--preset-hover, rgba(255,255,255,.1)); color: var(--text, #fff); }
+.pinned-albums-home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; }
+.pinned-albums-home-grid .pinned-album-card { min-width: 0; }
+.pinned-albums-home-grid .pinned-album-card .card-art { aspect-ratio: 1 / 1; }
+.pinned-albums-home-grid .pinned-album-card .card-art img,
+.pinned-albums-home-grid .pinned-album-card .card-art video { width: 100%; height: 100%; object-fit: cover; }
 .album-pin-toggle { position: absolute; top: 9px; right: 9px; z-index: 2; padding: 5px 8px; border: 1px solid var(--line, rgba(255,255,255,.15)); border-radius: 999px; background: var(--bg-elevated, #222); color: var(--text, #fff); font-size: 10px; cursor: pointer; }
 .album-pin-toggle[aria-pressed="true"] { color: var(--preset-accent, var(--accent-blue-bright)); border-color: currentColor; }
 
