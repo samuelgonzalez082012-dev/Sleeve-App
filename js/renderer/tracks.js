@@ -234,11 +234,9 @@
         const album = String(tags.album || '').trim();
         const genre = String(tags.genre || '').trim();
         // FLAC/Vorbis commonly stores the release year in DATE rather than YEAR.
-        const yearRaw = [
-          tags.year, tags.date, tags.originaldate, tags.originalDate,
-          tags.releasedate, tags.releaseDate, tags.TDRC
-        ].find(value => value != null && String(value).trim()) || '';
-        const year = (String(yearRaw).match(/\d{4}/) || [])[0] || null;
+        const year = window.SleeveLibraryNormalization
+          ? window.SleeveLibraryNormalization.extractReleaseYear(tags)
+          : ((String(tags.year || tags.date || '').match(/\d{4}/) || [])[0] || null);
         const trackRaw = (tags.track || '').toString().trim();
         const trackNum = trackRaw ? (parseInt(trackRaw, 10) || null) : null;
         const discTag = tags.disk || tags.disc || tags.discnumber || '';
