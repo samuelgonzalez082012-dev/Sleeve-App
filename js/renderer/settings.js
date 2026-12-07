@@ -860,7 +860,6 @@
     const notes = overlay.querySelector('.sleeve-update-changelog');
     notes.hidden = !changelog;
     notes.textContent = changelog;
-    overlay.querySelector('[data-update-dismiss]').textContent = install ? 'Ignore' : 'Close';
     const installButton = overlay.querySelector('[data-update-install]');
     installButton.hidden = !install;
     installButton.disabled = false;
