@@ -1976,14 +1976,10 @@ body.preset-spotify .album-disc-actions button:hover{background:#383838;border-c
 .album-pin-toggle[aria-pressed="true"] { color: var(--preset-accent, var(--accent-blue-bright)); border-color: currentColor; }
 
 /* Settings is a real content page: one page scroll, no drawer animation or nested scroll area. */
+/* Keep #stagePanel on the exact same Home-page fixed positioning and sizing rules. */
 body.settings-page-active .drawer-overlay { display: none !important; }
 body.settings-page-active .main-content {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(290px, 340px);
-  grid-template-rows: auto;
-  align-items: start;
-  align-content: start;
-  gap: 22px;
+  display: block !important;
   height: 100%;
   min-height: 0;
   overflow-y: auto !important;
@@ -1993,8 +1989,6 @@ body.settings-page-active .main-content > *:not(#customizeDrawer):not(#stagePane
   display: none !important;
 }
 body.settings-page-active .main-content > #customizeDrawer {
-  grid-column: 1;
-  grid-row: 1;
   position: static !important;
   inset: auto !important;
   display: flex !important;
@@ -2016,9 +2010,7 @@ body.settings-page-active #customizeDrawer .drawer-header {
   padding: 8px 4px 18px;
   border-bottom: 1px solid var(--line);
 }
-body.settings-page-active #customizeDrawer .drawer-header h3 {
-  font-size: 25px;
-}
+body.settings-page-active #customizeDrawer .drawer-header h3 { font-size: 25px; }
 body.settings-page-active #customizeDrawer .drawer-body {
   display: flex;
   flex: 0 0 auto;
@@ -2038,42 +2030,4 @@ body.settings-page-active #customizeDrawer .drawer-close {
 body.settings-page-active #customizeDrawer .drawer-close::after {
   content: 'Home';
   font-size: 12px;
-}
-body.settings-page-active .main-content > #stagePanel#stagePanel:not(.stage-closed) {
-  display: flex !important;
-  grid-column: 2;
-  grid-row: 1;
-  position: sticky;
-  top: 14px;
-  align-self: start;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  gap: 16px;
-  width: 100%;
-  min-width: 0;
-  max-height: calc(100vh - var(--player-h, 90px) - 34px);
-  min-height: 0;
-  overflow-y: auto;
-  margin: 0;
-  padding: 16px;
-}
-body.settings-page-active #stagePanel .stage-visual {
-  width: 100% !important;
-  height: auto !important;
-  max-width: none;
-  aspect-ratio: 1 / 1;
-  flex: 0 0 auto;
-}
-body.settings-page-active #stagePanel .stage-text {
-  width: 100%;
-  min-width: 0;
-}
-body.settings-page-active #stagePanel .stage-title,
-body.settings-page-active #stagePanel .stage-sub {
-  overflow-wrap: anywhere;
-}
-@media (max-width: 1050px) {
-  body.settings-page-active .main-content { grid-template-columns: minmax(0, 1fr); }
-  body.settings-page-active .main-content > #stagePanel#stagePanel { display: none !important; }
 }
