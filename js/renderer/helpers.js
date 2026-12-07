@@ -723,3 +723,55 @@
   if (typeof module === 'object' && module.exports) module.exports.playbackQueue = api;
   if (root) root.SleevePlaybackQueue = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* Playback session validation shared by startup and regression tests. */
+(function attachSleevePlaybackSession(root) {
+  function normalizePlaybackSession(raw, tracks) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(tracks)) return null;
+    const validIds = new Map(tracks.filter(track => track && track.id != null).map(track => [String(track.id), track.id]));
+    if (!validIds.has(String(raw.trackId))) return null;
+
+    const trackId = validIds.get(String(raw.trackId));
+    const normalizeIds = (values) => {
+      const seen = new Set();
+      return (Array.isArray(values) ? values : []).reduce((result, value) => {
+        const key = String(value);
+        if (!validIds.has(key) || seen.has(key)) return result;
+        seen.add(key);
+        result.push(validIds.get(key));
+        return result;
+      }, []);
+    };
+
+    const queueIds = normalizeIds(raw.queueIds);
+    if (!queueIds.some(id => String(id) === String(trackId))) queueIds.unshift(trackId);
+    const queueSet = new Set(queueIds.map(String));
+    const manualQueueIds = normalizeIds(raw.manualQueueIds).filter(id => !queueSet.has(String(id)));
+    const duration = Number(raw.duration);
+    const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+    let currentTime = Number(raw.currentTime);
+    if (!Number.isFinite(currentTime) || currentTime < 0) currentTime = 0;
+    if (safeDuration > 0) currentTime = Math.min(currentTime, Math.max(0, safeDuration - 0.1));
+
+    const volume = Number(raw.volume);
+    const speed = Number(raw.speed);
+    return {
+      version: 1,
+      trackId,
+      queueIds,
+      manualQueueIds,
+      shuffleEnabled: raw.shuffleEnabled === true,
+      repeatMode: ['off', 'all', 'one'].includes(raw.repeatMode) ? raw.repeatMode : 'off',
+      currentTime,
+      duration: safeDuration,
+      volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1,
+      speed: Number.isFinite(speed) ? Math.max(0.25, Math.min(4, speed)) : 1,
+      wasPlaying: raw.wasPlaying === true,
+      updatedAt: Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0
+    };
+  }
+
+  const api = { normalizePlaybackSession };
+  if (typeof module === 'object' && module.exports) module.exports.playbackSession = api;
+  if (root) root.SleevePlaybackSession = api;
+})(typeof window !== 'undefined' ? window : globalThis);
