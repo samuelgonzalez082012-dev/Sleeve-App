@@ -2355,23 +2355,17 @@ async function deleteAllDetectedDuplicateCopies(button) {
     // from a different album while something was still queued silently
     // kept playing through the old context instead of switching to it.
     const selectedId = playlist[index].id;
+    const buildQueue = (ids) => window.SleevePlaybackQueue
+      ? window.SleevePlaybackQueue.buildPlaybackQueue(ids, selectedId, shuffleEnabled)
+      : (shuffleEnabled
+        ? [selectedId, ...shuffleArray(ids.filter(id => id !== selectedId))]
+        : (ids.includes(selectedId) ? ids.slice() : [selectedId, ...ids]));
     const viewIds = (queueContextIds && queueContextIds.length) ? queueContextIds.slice() : computeQueueForView();
     if (viewIds && viewIds.length){
-      const baseIds = viewIds.includes(selectedId) ? viewIds : [selectedId, ...viewIds];
-      if (shuffleEnabled){
-        // The selected song must remain first; only randomize what follows it.
-        queueIds = [selectedId, ...shuffleArray(baseIds.filter(id => id !== selectedId))];
-      } else {
-        queueIds = baseIds;
-      }
+      queueIds = buildQueue(viewIds);
     } else if (!queueIds.length){
       const ids = currentViewTrackIds();
-      const baseIds = (ids && ids.length ? ids : playlist.map(t => t.id));
-      if (shuffleEnabled){
-        queueIds = [selectedId, ...shuffleArray(baseIds.filter(id => id !== selectedId))];
-      } else {
-        queueIds = baseIds.includes(selectedId) ? baseIds.slice() : [selectedId, ...baseIds];
-      }
+      queueIds = buildQueue(ids && ids.length ? ids : playlist.map(t => t.id));
     }
     activeQueueIds = queueIds.slice();
     loadTrack(index, autoplay);
