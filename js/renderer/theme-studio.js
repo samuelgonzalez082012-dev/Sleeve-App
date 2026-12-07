@@ -41,6 +41,26 @@
       palette: { bg:'#101a15', bgSidebar:'#09120e', bgElevated:'#1b2a21', bgElevated2:'#263b2e', bgCard:'#15231b', bgCardHover:'#21352a', text:'#edf3e9', textDim:'#afc1ae', textDimmer:'#788f7c', accent:'#91c69b' },
       design: { font:'sans', heading:'editorial', radius:13, spacing:20, playback:'soft' }
     },
+    spotify: {
+      name: 'Spotify', description: 'Pure black, charcoal panels and a vivid listening-green accent.',
+      palette: { bg:'#000000', bgSidebar:'#000000', bgElevated:'#121212', bgElevated2:'#242424', bgCard:'#121212', bgCardHover:'#1f1f1f', text:'#ffffff', textDim:'#b3b3b3', textDimmer:'#777777', accent:'#1ed760' },
+      design: { font:'sans', heading:'sans', radius:14, spacing:18, playback:'pill' }
+    },
+    deezer: {
+      name: 'Deezer', description: 'Black and purple-gray surfaces with playful periwinkle highlights.',
+      palette: { bg:'#000000', bgSidebar:'#121216', bgElevated:'#1c1c22', bgElevated2:'#292832', bgCard:'#18181f', bgCardHover:'#24242d', text:'#ffffff', textDim:'#b9b8c5', textDimmer:'#858493', accent:'#99b5fc' },
+      design: { font:'sans', heading:'rounded', radius:15, spacing:19, playback:'soft' }
+    },
+    tidal: {
+      name: 'Tidal', description: 'Near-pure black, restrained gray surfaces and crisp white controls.',
+      palette: { bg:'#000000', bgSidebar:'#000000', bgElevated:'#171717', bgElevated2:'#242424', bgCard:'#151515', bgCardHover:'#242424', text:'#ffffff', textDim:'#b7b7b7', textDimmer:'#777777', accent:'#ffffff' },
+      design: { font:'sans', heading:'sans', radius:5, spacing:16, playback:'square' }
+    },
+    qobuz: {
+      name: 'Qobuz', description: 'Audiophile near-black surfaces with understated gold hardware details.',
+      palette: { bg:'#141414', bgSidebar:'#111111', bgElevated:'#1d1d1d', bgElevated2:'#292929', bgCard:'#191919', bgCardHover:'#252525', text:'#ffffff', textDim:'#b7b7b7', textDimmer:'#858078', accent:'#d6a84f' },
+      design: { font:'sans', heading:'editorial', radius:8, spacing:17, playback:'square' }
+    },
     aurora: {
       name: 'Aurora', description: 'Deep neutral glass with a vivid orchid-to-cyan atmosphere.',
       palette: { bg:'#11121c', bgSidebar:'#090b13', bgElevated:'#1c2030', bgElevated2:'#292e43', bgCard:'#171a29', bgCardHover:'#252b40', text:'#f3f4ff', textDim:'#b0b5d0', textDimmer:'#777f9e', accent:'#b28cff' },
