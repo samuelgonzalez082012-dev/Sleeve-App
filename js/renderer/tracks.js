@@ -165,6 +165,7 @@
         catalogNumber: null,
         duration: null,
         manualMetadata: {},
+        metadataScanVersion: 0,
         playCount: 0,
         lastPlayedAt: null,
         addedAt: Date.now(),
@@ -209,17 +210,35 @@
   // ---------- Artist/album tag reading ----------
   // Reads ID3 (or similar) tags from the file itself so tracks can be
   // grouped by artist/album without the user typing anything in.
-  function readTags(track){
-    if (track.kind === 'video') return;
+  const TAG_SCAN_VERSION = 1;
+  const metadataScanInFlight = new WeakSet();
+
+  function readTags(track, options){
+    if (!track || track.kind === 'video') return;
     if (typeof jsmediatags === 'undefined') return;
+    const force = !!(options && options.force);
+    if (!force && Number(track.metadataScanVersion) >= TAG_SCAN_VERSION) return;
+    if (metadataScanInFlight.has(track)) return;
+    metadataScanInFlight.add(track);
+
+    const finishScan = () => {
+      track.metadataScanVersion = TAG_SCAN_VERSION;
+      metadataScanInFlight.delete(track);
+      if (!track.remoteNetworkTrack) dbPut(track);
+    };
+
     jsmediatags.read(track.file, {
       onSuccess: (tag) => {
         const tags = (tag && tag.tags) || {};
-        const artist = (tags.artist || '').trim();
-        const album = (tags.album || '').trim();
-        const genre = (tags.genre || '').trim();
-        const yearRaw = (tags.year || '').toString().trim();
-        const year = (yearRaw.match(/\d{4}/) || [])[0] || null;
+        const artist = String(tags.artist || '').trim();
+        const album = String(tags.album || '').trim();
+        const genre = String(tags.genre || '').trim();
+        // FLAC/Vorbis commonly stores the release year in DATE rather than YEAR.
+        const yearRaw = [
+          tags.year, tags.date, tags.originaldate, tags.originalDate,
+          tags.releasedate, tags.releaseDate, tags.TDRC
+        ].find(value => value != null && String(value).trim()) || '';
+        const year = (String(yearRaw).match(/\d{4}/) || [])[0] || null;
         const trackRaw = (tags.track || '').toString().trim();
         const trackNum = trackRaw ? (parseInt(trackRaw, 10) || null) : null;
         const discTag = tags.disk || tags.disc || tags.discnumber || '';
@@ -238,15 +257,21 @@
         if (discNum != null && discNum !== track.discNum){ track.discNum = discNum; changed = true; }
         if (recordLabel && recordLabel !== track.recordLabel){ track.recordLabel = recordLabel; changed = true; }
         if (catalogNumber && catalogNumber !== track.catalogNumber){ track.catalogNumber = catalogNumber; changed = true; }
+        finishScan();
         if (changed){
-          dbPut(track);
           scheduleDuplicateScan();
-          if (currentView.type === 'artists' || currentView.type === 'artistAlbums' || currentView.type === 'album' || playlists.some(item => item.isSmart)){
+          if (currentView.type === 'artists' || currentView.type === 'artistAlbums' || currentView.type === 'album'
+            || currentView.type === 'browse' || currentView.type === 'browseGroup'
+            || playlists.some(item => item.isSmart)){
             scheduleRender(searchInput.value);
           }
         }
       },
-      onError: () => { /* file has no readable tags — leave artist/album unset */ }
+      onError: () => {
+        // Record the attempted scan so files without readable tags are not
+        // reparsed on every launch. The metadata editor can explicitly retry.
+        finishScan();
+      }
     });
   }
 
@@ -433,7 +458,7 @@
     scheduleRender(searchInput.value);
     // If a field was cleared, give the real file tag a chance to come back.
     if (!Object.keys(track.manualMetadata).length || Object.keys(values).some(k => !values[k])){
-      readTags(track);
+      readTags(track, { force: true });
     }
   });
 
@@ -862,11 +887,13 @@
     playlist.forEach(t => {
       if (t.kind === 'video') return;
       const genre = (t.genre || '').trim() || 'Unknown Genre';
-      if (!map.has(genre)) map.set(genre, []);
-      map.get(genre).push(t);
+      const key = genre === 'Unknown Genre' ? genre : normalizeGenreKey(genre);
+      if (!map.has(key)) map.set(key, { name: genre, tracks: [] });
+      const group = map.get(key);
+      if (genre !== 'Unknown Genre' && genre.localeCompare(group.name) < 0) group.name = genre;
+      group.tracks.push(t);
     });
-    return Array.from(map.entries())
-      .map(([name, tracks]) => ({ name, tracks }))
+    return Array.from(map.values())
       .sort((a, b) => {
         if (a.name === 'Unknown Genre') return 1;
         if (b.name === 'Unknown Genre') return -1;
@@ -886,14 +913,14 @@
   }
 
   function canonicalAlbumName(value){
-    const raw = String(value || '').trim() || 'Unknown Album';
-    if (raw === 'Unknown Album') return raw;
-    const canonical = raw
-      .replace(/^\s*(?:cd|disc|disk)\s*[-_.# ]*0*\d+\s*[-_.: ]+\s*/i, '')
-      .replace(/\s*[\[(（]?\s*(?:cd|disc|disk)\s*[-_.#]?\s*0*\d+\s*[\])）]?\s*$/i, '')
-      .replace(/[\s._-]+$/, '')
-      .trim();
-    return canonical || raw;
+    return window.SleeveLibraryNormalization
+      ? window.SleeveLibraryNormalization.canonicalAlbumName(value)
+      : (String(value || '').trim() || 'Unknown Album');
+  }
+  function normalizeGenreKey(value){
+    return window.SleeveLibraryNormalization
+      ? window.SleeveLibraryNormalization.normalizeGenreKey(value)
+      : String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
   }
 
   function getAlbumDiscNumber(track){
