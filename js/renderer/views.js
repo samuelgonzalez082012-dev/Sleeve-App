@@ -2226,6 +2226,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
 
   mediaEl.addEventListener('loadedmetadata', () => {
     restoreMediaAudio();
+    applyPendingPlaybackRestore('media');
     stageVisual.classList.toggle('has-video', mediaEl.videoWidth > 0);
     stagePanel.classList.toggle('has-video', mediaEl.videoWidth > 0);
     videoPipBtn.style.display = mediaEl.videoWidth > 0 ? 'inline-block' : 'none';
@@ -2590,6 +2591,84 @@ seekBar.addEventListener('change', () => {
     }
   });
 
+  function applyPendingPlaybackRestore(engine) {
+    const pending = pendingPlaybackRestore;
+    const track = currentIndex >= 0 ? playlist[currentIndex] : null;
+    if (!pending || !track || String(track.id) !== String(pending.trackId)) return false;
+    const target = Math.max(0, Number(pending.currentTime) || 0);
+    try {
+      if (engine === 'media' && currentEngine === 'media') {
+        if (mediaEl.readyState < 1) return false;
+        mediaEl.currentTime = target;
+      } else if (engine === 'stems' && currentEngine === 'stems') {
+        if (!Number.isFinite(stemAudio.drums.duration)) return false;
+        setAllStemTimes(target);
+      } else {
+        return false;
+      }
+      pendingPlaybackRestore = null;
+      updateTimeDisplay(target, engine === 'stems' ? getStemDuration() : mediaEl.duration);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function restorePlaybackSession() {
+    let raw = null;
+    try {
+      const stored = localStorage.getItem(PLAYBACK_SESSION_KEY);
+      raw = stored ? JSON.parse(stored) : null;
+    } catch (_) {}
+    const session = window.SleevePlaybackSession
+      ? window.SleevePlaybackSession.normalizePlaybackSession(raw, playlist)
+      : null;
+    if (!session) {
+      if (raw) {
+        try { localStorage.removeItem(PLAYBACK_SESSION_KEY); } catch (_) {}
+      }
+      if (playlist.length) await loadTrack(0, false);
+      return;
+    }
+
+    const trackIndex = playlist.findIndex(track => String(track.id) === String(session.trackId));
+    if (trackIndex < 0) {
+      if (playlist.length) await loadTrack(0, false);
+      return;
+    }
+
+    isRestoringPlaybackSession = true;
+    try {
+      queueIds = session.queueIds.length ? session.queueIds.slice() : [session.trackId];
+      activeQueueIds = queueIds.slice();
+      manualQueueIds = session.manualQueueIds.slice();
+      shuffleEnabled = session.shuffleEnabled;
+      repeatMode = session.repeatMode;
+      currentSpeed = session.speed;
+      speedSelect.value = String(session.speed);
+      setVolume(session.volume);
+      setShuffle(session.shuffleEnabled);
+      setRepeat(session.repeatMode);
+      pendingPlaybackRestore = { trackId: session.trackId, currentTime: session.currentTime };
+      await loadTrack(trackIndex, false);
+
+      if (currentEngine === 'wasm') {
+        wasmOffset = session.currentTime;
+        pendingPlaybackRestore = null;
+        updateTimeDisplay(session.currentTime, wasmBuffer ? wasmBuffer.duration : session.duration);
+      } else if (currentEngine === 'stems') {
+        setAllStemTimes(session.currentTime);
+        applyPendingPlaybackRestore('stems');
+      } else {
+        applyPendingPlaybackRestore('media');
+      }
+    } finally {
+      isRestoringPlaybackSession = false;
+    }
+    savePlaybackState(true);
+    renderQueue();
+  }
+
   // ---------- Restore saved library on load ----------
   (async function init(){
     const saveNote = document.getElementById('saveNote');
@@ -2644,7 +2723,7 @@ seekBar.addEventListener('change', () => {
 
     scheduleRender();
     scheduleLocalNetworkLibrarySync();
-    if (playlist.length > 0) loadTrack(0, false);
+    await restorePlaybackSession();
   })();
 ;
 console.log("SLEEVE RENDERER LOADED");
