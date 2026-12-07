@@ -672,18 +672,18 @@
     const raw = String(value || '').trim() || 'Unknown Album';
     if (raw === 'Unknown Album') return raw;
     const canonical = raw
-      .replace(/^\\s*(?:cd|disc|disk)\\s*[-_.# ]*0*\\d+\\s*[-_.: ]+\\s*/i, '')
-      .replace(/\\s*[\\[(（]?\\s*(?:cd|disc|disk)\\s*[-_.#]?\\s*0*\\d+\\s*[\\])）]?\\s*$/i, '')
-      .replace(/[\\s._-]+$/, '')
+      .replace(/^\s*(?:cd|disc|disk)\s*[-_.# ]*0*\d+\s*[-_.: ]+\s*/i, '')
+      .replace(/\s*[\[(（]?\s*(?:cd|disc|disk)\s*[-_.#]?\s*0*\d+\s*[\])）]?\s*$/i, '')
+      .replace(/[\s._-]+$/, '')
       .trim();
     return canonical || raw;
   }
   function normalizeLabel(value) {
     return String(value || '').normalize('NFKD')
-      .replace(/\\p{M}/gu, '')
+      .replace(/\p{M}/gu, '')
       .normalize('NFKC')
       .trim()
-      .replace(/\\s+/g, ' ')
+      .replace(/\s+/g, ' ')
       .toLocaleLowerCase();
   }
   function normalizeAlbumKey(value) {
