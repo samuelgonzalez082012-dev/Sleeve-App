@@ -3049,7 +3049,7 @@ console.log("SLEEVE RENDERER LOADED");
       const track = trackById.get(String(event.trackId));
       const artist = event.artist || 'Unknown Artist';
       const album = canonicalAlbumName(event.album);
-      const albumKey = normalizeLabel(artist)+' · '+normalizeAlbumKey(album);
+      const albumKey = normalizeArtistCredit(artist)+' · '+normalizeAlbumKey(album);
       if (!albums.has(albumKey)) albums.set(albumKey, {name:album,artist,events:[],last:event,track});
       albums.get(albumKey).events.push(event);
       if (event.playlistId && event.playlistName) {
