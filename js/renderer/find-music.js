@@ -707,6 +707,7 @@
   navButton.id = 'sleeveFindMusicButton';
   navButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/><path d="M8 10.8h5.6"/></svg><span>Find Music</span>';
   nav.appendChild(navButton);
+  window.dispatchEvent(new CustomEvent('sleeve:navigation-items-ready'));
 
   const overlay = document.createElement('div');
   overlay.className = 'find-music-overlay';
