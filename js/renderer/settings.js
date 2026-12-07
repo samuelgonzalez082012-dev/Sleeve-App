@@ -829,6 +829,65 @@
     }
   }
 
+  function showSleeveUpdateDialog({ title = 'Sleeve has an update', message = 'A verified update is ready to install.', changelog = '', install = false } = {}) {
+    let overlay = document.getElementById('sleeveUpdateOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'sleeveUpdateOverlay';
+      overlay.className = 'sleeve-update-overlay';
+      overlay.hidden = true;
+      overlay.innerHTML = '<section class="sleeve-update-dialog" role="dialog" aria-modal="true" aria-labelledby="sleeveUpdateTitle"><h2 id="sleeveUpdateTitle"></h2><p class="sleeve-update-message"></p><div class="sleeve-update-changelog" hidden></div><div class="sleeve-update-actions"><button type="button" data-update-dismiss>Close</button><button type="button" class="sleeve-update-install" data-update-install>Install</button></div></section>';
+      document.body.appendChild(overlay);
+      overlay.querySelector('[data-update-dismiss]').addEventListener('click', () => { overlay.hidden = true; });
+      overlay.addEventListener('click', event => { if (event.target === overlay) overlay.hidden = true; });
+      overlay.querySelector('[data-update-install]').addEventListener('click', async () => {
+        const button = overlay.querySelector('[data-update-install]');
+        button.disabled = true;
+        button.textContent = 'Restarting…';
+        try {
+          const result = await window.electronAPI?.restartToApplyResourceUpdates?.();
+          if (!result?.ok) throw new Error(result?.error || 'The update could not be installed.');
+        } catch (error) {
+          button.disabled = false;
+          button.textContent = 'Install';
+          const messageEl = overlay.querySelector('.sleeve-update-message');
+          messageEl.textContent = error?.message || 'Sleeve could not restart.';
+        }
+      });
+    }
+    overlay.querySelector('#sleeveUpdateTitle').textContent = title;
+    overlay.querySelector('.sleeve-update-message').textContent = message;
+    const notes = overlay.querySelector('.sleeve-update-changelog');
+    notes.hidden = !changelog;
+    notes.textContent = changelog;
+    const installButton = overlay.querySelector('[data-update-install]');
+    installButton.hidden = !install;
+    installButton.disabled = false;
+    installButton.textContent = 'Install';
+    overlay.hidden = false;
+  }
+
+  window.electronAPI?.onResourceUpdateAvailable?.(status => {
+    if (status?.status !== 'staged') return;
+    showSleeveUpdateDialog({
+      title: 'Sleeve has an update',
+      message: 'A verified update is ready. Install now or ignore this notification and install later from Settings.',
+      changelog: status.changelog || '',
+      install: true
+    });
+    renderResourceUpdateStatus(status);
+  });
+
+  window.electronAPI?.consumeAppliedResourceChangelog?.().then(update => {
+    if (!update) return;
+    showSleeveUpdateDialog({
+      title: 'Sleeve has been updated',
+      message: 'Sleeve restarted and successfully installed the update.',
+      changelog: update.changelog || 'The latest Sleeve application files were installed.',
+      install: false
+    });
+  }).catch(error => console.warn('[Sleeve updater] Could not load update changelog:', error));
+
   if (resourceUpdatesCheckBtn) {
     resourceUpdatesCheckBtn.addEventListener('click', async () => {
       if (!window.electronAPI?.checkResourceUpdates) {
@@ -841,6 +900,7 @@
       try {
         const result = await window.electronAPI.checkResourceUpdates();
         renderResourceUpdateStatus(result);
+        if (result?.status === 'staged') showSleeveUpdateDialog({ title: 'Sleeve has an update', message: 'A verified update is ready. Install now or ignore this notification and install later from Settings.', changelog: result.changelog || '', install: true });
       } catch (error) {
         renderResourceUpdateStatus({
           status: 'error',

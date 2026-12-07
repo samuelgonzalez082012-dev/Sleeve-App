@@ -99,6 +99,11 @@ ipcMain.handle('resources:update-status', async (event) => {
   return getResourceUpdateService().getStatus();
 });
 
+ipcMain.handle('resources:consume-applied-changelog', async (event) => {
+  assertPrimaryWindowSender(event);
+  return getResourceUpdateService().consumeAppliedChangelog();
+});
+
 function stopAutomaticResourceChecks() {
   if (automaticResourceCheckStartupTimer) clearTimeout(automaticResourceCheckStartupTimer);
   if (automaticResourceCheckInterval) clearInterval(automaticResourceCheckInterval);
@@ -110,6 +115,7 @@ async function runAutomaticResourceCheck() {
   try {
     const result = await getResourceUpdateService().checkForUpdates();
     console.log('[Sleeve resources] Automatic check:', result.status);
+    if (result.status === 'staged' && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('resources:update-available', result);
     return result;
   } catch (error) {
     console.warn('[Sleeve resources] Automatic check failed:', error.message || error);

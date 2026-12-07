@@ -249,7 +249,7 @@ class ResourceUpdateService {
       const treeBytes = await requestBuffer(API_ROOT + '/git/trees/' + commit.commit.tree.sha + '?recursive=1', 8 * 1024 * 1024);
       const tree = JSON.parse(treeBytes.toString('utf8'));
       if (!Array.isArray(tree.tree) || tree.truncated) throw new Error('GitHub repository tree is incomplete; refusing to update.');
-      return { commit: commit.sha, entries: tree.tree };
+      return { commit: commit.sha, message: String(commit.commit.message || '').slice(0, 20000), entries: tree.tree };
     });
     this.fetchResource = options.fetchResource || (async (url) => requestBuffer(url, MAX_REPOSITORY_FILE_BYTES));
     this.inFlight = null;
@@ -282,7 +282,7 @@ class ResourceUpdateService {
   getStatus() {
     const pending = this._readPointer(this.pendingPointerPath, 'pending');
     if (pending) return {
-      status: 'staged', generatedAt: pending.generatedAt,
+      status: 'staged', generatedAt: pending.generatedAt, changelog: pending.changelog || '',
       fileCount: pending.changed.length + pending.deleted.length,
       bytes: pending.bytes
     };
@@ -482,7 +482,7 @@ class ResourceUpdateService {
         }
         const pointer = {
           schemaVersion: 2, stageDirectory, commit: snapshot.commit,
-          generatedAt: new Date().toISOString(), files: remote,
+          generatedAt: new Date().toISOString(), changelog: String(snapshot.message || 'Sleeve application files have been updated.').slice(0, 20000), files: remote,
           changed: staged, bundled, deleted, bytes: bytesDownloaded
         };
         atomicWrite(this.pendingPointerPath, Buffer.from(JSON.stringify(pointer, null, 2) + '\n'));
@@ -662,13 +662,29 @@ class ResourceUpdateService {
       try { fs.rmSync(this.pendingPointerPath, { force: true }); } catch (_) {}
       this.lastStatus = {
         status: 'applied', fileCount: pending.changed.length + pending.deleted.length,
-        bytes: pending.bytes || 0, generatedAt: pending.generatedAt
+        bytes: pending.bytes || 0, generatedAt: pending.generatedAt,
+        changelog: pending.changelog || 'Sleeve application files were updated.'
       };
+      atomicWrite(path.join(this.updateDataPath, 'applied-changelog.json'), Buffer.from(JSON.stringify({
+        schemaVersion: 1, generatedAt: pending.generatedAt, commit: pending.commit,
+        changelog: this.lastStatus.changelog, fileCount: this.lastStatus.fileCount
+      }, null, 2) + '\\n'));
       return { ...this.lastStatus };
     } catch (error) {
       if (!committed) fs.rmSync(versionPath, { recursive: true, force: true });
       throw error;
     }
+  }
+
+  consumeAppliedChangelog() {
+    const filePath = path.join(this.updateDataPath, 'applied-changelog.json');
+    const bytes = readRegularFile(filePath);
+    if (!bytes) return null;
+    let value;
+    try { value = JSON.parse(bytes.toString('utf8')); } catch { value = null; }
+    fs.rmSync(filePath, { force: true });
+    if (!value || value.schemaVersion !== 1 || typeof value.changelog !== 'string') return null;
+    return { generatedAt: value.generatedAt, commit: value.commit, changelog: value.changelog, fileCount: value.fileCount };
   }
 
   rollbackActiveUpdate() {

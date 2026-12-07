@@ -15,6 +15,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   downloadRepositoryFile: (relativePath) => ipcRenderer.invoke('resources:download-repository-file', relativePath),
   checkResourceUpdates: () => ipcRenderer.invoke('resources:check-updates'),
   getResourceUpdateStatus: () => ipcRenderer.invoke('resources:update-status'),
+  consumeAppliedResourceChangelog: () => ipcRenderer.invoke('resources:consume-applied-changelog'),
+  onResourceUpdateAvailable: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('resources:update-available', listener);
+    return () => ipcRenderer.removeListener('resources:update-available', listener);
+  },
   getResourceAutoCheckPreferences: () => ipcRenderer.invoke('resources:auto-check-preferences'),
   setResourceAutoChecks: (enabled) => ipcRenderer.invoke('resources:set-auto-checks', enabled),
   restartToApplyResourceUpdates: () => ipcRenderer.invoke('resources:restart-to-apply'),

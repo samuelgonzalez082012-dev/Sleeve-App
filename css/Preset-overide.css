@@ -2024,3 +2024,15 @@ body.settings-page-active #customizeDrawer .drawer-close::after {
   content: 'Home';
   font-size: 12px;
 }
+
+
+/* Update prompts and post-restart changelog. */
+.sleeve-update-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.62);backdrop-filter:blur(7px);}
+.sleeve-update-overlay[hidden]{display:none!important;}
+.sleeve-update-dialog{width:min(480px,100%);padding:24px;border:1px solid var(--line-bright,rgba(255,255,255,.16));border-radius:16px;background:var(--bg-elevated,#202020);color:var(--text,#fff);box-shadow:0 24px 80px rgba(0,0,0,.5);}
+.sleeve-update-dialog h2{margin:0 0 8px;font-size:21px;}
+.sleeve-update-dialog p{margin:0 0 18px;color:var(--text-dim,#aaa);font-size:13px;line-height:1.55;white-space:pre-wrap;}
+.sleeve-update-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;}
+.sleeve-update-actions button{min-height:36px;padding:0 15px;border:1px solid var(--line-bright,rgba(255,255,255,.18));border-radius:8px;background:transparent;color:inherit;cursor:pointer;}
+.sleeve-update-actions .sleeve-update-install{border-color:var(--accent-blue-bright);background:var(--accent-blue-bright);color:#111;font-weight:750;}
+.sleeve-update-changelog{max-height:45vh;overflow:auto;margin:12px 0 18px;padding:12px;border-radius:9px;background:rgba(0,0,0,.18);font-size:12px;line-height:1.6;white-space:pre-wrap;}
