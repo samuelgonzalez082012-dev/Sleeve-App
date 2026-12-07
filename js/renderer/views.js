@@ -2354,14 +2354,24 @@ async function deleteAllDetectedDuplicateCopies(button) {
     // playlists, or when the queue was already empty, so picking a song
     // from a different album while something was still queued silently
     // kept playing through the old context instead of switching to it.
+    const selectedId = playlist[index].id;
     const viewIds = (queueContextIds && queueContextIds.length) ? queueContextIds.slice() : computeQueueForView();
     if (viewIds && viewIds.length){
-      queueIds = viewIds.slice();
-      if (shuffleEnabled) shuffleArray(queueIds);
+      const baseIds = viewIds.includes(selectedId) ? viewIds : [selectedId, ...viewIds];
+      if (shuffleEnabled){
+        // The selected song must remain first; only randomize what follows it.
+        queueIds = [selectedId, ...shuffleArray(baseIds.filter(id => id !== selectedId))];
+      } else {
+        queueIds = baseIds;
+      }
     } else if (!queueIds.length){
       const ids = currentViewTrackIds();
-      queueIds = (ids && ids.length ? ids : playlist.map(t => t.id)).slice();
-      if (shuffleEnabled) shuffleArray(queueIds);
+      const baseIds = (ids && ids.length ? ids : playlist.map(t => t.id));
+      if (shuffleEnabled){
+        queueIds = [selectedId, ...shuffleArray(baseIds.filter(id => id !== selectedId))];
+      } else {
+        queueIds = baseIds.includes(selectedId) ? baseIds.slice() : [selectedId, ...baseIds];
+      }
     }
     activeQueueIds = queueIds.slice();
     loadTrack(index, autoplay);
