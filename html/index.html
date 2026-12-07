@@ -841,11 +841,15 @@
       </div>
 
       <div class="drawer-section">
-        <div class="drawer-section-title">Navigation</div>
-        <div class="drawer-toggle-row">
-          <span>Show Home, Artists, Browse, Statistics and Listening History at the top</span>
-          <label class="switch"><input type="checkbox" id="toggleTopPageNavigation"><span class="switch-track"></span></label>
-        </div>
+        <div class="drawer-section-title">Navigation placement</div>
+        <div class="drawer-hint">Choose where each page tab appears. Tabs can be mixed between the top bar and sidebar.</div>
+        <div class="drawer-toggle-row"><label for="navPosition-navHome">Home</label><select id="navPosition-navHome" data-nav-position="navHome" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+        <div class="drawer-toggle-row"><label for="navPosition-navArtists">Artists</label><select id="navPosition-navArtists" data-nav-position="navArtists" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+        <div class="drawer-toggle-row"><label for="navPosition-navBrowse">Browse</label><select id="navPosition-navBrowse" data-nav-position="navBrowse" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+        <div class="drawer-toggle-row"><label for="navPosition-navStats">Statistics</label><select id="navPosition-navStats" data-nav-position="navStats" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+        <div class="drawer-toggle-row"><label for="navPosition-navHistory">Listening History</label><select id="navPosition-navHistory" data-nav-position="navHistory" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+        <div class="drawer-toggle-row"><label for="navPosition-navFindMusic">Find Music</label><select id="navPosition-navFindMusic" data-nav-position="navFindMusic" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
+        <div class="drawer-toggle-row"><label for="navPosition-navCustomize">Settings</label><select id="navPosition-navCustomize" data-nav-position="navCustomize" class="audio-output-select"><option value="top">Top</option><option value="bottom">Bottom</option></select></div>
       </div>
 
       <div class="drawer-section" id="settingsStatsSection">
