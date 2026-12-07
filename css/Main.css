@@ -3445,3 +3445,22 @@ body.theme-tidal .library-mode-option.active *{color:#111!important}
 
 .artist-profile-identity{display:flex;align-items:center;gap:13px}
 .artist-profile-identity h2{margin:0}
+
+
+/* Artist banner editing stays tucked away until explicitly opened. */
+.artist-profile-banner-editor{display:grid;gap:10px;margin-top:10px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg-card) 82%,transparent)}
+.artist-profile-banner-editor[hidden]{display:none}
+.artist-profile-banner-editor-actions{display:flex;flex-wrap:wrap;gap:7px}
+.artist-profile-banner-focus{display:grid;grid-template-columns:auto minmax(120px,1fr) 42px;align-items:center;gap:10px;color:var(--text-dim);font-size:11px}
+.artist-profile-banner-focus input[type=range]{width:100%;accent-color:var(--accent-blue-bright)}
+.artist-profile-banner-focus output{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.artist-profile-banner-btn,.artist-profile-remove-banner{font-size:11px}
+
+/* Accent-filled Artist Radio actions use dark ink for dependable contrast,
+   including Tidal's white accent and Spotify's bright green. */
+.artist-radio-card-play,.artist-radio-primary{color:#111!important}
+.artist-radio-card-play span{color:inherit!important}
+
+/* Stronger contrast always separates the navigation rail from page content. */
+body.high-contrast .sidebar{border-right:1px solid var(--line-bright)!important}
+body.high-contrast .top-page-nav{border-color:var(--line-bright)}
