@@ -1970,7 +1970,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
       : null;
     const albumArtEntry = spotifyAlbumArt || albumArtForTrack(track);
     const effectiveUrl = (track && track.thumbUrl) ? track.thumbUrl : (albumArtEntry ? albumArtEntry.url : '');
-    const useThumb = !!((settings.nowPlayingThumb || settings.appPreset === 'spotify') && track && track.kind !== 'video' && effectiveUrl);
+    const useThumb = !!(settings.nowPlayingThumb && track && track.kind !== 'video' && effectiveUrl);
     const isVideoThumb = useThumb && ((track.thumbUrl && track.thumbKind === 'video') || (!track.thumbUrl && albumArtEntry && albumArtEntry.kind === 'video'));
     npArt.classList.toggle('has-thumb', useThumb && !isVideoThumb);
     npArt.classList.toggle('has-thumb-video', isVideoThumb);
