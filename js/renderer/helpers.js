@@ -692,5 +692,14 @@
   function normalizeGenreKey(value) {
     return normalizeLabel(value);
   }
-  return { canonicalAlbumName, normalizeLabel, normalizeAlbumKey, normalizeGenreKey };
+  function extractReleaseYear(tags) {
+    const source = tags || {};
+    const raw = [
+      source.year, source.date, source.DATE, source.originaldate, source.originalDate,
+      source.ORIGINALDATE, source.releasedate, source.releaseDate, source.RELEASEDATE,
+      source.date_recorded, source.TDRC, source.TYER
+    ].find(value => value != null && String(value).trim()) || '';
+    return (String(raw).match(/\\d{4}/) || [])[0] || null;
+  }
+  return { canonicalAlbumName, normalizeLabel, normalizeAlbumKey, normalizeGenreKey, extractReleaseYear };
 });
