@@ -492,10 +492,22 @@
   function savePlaybackState(){
     try {
       const currentTrack = currentIndex >= 0 ? playlist[currentIndex] : null;
-      const currentDuration = currentEngine === 'wasm' ? (wasmBuffer ? wasmBuffer.duration : 0) : (mediaEl && mediaEl.duration ? mediaEl.duration : 0);
+      const currentDuration = currentEngine === 'wasm'
+        ? (wasmBuffer ? wasmBuffer.duration : 0)
+        : currentEngine === 'stems'
+          ? (typeof getStemDuration === 'function' ? getStemDuration() : 0)
+          : (mediaEl && mediaEl.duration ? mediaEl.duration : 0);
       const currentTime = currentEngine === 'wasm'
         ? (wasmPlaying ? getWasmCurrentTime() : wasmOffset)
-        : (mediaEl ? mediaEl.currentTime || 0 : 0);
+        : currentEngine === 'stems'
+          ? (typeof getStemTime === 'function' ? getStemTime() : 0)
+          : (mediaEl ? mediaEl.currentTime || 0 : 0);
+      const isPlaying = currentTrack ? (
+        currentEngine === 'wasm' ? !!wasmPlaying
+          : currentEngine === 'stems'
+            ? Object.values(stemAudio || {}).some(audio => audio && !audio.paused)
+            : !!(mediaEl && !mediaEl.paused)
+      ) : false;
       const payload = {
         id: currentTrack ? currentTrack.id : null,
         title: currentTrack ? currentTrack.title : 'Nothing playing',
@@ -505,7 +517,7 @@
         year: currentTrack ? (currentTrack.year || null) : null,
         genre: currentTrack ? (currentTrack.genre || null) : null,
         thumbUrl: currentTrack ? (currentTrack.thumbUrl || (albumArtForTrack(currentTrack) || {}).url || null) : null,
-        isPlaying: currentTrack ? ((currentEngine === 'wasm' && wasmPlaying) || (currentEngine !== 'wasm' && !mediaEl.paused)) : false,
+        isPlaying,
         currentTime,
         duration: currentDuration,
         volume: parseFloat(volBar.value) || 0,
