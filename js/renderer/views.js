@@ -1087,8 +1087,11 @@ async function deleteAllDetectedDuplicateCopies(button) {
             <button class="artist-radio-card-play" type="button" data-radio-play>▶ <span>Play radio</span></button>
           </article>
         </div>`
-      const profileBackdrop = profileThumb && profileThumb.url
-        ? `<img class="artist-profile-backdrop-image" src="${escapeHtml(profileThumb.url)}" alt="" loading="lazy" decoding="async">`
+      const profileBanner = artistThumbs.get('banner:' + currentView.artist) || null;
+      const profileBannerPosition = (() => { try { return localStorage.getItem('sleeveArtistBannerPosition:' + currentView.artist) || 'center'; } catch (_) { return 'center'; } })();
+      const bannerImage = profileBanner && profileBanner.url ? profileBanner : profileThumb;
+      const profileBackdrop = bannerImage && bannerImage.url
+        ? `<img class="artist-profile-backdrop-image" style="object-position:center ${profileBannerPosition}" src="${escapeHtml(bannerImage.url)}" alt="" loading="lazy" decoding="async">`
         : '';
       const profile = document.createElement('section');
       profile.className = 'artist-profile';
@@ -1102,8 +1105,16 @@ async function deleteAllDetectedDuplicateCopies(button) {
             <h2>${escapeHtml(currentView.artist)}</h2>
             <p>${profileTracks.length.toLocaleString()} tracks <span aria-hidden="true">·</span> ${profileAlbumCount.toLocaleString()} albums in your library</p>
             <div class="artist-profile-actions">
-              <button class="artist-profile-action artist-profile-photo-btn" type="button">${profileThumb ? 'Change artist image' : 'Add artist image'}</button>
-              ${profileThumb ? '<button class="artist-profile-action artist-profile-remove-photo" type="button">Remove image</button>' : ''}
+              <button class="artist-profile-action artist-profile-photo-btn" type="button">${profileThumb ? 'Change artist portrait' : 'Add artist portrait'}</button>
+              <button class="artist-profile-action artist-profile-banner-btn" type="button">${profileBanner ? 'Change banner' : 'Add banner'}</button>
+              ${profileThumb ? '<button class="artist-profile-action artist-profile-remove-photo" type="button">Remove portrait</button>' : ''}
+              ${profileBanner ? '<button class="artist-profile-action artist-profile-remove-banner" type="button">Remove banner</button>' : ''}
+            </div>
+            <div class="artist-profile-banner-focus" role="group" aria-label="Banner image focus">
+              <span>Banner focus</span>
+              <button type="button" data-banner-position="top" aria-pressed="${profileBannerPosition === 'top'}">Top</button>
+              <button type="button" data-banner-position="center" aria-pressed="${profileBannerPosition === 'center'}">Center</button>
+              <button type="button" data-banner-position="bottom" aria-pressed="${profileBannerPosition === 'bottom'}">Bottom</button>
             </div>
           </div>
         </header>
@@ -1186,6 +1197,13 @@ async function deleteAllDetectedDuplicateCopies(button) {
         </section>
       `;
       profile.querySelector('.artist-profile-photo-btn').addEventListener('click', () => openArtistThumbPicker(currentView.artist));
+      profile.querySelector('.artist-profile-banner-btn').addEventListener('click', () => openArtistBannerPicker(currentView.artist));
+      profile.querySelectorAll('[data-banner-position]').forEach(button => button.addEventListener('click', () => {
+        try { localStorage.setItem('sleeveArtistBannerPosition:' + currentView.artist, button.dataset.bannerPosition); } catch (_) {}
+        scheduleRender(searchInput.value);
+      }));
+      const removeBannerButton = profile.querySelector('.artist-profile-remove-banner');
+      if (removeBannerButton) removeBannerButton.addEventListener('click', () => clearArtistBanner(currentView.artist));
       const radioOpenPageButton = profile.querySelector('[data-radio-open-page]');
       if (radioOpenPageButton) radioOpenPageButton.addEventListener('click', () => {
         currentView = { type: 'artistRadio', artist: currentView.artist };
