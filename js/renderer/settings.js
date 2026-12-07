@@ -559,6 +559,17 @@
 
   const root = document.documentElement;
 
+  function getAccentForeground(color){
+    const match = String(color || '').trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!match) return '#071019';
+    let hex = match[1];
+    if (hex.length === 3) hex = hex.split('').map(char => char + char).join('');
+    const channels = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+    const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    return luminance > 0.42 ? '#071019' : '#ffffff';
+  }
+
   function applySettings(){
     const accent = settings.accent === 'custom' && settings.accentCustom
       ? deriveAccentFromCustom(settings.accentCustom)
@@ -566,6 +577,8 @@
     root.style.setProperty('--accent-blue', accent.blue);
     root.style.setProperty('--accent-blue-bright', accent.bright);
     root.style.setProperty('--accent-ice', accent.ice);
+    root.style.setProperty('--on-accent', getAccentForeground(accent.blue));
+    root.style.setProperty('--on-accent-bright', getAccentForeground(accent.bright));
 
     const theme = THEMES[settings.theme] || THEMES.navy;
     root.style.setProperty('--bg', theme.bg);
