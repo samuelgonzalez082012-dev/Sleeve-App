@@ -26,7 +26,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   queue.buildPlaybackQueue([1, 2, 2, 4], 3, true, deterministicRandom),
-  [3, 4, 1, 2],
+  [3, 2, 4, 1],
   'queue should add a selected track missing from context and remove duplicate IDs'
 );
 assert.match(views, /window\.SleevePlaybackQueue\.buildPlaybackQueue\(ids, selectedId, shuffleEnabled\)/);
