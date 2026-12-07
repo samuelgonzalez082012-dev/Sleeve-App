@@ -2638,9 +2638,8 @@ console.log("SLEEVE RENDERER LOADED");
       ...event, trackId: event.trackId == null ? track.id : event.trackId,
       title: event.title || track.title || 'Untitled',
       artist: event.artist || track.artist || 'Unknown Artist',
-      album: event.album || track.album || 'Unknown Album',
-      genre: event.genre || track.genre || 'Unknown Genre',
       album: canonicalAlbumName(event.album || track.album || 'Unknown Album'),
+      genre: event.genre || track.genre || 'Unknown Genre',
       duration: Number(event.duration || track.duration) || 0,
       listenedSeconds: Math.max(0, Number(event.listenedSeconds) || 0),
       startedAt: Number(event.startedAt) || 0
@@ -2820,7 +2819,7 @@ console.log("SLEEVE RENDERER LOADED");
     const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const playedIds=new Set(tracks.filter(t=>(Number(t.playCount)||0)>0 || (Array.isArray(t.playHistory)&&t.playHistory.length)).map(t=>String(t.id)));
     const unplayed=tracks.filter(t=>!playedIds.has(String(t.id)));
-    const albumMap=new Map();tracks.forEach(t=>{const artist=(t.artist||'Unknown Artist').trim()||'Unknown Artist';const album=canonicalAlbumName(t.album);const key=normalizeLabel(artist)+' · '+normalizeAlbumKey(album);let a=albumMap.get(key);if(!a)albumMap.set(key,a={name:artist+' · '+album,total:0,played:0});a.total++;if(playedIds.has(String(t.id)))a.played++;});
+    const albumMap=new Map();tracks.forEach(t=>{const artist=(t.artist||'Unknown Artist').trim()||'Unknown Artist';const album=canonicalAlbumName(t.album);const key=normalizeArtistCredit(artist)+' · '+normalizeAlbumKey(album);let a=albumMap.get(key);if(!a)albumMap.set(key,a={name:artist+' · '+album,total:0,played:0});a.total++;if(playedIds.has(String(t.id)))a.played++;});
     const partialAlbums=Array.from(albumMap.values()).filter(a=>a.played>0&&a.played<a.total).sort((a,b)=>(b.played/b.total)-(a.played/a.total));
     const fullyExplored=Array.from(albumMap.values()).filter(a=>a.total>0&&a.played===a.total).length;
     const discoveries=statInsights(events,tracks);
@@ -3085,7 +3084,7 @@ console.log("SLEEVE RENDERER LOADED");
       const ids = [...new Set(card.events.slice().sort((a,b)=>a.startedAt-b.startedAt).map(e=>String(e.trackId)))];
       const last = card.last;
       const track = card.track;
-      const totalTracks = tracks.filter(item => normalizeLabel(item.artist || 'Unknown Artist') === normalizeLabel(card.artist) && normalizeAlbumKey(item.album) === normalizeAlbumKey(card.name)).length;
+      const totalTracks = tracks.filter(item => normalizeArtistCredit(item.artist || 'Unknown Artist') === normalizeArtistCredit(card.artist) && normalizeAlbumKey(item.album) === normalizeAlbumKey(card.name)).length;
       const progress = totalTracks ? Math.max(0,Math.min(100,new Set(card.events.map(e=>String(e.trackId))).size/totalTracks*100)) : 0;
       return '<article class="history-continue-card"><div class="history-art">'+historyArtwork(track)+'</div><div class="history-continue-copy"><strong>'+statEscape(card.name)+'</strong><span>'+statEscape(card.artist)+'</span><small>Last played '+statDate(last.startedAt,{month:'short',day:'numeric'})+'</small>'+(progress>0&&progress<100?'<i class="history-progress"><b style="width:'+progress+'%"></b></i>':'')+'</div><button type="button" class="history-card-play" data-history-play-collection="'+statEscape(ids.join(','))+'" aria-label="Play '+statEscape(card.name)+'">▶</button></article>';
     }).join('') : '<div class="history-empty">Albums you play will appear here.</div>';
