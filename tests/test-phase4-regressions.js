@@ -32,7 +32,7 @@ const discoveries = [
 const mix = radio.buildArtistRadioMix(library, 'Nóva', similarArtists, discoveries);
 assert.deepEqual(
   mix.map(item => item.kind === 'owned' ? item.track.id : item.track.title),
-  [1, 2, 'Far Away'],
+  [1, 2, 'Far Away', 4],
   'radio should interleave the main artist, owned similar-artist tracks, and one unowned discovery'
 );
 assert.deepEqual(
