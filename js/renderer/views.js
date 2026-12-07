@@ -1115,7 +1115,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
             <div class="artist-profile-banner-editor" hidden>
               <div class="artist-profile-banner-editor-actions">
                 <button class="artist-profile-action artist-profile-banner-btn" type="button">${profileBanner ? 'Change banner image' : 'Add banner image'}</button>
-                ${profileBanner ? '<button class="artist-profile-action artist-profile-remove-banner" type="button">Remove banner' : ''}
+                ${profileBanner ? '<button class="artist-profile-action artist-profile-remove-banner" type="button">Remove banner</button>' : ''}
               </div>
               <label class="artist-profile-banner-focus" for="artistBannerFocusRange">
                 <span>Banner framing</span>
