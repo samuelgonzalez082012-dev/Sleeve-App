@@ -261,3 +261,36 @@ test('Artist Radio mixes owned similar-artist songs with new discoveries and ski
   assert.ok(mix.every(item => item.track.id !== 4 && item.track.kind !== 'video'));
 });
 }
+
+
+// ========== Shared library label normalization ==========
+{
+const assert = require('node:assert/strict');
+const normalization = require('../js/renderer/helpers').libraryNormalization;
+
+test('groups multi-disc album labels under one canonical album key', () => {
+  assert.equal(normalization.canonicalAlbumName('Disc 1 - The Record'), 'The Record');
+  assert.equal(normalization.normalizeAlbumKey('The Record (CD 2)'), normalization.normalizeAlbumKey('Disc 1 - The Record'));
+  assert.equal(normalization.normalizeAlbumKey('THE RECORD'), normalization.normalizeAlbumKey('The Record'));
+});
+
+test('normalizes genre case, accents and repeated whitespace without changing displayed source labels', () => {
+  assert.equal(normalization.normalizeGenreKey('  HARD   ROCK '), normalization.normalizeGenreKey('hard rock'));
+  assert.equal(normalization.normalizeGenreKey('Électronique'), normalization.normalizeGenreKey('electronique'));
+  assert.equal(normalization.normalizeGenreKey('Jazz'), 'jazz');
+});
+
+test('extracts FLAC/Vorbis release years from DATE-style fields', () => {
+  assert.equal(normalization.extractReleaseYear({ date: '2024-04-03' }), '2024');
+  assert.equal(normalization.extractReleaseYear({ originaldate: '1998-11-04' }), '1998');
+  assert.equal(normalization.extractReleaseYear({ DATE: '2001' }), '2001');
+  assert.equal(normalization.extractReleaseYear({ title: 'No release date' }), null);
+});
+
+test('extracts FLAC/Vorbis release years from DATE-style fields', () => {
+  assert.equal(normalization.extractReleaseYear({ date: '2024-04-03' }), '2024');
+  assert.equal(normalization.extractReleaseYear({ originaldate: '1998-11-04' }), '1998');
+  assert.equal(normalization.extractReleaseYear({ DATE: '2001' }), '2001');
+  assert.equal(normalization.extractReleaseYear({ title: 'No release date' }), null);
+});
+}

@@ -660,3 +660,46 @@
   if (typeof module !== 'undefined' && module.exports) module.exports.importCore = api;
   if (root) root.SleeveFindMusicImportCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* Shared library label normalization for album, genre, Statistics and History grouping. */
+(function attachSleeveLibraryNormalization(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports.libraryNormalization = api;
+  if (root) root.SleeveLibraryNormalization = api;
+})(typeof window !== 'undefined' ? window : globalThis, function createLibraryNormalization() {
+  function canonicalAlbumName(value) {
+    const raw = String(value || '').trim() || 'Unknown Album';
+    if (raw === 'Unknown Album') return raw;
+    const canonical = raw
+      .replace(/^\s*(?:cd|disc|disk)\s*[-_.# ]*0*\d+\s*[-_.: ]+\s*/i, '')
+      .replace(/\s*[\[(（]?\s*(?:cd|disc|disk)\s*[-_.#]?\s*0*\d+\s*[\])）]?\s*$/i, '')
+      .replace(/[\s._-]+$/, '')
+      .trim();
+    return canonical || raw;
+  }
+  function normalizeLabel(value) {
+    return String(value || '').normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .normalize('NFKC')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLocaleLowerCase();
+  }
+  function normalizeAlbumKey(value) {
+    return normalizeLabel(canonicalAlbumName(value));
+  }
+  function normalizeGenreKey(value) {
+    return normalizeLabel(value);
+  }
+  function extractReleaseYear(tags) {
+    const source = tags || {};
+    const raw = [
+      source.year, source.date, source.DATE, source.originaldate, source.originalDate,
+      source.ORIGINALDATE, source.releasedate, source.releaseDate, source.RELEASEDATE,
+      source.date_recorded, source.TDRC, source.TYER
+    ].find(value => value != null && String(value).trim()) || '';
+    return (String(raw).match(/\d{4}/) || [])[0] || null;
+  }
+  return { canonicalAlbumName, normalizeLabel, normalizeAlbumKey, normalizeGenreKey, extractReleaseYear };
+});

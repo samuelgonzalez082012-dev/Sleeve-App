@@ -504,7 +504,7 @@ async function deleteAllDetectedDuplicateCopies(button) {
               ? playlist.map((t, i) => ({ t, i }))
                   .filter(({ t }) => t.kind !== 'video' && (currentView.mode === 'year'
                     ? ((t.year || '').toString().trim() || 'Unknown Year')
-                    : ((t.genre || '').trim() || 'Unknown Genre')) === currentView.value)
+                    : normalizeGenreKey(t.genre || 'Unknown Genre')) === (currentView.mode === 'year' ? currentView.value : normalizeGenreKey(currentView.value)))
                   .map(({ i }) => i)
               : playlist.map((_, i) => i)));
 
@@ -929,10 +929,13 @@ async function deleteAllDetectedDuplicateCopies(button) {
       }
       entries.forEach(entry => {
         const name = bucketName(entry.t);
-        if (!groups.has(name)) groups.set(name, []);
-        groups.get(name).push(entry);
+        const key = mode === 'genre' ? normalizeGenreKey(name) : name;
+        if (!groups.has(key)) groups.set(key, { name, items: [] });
+        const group = groups.get(key);
+        if (mode === 'genre' && name !== 'Unknown Genre' && name.localeCompare(group.name) < 0) group.name = name;
+        group.items.push(entry);
       });
-      let out = Array.from(groups.entries()).map(([name, items]) => ({ name, items }));
+      let out = Array.from(groups.values());
       const unknownNames = ['Unknown Album', 'Unknown Artist', 'Unknown Genre', 'Unknown Date'];
       if (mode === 'date'){
         out.sort((a, b) => {
@@ -2572,7 +2575,7 @@ seekBar.addEventListener('change', () => {
         const url = URL.createObjectURL(rec.file);
         const thumbUrl = rec.thumb ? URL.createObjectURL(rec.thumb) : null;
         const thumbKind = rec.thumbKind || (rec.thumb && rec.thumb.type && rec.thumb.type.startsWith('video/') ? 'video' : (rec.thumb ? 'image' : null));
-        const track = { id: rec.id, file: rec.file, url, title: rec.title, kind: rec.kind, error: false, loading: false, wasmBuffer: null, thumb: rec.thumb || null, thumbUrl, thumbKind, lyrics: rec.lyrics || null, artist: rec.artist || null, album: rec.album || null, year: rec.year || null, genre: rec.genre || null, trackNum: rec.trackNum || null, duration: rec.duration || null, manualMetadata: rec.manualMetadata || {}, playCount: rec.playCount || 0, lastPlayedAt: rec.lastPlayedAt || null, playHistory: Array.isArray(rec.playHistory) ? rec.playHistory.slice(-500) : [], addedAt: rec.addedAt || Date.now(), sourcePath: rec.sourcePath || rec.file?.webkitRelativePath || rec.file?.path || rec.file?.name || '', stems: rec.stems || null };
+        const track = { id: rec.id, file: rec.file, url, title: rec.title, kind: rec.kind, error: false, loading: false, wasmBuffer: null, thumb: rec.thumb || null, thumbUrl, thumbKind, lyrics: rec.lyrics || null, artist: rec.artist || null, album: rec.album || null, year: rec.year || null, genre: rec.genre || null, trackNum: rec.trackNum || null, discNum: rec.discNum || null, duration: rec.duration || null, manualMetadata: rec.manualMetadata || {}, metadataScanVersion: rec.metadataScanVersion || 0, playCount: rec.playCount || 0, lastPlayedAt: rec.lastPlayedAt || null, playHistory: Array.isArray(rec.playHistory) ? rec.playHistory.slice(-500) : [], addedAt: rec.addedAt || Date.now(), sourcePath: rec.sourcePath || rec.file?.webkitRelativePath || rec.file?.path || rec.file?.name || '', stems: rec.stems || null };
         playlist.push(track);
         nextId = Math.max(nextId, rec.id + 1);
         // Backfill file tags without replacing any manual Sleeve overrides.
@@ -2635,7 +2638,7 @@ console.log("SLEEVE RENDERER LOADED");
       ...event, trackId: event.trackId == null ? track.id : event.trackId,
       title: event.title || track.title || 'Untitled',
       artist: event.artist || track.artist || 'Unknown Artist',
-      album: event.album || track.album || 'Unknown Album',
+      album: canonicalAlbumName(event.album || track.album || 'Unknown Album'),
       genre: event.genre || track.genre || 'Unknown Genre',
       duration: Number(event.duration || track.duration) || 0,
       listenedSeconds: Math.max(0, Number(event.listenedSeconds) || 0),
@@ -2664,12 +2667,18 @@ console.log("SLEEVE RENDERER LOADED");
     return h ? h + 'h ' + m + 'm' : m + 'm';
   }
   function statDate(ts, options) { return new Date(ts).toLocaleDateString(undefined, options || { month:'short', day:'numeric' }); }
-  function statGroup(events, keyFn) {
+  function statGroup(events, keyFn, labelFn) {
     const map = new Map();
     events.forEach(event => {
       const key = keyFn(event);
       let row = map.get(key);
-      if (!row) { row = { name:key, plays:0, listened:0, tracks:new Set(), artists:new Set(), albums:new Set(), latest:0, events:[] }; map.set(key,row); }
+      if (!row) {
+        row = { key, name: labelFn ? labelFn(event) : key, plays:0, listened:0, tracks:new Set(), artists:new Set(), albums:new Set(), latest:0, events:[] };
+        map.set(key,row);
+      } else if (labelFn) {
+        const label = labelFn(event);
+        if (label && label.localeCompare(row.name) < 0) row.name = label;
+      }
       row.plays++; row.listened += event.listenedSeconds; row.tracks.add(String(event.trackId));
       row.artists.add(event.artist); row.albums.add(event.album); row.latest=Math.max(row.latest,event.startedAt); row.events.push(event);
     });
@@ -2681,25 +2690,25 @@ console.log("SLEEVE RENDERER LOADED");
     const recorded = Array.isArray(track.playHistory) ? track.playHistory.length : 0;
     return Math.max(0, (Number(track.playCount) || 0) - recorded);
   }
-  function statGroupWithLegacy(events, tracks, keyFn) {
-    const rows = new Map(statGroup(events, keyFn).map(row => {
+  function statGroupWithLegacy(events, tracks, keyFn, labelFn) {
+    const rows = new Map(statGroup(events, keyFn, labelFn).map(row => {
       row.legacyPlays = 0;
-      return [row.name, row];
+      return [row.key, row];
     }));
     tracks.forEach(track => {
       const count = statLegacyPlaysForTrack(track);
       if (!count) return;
       const event = {
         trackId: track.id, title: track.title || 'Untitled',
-        artist: track.artist || 'Unknown Artist', album: track.album || 'Unknown Album',
+        artist: track.artist || 'Unknown Artist', album: canonicalAlbumName(track.album),
         genre: track.genre || 'Unknown Genre', listenedSeconds: 0, startedAt: 0
       };
-      const name = keyFn(event);
-      let row = rows.get(name);
+      const key = keyFn(event);
+      let row = rows.get(key);
       if (!row) {
-        row = { name, plays: 0, listened: 0, tracks: new Set(), artists: new Set(),
+        row = { key, name: labelFn ? labelFn(event) : key, plays: 0, listened: 0, tracks: new Set(), artists: new Set(),
           albums: new Set(), latest: 0, events: [], legacyPlays: 0 };
-        rows.set(name, row);
+        rows.set(key, row);
       }
       row.plays += count;
       row.legacyPlays += count;
@@ -2713,15 +2722,15 @@ console.log("SLEEVE RENDERER LOADED");
     const ordered=events.slice().sort((a,b)=>a.startedAt-b.startedAt), sessions=[];
     ordered.forEach(event=>{
       let session=sessions[sessions.length-1];
-      if(!session||event.startedAt-session.lastPlayedAt>30*60*1000){session={events:[],startedAt:event.startedAt,lastPlayedAt:event.startedAt,listened:0,artists:new Set(),genres:new Set()};sessions.push(session);}
-      session.events.push(event);session.lastPlayedAt=event.startedAt;session.listened+=event.listenedSeconds;session.artists.add(event.artist);if(event.genre&&event.genre!=='Unknown Genre')session.genres.add(event.genre);
+      if(!session||event.startedAt-session.lastPlayedAt>30*60*1000){session={events:[],startedAt:event.startedAt,lastPlayedAt:event.startedAt,listened:0,artists:new Set(),genres:new Map()};sessions.push(session);}
+      session.events.push(event);session.lastPlayedAt=event.startedAt;session.listened+=event.listenedSeconds;session.artists.add(event.artist);if(event.genre&&event.genre!=='Unknown Genre')session.genres.set(normalizeGenreKey(event.genre), event.genre);
     });
     return sessions;
   }
   function statGenrePairs(events) {
     const pairs=new Map();
     statSessions(events).forEach(session=>{
-      const names=Array.from(session.genres).sort();
+      const names=Array.from(session.genres.values()).sort();
       for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
         const key=names[i]+' + '+names[j];pairs.set(key,(pairs.get(key)||0)+1);
       }
@@ -2764,9 +2773,9 @@ console.log("SLEEVE RENDERER LOADED");
   }
   function statInsights(events, tracks) {
     const insights=[];
-    const genres=statGroup(events,e=>e.genre).filter(r=>r.name!=='Unknown Genre');
+    const genres=statGroup(events,e=>normalizeGenreKey(e.genre),e=>e.genre).filter(r=>r.name!=='Unknown Genre');
     const artists=statGroup(events,e=>e.artist).filter(r=>r.name!=='Unknown Artist');
-    const albums=statGroup(events,e=>e.album).filter(r=>r.name!=='Unknown Album');
+    const albums=statGroup(events,e=>normalizeAlbumKey(e.album),e=>canonicalAlbumName(e.album)).filter(r=>r.name!=='Unknown Album');
     const hours=Array(24).fill(0); events.forEach(e=>hours[new Date(e.startedAt).getHours()]++);
     const peakHour=hours.indexOf(Math.max(0,...hours));
     const days=Array(7).fill(0);events.forEach(e=>days[new Date(e.startedAt).getDay()]++);
@@ -2793,8 +2802,12 @@ console.log("SLEEVE RENDERER LOADED");
       ? new Set(tracks.filter(t=>(Number(t.playCount)||0)>0 || (Array.isArray(t.playHistory)&&t.playHistory.length)).map(t=>String(t.id)))
       : new Set(events.map(e=>String(e.trackId)));
     const artists=useLifetimeTotals?statGroupWithLegacy(events,tracks,e=>e.artist):statGroup(events,e=>e.artist);
-    const albums=useLifetimeTotals?statGroupWithLegacy(events,tracks,e=>e.album):statGroup(events,e=>e.album);
-    const genres=useLifetimeTotals?statGroupWithLegacy(events,tracks,e=>e.genre):statGroup(events,e=>e.genre);
+    const albums=useLifetimeTotals
+      ? statGroupWithLegacy(events,tracks,e=>normalizeAlbumKey(e.album),e=>canonicalAlbumName(e.album))
+      : statGroup(events,e=>normalizeAlbumKey(e.album),e=>canonicalAlbumName(e.album));
+    const genres=useLifetimeTotals
+      ? statGroupWithLegacy(events,tracks,e=>normalizeGenreKey(e.genre),e=>e.genre)
+      : statGroup(events,e=>normalizeGenreKey(e.genre),e=>e.genre);
     const topTracks=useLifetimeTotals
       ? statGroupWithLegacy(events,tracks,e=>e.title+' · '+e.artist).map(row=>({...row,title:row.name.split(' · ')[0],artist:row.name.split(' · ').slice(1).join(' · ')}))
       : statTopTracks(events);
@@ -2806,7 +2819,7 @@ console.log("SLEEVE RENDERER LOADED");
     const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const playedIds=new Set(tracks.filter(t=>(Number(t.playCount)||0)>0 || (Array.isArray(t.playHistory)&&t.playHistory.length)).map(t=>String(t.id)));
     const unplayed=tracks.filter(t=>!playedIds.has(String(t.id)));
-    const albumMap=new Map();tracks.forEach(t=>{const key=(t.artist||'Unknown Artist')+' · '+(t.album||'Unknown Album');let a=albumMap.get(key);if(!a)albumMap.set(key,a={name:key,total:0,played:0});a.total++;if(playedIds.has(String(t.id)))a.played++;});
+    const albumMap=new Map();tracks.forEach(t=>{const artist=(t.artist||'Unknown Artist').trim()||'Unknown Artist';const album=canonicalAlbumName(t.album);const key=normalizeArtistCredit(artist)+' · '+normalizeAlbumKey(album);let a=albumMap.get(key);if(!a)albumMap.set(key,a={name:artist+' · '+album,total:0,played:0});a.total++;if(playedIds.has(String(t.id)))a.played++;});
     const partialAlbums=Array.from(albumMap.values()).filter(a=>a.played>0&&a.played<a.total).sort((a,b)=>(b.played/b.total)-(a.played/a.total));
     const fullyExplored=Array.from(albumMap.values()).filter(a=>a.total>0&&a.played===a.total).length;
     const discoveries=statInsights(events,tracks);
@@ -2995,7 +3008,17 @@ console.log("SLEEVE RENDERER LOADED");
   }
 
   function historyArtwork(track) {
-    if (track && track.thumbUrl) return '<img src="'+statEscape(track.thumbUrl)+'" alt="" loading="lazy">';
+    if (track && track.thumbUrl && track.thumbKind !== 'video') {
+      return '<img src="'+statEscape(track.thumbUrl)+'" alt="" loading="lazy">';
+    }
+    if (track) {
+      const artist = (track.artist || '').trim() || 'Unknown Artist';
+      const album = canonicalAlbumName(track.album);
+      const art = albumThumbs.get(albumKey(artist, album));
+      if (art && art.url && art.kind !== 'video') {
+        return '<img src="'+statEscape(art.url)+'" alt="" loading="lazy">';
+      }
+    }
     const label = track && (track.album || track.title) || '♪';
     return '<span class="history-art-fallback">'+statEscape(String(label).trim().charAt(0).toUpperCase() || '♪')+'</span>';
   }
@@ -3024,8 +3047,10 @@ console.log("SLEEVE RENDERER LOADED");
     const listenedPlaylists = new Map();
     events.forEach(event => {
       const track = trackById.get(String(event.trackId));
-      const albumKey = (event.artist || 'Unknown Artist')+' · '+(event.album || 'Unknown Album');
-      if (!albums.has(albumKey)) albums.set(albumKey, {name:event.album || 'Unknown Album',artist:event.artist || 'Unknown Artist',events:[],last:event,track});
+      const artist = event.artist || 'Unknown Artist';
+      const album = canonicalAlbumName(event.album);
+      const albumKey = normalizeArtistCredit(artist)+' · '+normalizeAlbumKey(album);
+      if (!albums.has(albumKey)) albums.set(albumKey, {name:album,artist,events:[],last:event,track});
       albums.get(albumKey).events.push(event);
       if (event.playlistId && event.playlistName) {
         const key = String(event.playlistId);
@@ -3046,7 +3071,11 @@ console.log("SLEEVE RENDERER LOADED");
       session.lastAt = event.startedAt;
       session.seconds += event.listenedSeconds;
       const genre = event.genre || 'Unknown Genre';
-      session.genres.set(genre,(session.genres.get(genre)||0)+1);
+      const genreKey = normalizeGenreKey(genre);
+      const currentGenre = session.genres.get(genreKey) || { name: genre, count: 0 };
+      currentGenre.count++;
+      if (genre.localeCompare(currentGenre.name) < 0) currentGenre.name = genre;
+      session.genres.set(genreKey,currentGenre);
     });
     sessions.reverse();
     const recent = events.slice(0,100);
@@ -3055,7 +3084,7 @@ console.log("SLEEVE RENDERER LOADED");
       const ids = [...new Set(card.events.slice().sort((a,b)=>a.startedAt-b.startedAt).map(e=>String(e.trackId)))];
       const last = card.last;
       const track = card.track;
-      const totalTracks = tracks.filter(item => (item.artist || 'Unknown Artist') === card.artist && (item.album || 'Unknown Album') === card.name).length;
+      const totalTracks = tracks.filter(item => normalizeArtistCredit(item.artist || 'Unknown Artist') === normalizeArtistCredit(card.artist) && normalizeAlbumKey(item.album) === normalizeAlbumKey(card.name)).length;
       const progress = totalTracks ? Math.max(0,Math.min(100,new Set(card.events.map(e=>String(e.trackId))).size/totalTracks*100)) : 0;
       return '<article class="history-continue-card"><div class="history-art">'+historyArtwork(track)+'</div><div class="history-continue-copy"><strong>'+statEscape(card.name)+'</strong><span>'+statEscape(card.artist)+'</span><small>Last played '+statDate(last.startedAt,{month:'short',day:'numeric'})+'</small>'+(progress>0&&progress<100?'<i class="history-progress"><b style="width:'+progress+'%"></b></i>':'')+'</div><button type="button" class="history-card-play" data-history-play-collection="'+statEscape(ids.join(','))+'" aria-label="Play '+statEscape(card.name)+'">▶</button></article>';
     }).join('') : '<div class="history-empty">Albums you play will appear here.</div>';
@@ -3071,7 +3100,7 @@ console.log("SLEEVE RENDERER LOADED");
     }).join('')+'</div>' : '<div class="history-empty">No dated plays match this filter yet. Older lifetime play counts are still included in Statistics, but they do not contain individual dates.</div>';
 
     const sessionMarkup = sessions.length ? sessions.slice(0,12).map((session,index) => {
-      const genre = Array.from(session.genres.entries()).sort((a,b)=>b[1]-a[1])[0]?.[0];
+      const genre = Array.from(session.genres.values()).sort((a,b)=>b.count-a.count)[0]?.name;
       const ids = [...new Set(session.events.map(e=>String(e.trackId)))];
       const day = statDate(session.firstAt,{weekday:'long',month:'long',day:'numeric'});
       const sameDay = new Date(session.firstAt).toDateString() === new Date(session.lastAt).toDateString();
