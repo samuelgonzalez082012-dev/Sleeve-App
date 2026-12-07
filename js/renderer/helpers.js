@@ -703,3 +703,23 @@
   }
   return { canonicalAlbumName, normalizeLabel, normalizeAlbumKey, normalizeGenreKey, extractReleaseYear };
 });
+
+
+/* Deterministic queue builder shared by playback and regression tests. */
+(function attachSleevePlaybackQueue(root) {
+  function buildPlaybackQueue(ids, selectedId, shuffle, random) {
+    const base = Array.from(new Set((Array.isArray(ids) ? ids : []).filter(id => id != null)));
+    if (selectedId != null && !base.includes(selectedId)) base.unshift(selectedId);
+    if (!shuffle || selectedId == null) return base;
+    const rest = base.filter(id => id !== selectedId);
+    const rand = typeof random === 'function' ? random : Math.random;
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
+    return [selectedId, ...rest];
+  }
+  const api = { buildPlaybackQueue };
+  if (typeof module === 'object' && module.exports) module.exports.playbackQueue = api;
+  if (root) root.SleevePlaybackQueue = api;
+})(typeof window !== 'undefined' ? window : globalThis);
