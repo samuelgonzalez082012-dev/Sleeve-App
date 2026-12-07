@@ -64,6 +64,7 @@
     playlistThumbSize: 24,
     libraryThumbSize: 34,
     topPageNavigation: false,
+    navPositions: { navHome:'bottom', navArtists:'bottom', navBrowse:'bottom', navStats:'bottom', navHistory:'bottom', navFindMusic:'bottom', navCustomize:'bottom' },
     appPreset: 'sleeve',
     smartCollapsed: {},
     smartRecentlyAdded: true,
@@ -604,7 +605,7 @@
     document.body.classList.toggle('bold-titles', !!settings.boldTitles);
     document.body.classList.toggle('active-glow', !!settings.activeGlow);
     document.body.classList.toggle('sidebar-blur', !!settings.sidebarBlur);
-    document.body.classList.toggle('top-page-navigation', !!settings.topPageNavigation);
+    document.body.classList.toggle('top-page-navigation', Object.values(settings.navPositions || {}).some(position => position === 'top'));
     
     document.body.classList.toggle('preset-sleeve', settings.appPreset === 'sleeve');
     document.body.classList.toggle('preset-spotify', settings.appPreset === 'spotify');
@@ -654,7 +655,10 @@
     document.getElementById('sidebarWidthValue').textContent = `${settings.sidebarWidth ?? 260}px`;
     document.getElementById('miniPlayerScaleRange').value = settings.miniPlayerScale ?? 100;
     document.getElementById('miniPlayerScaleValue').textContent = `${settings.miniPlayerScale ?? 100}%`;
-    document.getElementById('toggleTopPageNavigation').checked = !!settings.topPageNavigation;
+    document.querySelectorAll('[data-nav-position]').forEach(select => {
+      const id = select.dataset.navPosition;
+      select.value = (settings.navPositions && settings.navPositions[id]) || (settings.topPageNavigation ? 'top' : 'bottom');
+    });
     document.getElementById('uiScaleRange').value = settings.uiScale ?? 100;
     document.getElementById('uiScaleValue').textContent = `${settings.uiScale ?? 100}%`;
     document.getElementById('toggleStage').checked = settings.showStage;
@@ -1130,11 +1134,16 @@
 }
   function applyTopPageNavigation(){
     if (!mainNav || !topPageNav) return;
-    if (settings.topPageNavigation) {
-      topPageNavItems.forEach(item => topPageNav.appendChild(item));
-    } else {
-      topPageNavItems.forEach(item => mainNav.insertBefore(item, navCustomize));
-    }
+    const positions = settings.navPositions && typeof settings.navPositions === 'object' ? settings.navPositions : {};
+    // Re-evaluate the complete navigation collection so newly registered tabs
+    // (including Find Music) receive the same independent placement control.
+    const items = Array.from(document.querySelectorAll('.sidebar .nav .nav-item, .top-page-nav .nav-item'));
+    items.forEach(item => {
+      const key = item.id || item.dataset.navId;
+      const legacyTop = !!settings.topPageNavigation;
+      const position = positions[key] || (legacyTop && key !== 'navCustomize' ? 'top' : 'bottom');
+      (position === 'top' ? topPageNav : mainNav).appendChild(item);
+    });
   }
   function closeDrawer(){
     customizeDrawer.classList.remove('open');
@@ -1146,6 +1155,10 @@
     if (document.body.classList.contains('settings-page-active')) closeDrawer(); else openDrawer();
   });
   drawerClose.addEventListener('click', closeDrawer);
+  document.addEventListener('click', event => {
+    const tab = event.target.closest('.nav-item');
+    if (tab && tab.id !== 'navCustomize' && document.body.classList.contains('settings-page-active')) closeDrawer();
+  }, true);
   drawerOverlay.addEventListener('click', closeDrawer);
 
   // App style presets
@@ -1333,9 +1346,13 @@
   document.getElementById('toggleHairlines').addEventListener('change', (e) => updateSetting({ hairlines: e.target.checked }));
   document.getElementById('toggleActiveGlow').addEventListener('change', (e) => updateSetting({ activeGlow: e.target.checked }));
   document.getElementById('toggleSidebarBlur').addEventListener('change', (e) => updateSetting({ sidebarBlur: e.target.checked }));
-  document.getElementById('toggleTopPageNavigation').addEventListener('change', (e) => {
-    updateSetting({ topPageNavigation: e.target.checked });
-    applyTopPageNavigation();
+  document.querySelectorAll('[data-nav-position]').forEach(select => {
+    select.addEventListener('change', () => {
+      const navPositions = Object.assign({}, settings.navPositions || {});
+      navPositions[select.dataset.navPosition] = select.value;
+      updateSetting({ navPositions, topPageNavigation:false });
+      applyTopPageNavigation();
+    });
   });
 
   // Sidebar row density
