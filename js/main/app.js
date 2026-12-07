@@ -91,7 +91,11 @@ ipcMain.handle('resources:download-repository-file', async (event, relativePath)
 // Resource checks download and verify only approved files. Activation happens on startup.
 ipcMain.handle('resources:check-updates', async (event) => {
   assertPrimaryWindowSender(event);
-  return getResourceUpdateService().checkForUpdates();
+  const result = await getResourceUpdateService().checkForUpdates();
+  if (result.status === 'staged' && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('resources:update-available', result);
+  }
+  return result;
 });
 
 ipcMain.handle('resources:update-status', async (event) => {

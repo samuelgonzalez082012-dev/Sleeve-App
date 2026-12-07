@@ -668,7 +668,7 @@ class ResourceUpdateService {
       atomicWrite(path.join(this.updateDataPath, 'applied-changelog.json'), Buffer.from(JSON.stringify({
         schemaVersion: 1, generatedAt: pending.generatedAt, commit: pending.commit,
         changelog: this.lastStatus.changelog, fileCount: this.lastStatus.fileCount
-      }, null, 2) + '\\n'));
+      }, null, 2) + '\n'));
       return { ...this.lastStatus };
     } catch (error) {
       if (!committed) fs.rmSync(versionPath, { recursive: true, force: true });

@@ -3182,7 +3182,8 @@ body.reduce-motion .album-disc-graphic{animation:none}
 .artist-radio-home-heading h3{margin:4px 0 3px;font-size:21px;letter-spacing:-.035em;color:var(--text);}
 .artist-radio-home-heading p{margin:0;color:var(--text-dim);font-size:12px;}
 .artist-radio-eyebrow{display:block;color:var(--accent,var(--accent-blue-bright));font-size:9px;font-weight:800;letter-spacing:.16em;}
- .artist-radio-home-grid{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;}\n.artist-radio-home-grid>.artist-radio-card{flex:0 0 210px;width:210px;scroll-snap-align:start;}\n
+ .artist-radio-home-grid{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;}
+.artist-radio-home-grid>.artist-radio-card{flex:0 0 210px;width:210px;scroll-snap-align:start;}\n
 .artist-radio-card{min-width:0;padding:9px;border:1px solid var(--line);border-radius:13px;background:var(--bg-elevated);box-shadow:var(--shadow-card);transition:transform .16s ease,border-color .16s ease;}
 .artist-radio-card:hover{transform:translateY(-2px);border-color:var(--line-bright);}
 .artist-radio-card-art{position:relative;display:flex;width:100%;min-height:152px;aspect-ratio:1.35/1;flex-direction:column;justify-content:flex-end;align-items:flex-start;overflow:hidden;padding:14px;border:0;border-radius:9px;background:linear-gradient(135deg,#5b2b70,#171222 78%);color:#fff;text-align:left;isolation:isolate;cursor:pointer;}
