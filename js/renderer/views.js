@@ -1088,7 +1088,16 @@ async function deleteAllDetectedDuplicateCopies(button) {
           </article>
         </div>`
       const profileBanner = artistThumbs.get('banner:' + currentView.artist) || null;
-      const profileBannerPosition = (() => { try { return Math.max(0, Math.min(100, Number(localStorage.getItem('sleeveArtistBannerPosition:' + currentView.artist) ?? 50))); } catch (_) { return 50; } })();
+      const profileBannerPosition = (() => {
+        try {
+          const stored = localStorage.getItem('sleeveArtistBannerPosition:' + currentView.artist);
+          if (stored === 'top') return 0;
+          if (stored === 'center') return 50;
+          if (stored === 'bottom') return 100;
+          const value = Number(stored ?? 50);
+          return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
+        } catch (_) { return 50; }
+      })();
       const bannerImage = profileBanner && profileBanner.url ? profileBanner : profileThumb;
       const profileBackdrop = bannerImage && bannerImage.url
         ? `<img class="artist-profile-backdrop-image" style="object-position:center ${profileBannerPosition}%" src="${escapeHtml(bannerImage.url)}" alt="" loading="lazy" decoding="async">`
