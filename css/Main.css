@@ -3430,3 +3430,18 @@ body.theme-tidal .studio-theme-card[aria-pressed="true"]{color:#111!important}
 body.theme-tidal .settings-tab-button.active *,
 body.theme-tidal .segmented button.active *,
 body.theme-tidal .video-size-btn.active *{color:#111!important}
+
+
+/* Tidal's white accent is also used as a selected-control fill in several
+   legacy controls; use dark foreground ink on those white selected surfaces. */
+body.theme-tidal .browse-switch-btn.active,
+body.theme-tidal .pagination-page-btn.active,
+body.theme-tidal .library-mode-option.active{color:#111!important}
+body.theme-tidal .browse-switch-btn.active *,
+body.theme-tidal .pagination-page-btn.active *,
+body.theme-tidal .library-mode-option.active *{color:#111!important}
+
+/* Artist portrait remains a separate square identity from the wide banner. */
+.artist-profile-avatar{width:52px;height:52px;flex:0 0 52px;overflow:hidden;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:var(--bg-elevated-2);box-shadow:0 4px 18px rgba(0,0,0,.28)}
+.artist-profile-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.artist-profile-avatar-placeholder{display:grid;place-items:center;width:100%;height:100%;color:var(--text-dim);font-size:22px}
