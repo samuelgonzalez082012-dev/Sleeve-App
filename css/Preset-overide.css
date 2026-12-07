@@ -2036,3 +2036,31 @@ body.settings-page-active #customizeDrawer .drawer-close::after {
 .sleeve-update-actions button{min-height:36px;padding:0 15px;border:1px solid var(--line-bright,rgba(255,255,255,.18));border-radius:8px;background:transparent;color:inherit;cursor:pointer;}
 .sleeve-update-actions .sleeve-update-install{border-color:var(--accent-blue-bright);background:var(--accent-blue-bright);color:#111;font-weight:750;}
 .sleeve-update-changelog{max-height:45vh;overflow:auto;margin:12px 0 18px;padding:12px;border-radius:9px;background:rgba(0,0,0,.18);font-size:12px;line-height:1.6;white-space:pre-wrap;}
+
+
+/* Home's complete-library heading. */
+.home-library-heading{margin:24px 0 14px;padding-top:4px;}
+.home-library-heading[hidden]{display:none!important;}
+.home-library-heading h3{margin:3px 0 0;font-size:19px;font-weight:750;}
+.home-library-heading p{margin:4px 0 0;color:var(--text-dim,#a7a7a7);font-size:12px;}
+
+/* Settings is a page with a compact in-page section navigator. */
+body.settings-page-active #customizeDrawer .drawer-body{display:grid!important;grid-template-columns:176px minmax(0,1fr);align-items:start;gap:22px;padding:20px 4px 36px;overflow:visible!important;}
+body.settings-page-active #customizeDrawer .settings-tab-sidebar{grid-column:1;grid-row:1 / span 100;position:sticky;top:12px;display:flex;flex-direction:column;gap:5px;padding:7px;border:1px solid var(--line);border-radius:12px;background:rgba(127,127,127,.045);}
+body.settings-page-active #customizeDrawer .settings-tab-button{width:100%;min-height:38px;padding:9px 11px;border:0;border-radius:8px;background:transparent;color:var(--text-dim,#aaa);text-align:left;font:inherit;font-size:12px;cursor:pointer;}
+body.settings-page-active #customizeDrawer .settings-tab-button:hover{background:rgba(127,127,127,.1);color:var(--text,#fff);}
+body.settings-page-active #customizeDrawer .settings-tab-button.active{background:var(--accent-blue-bright);color:#111;font-weight:750;}
+body.settings-page-active #customizeDrawer .settings-tab-content,body.settings-page-active #customizeDrawer .settings-help-panel{grid-column:2;min-width:0;width:100%;}
+body.settings-page-active #customizeDrawer .settings-tab-content[hidden],body.settings-page-active #customizeDrawer .settings-help-panel[hidden]{display:none!important;}
+body.settings-page-active #customizeDrawer .settings-help-panel{padding:0 4px 28px;}
+.settings-help-intro{margin:0 0 18px;padding:0 0 16px;border-bottom:1px solid var(--line);}
+.settings-help-intro h2{margin:5px 0 6px;font-size:24px;}
+.settings-help-intro p,.settings-help-panel details p{color:var(--text-dim,#aaa);font-size:12px;line-height:1.65;}
+.settings-help-panel details{margin:0 0 9px;padding:13px 15px;border:1px solid var(--line);border-radius:10px;background:rgba(127,127,127,.035);}
+.settings-help-panel summary{cursor:pointer;font-size:13px;font-weight:700;}
+.settings-help-panel details ol,.settings-help-panel details ul{padding-left:21px;color:var(--text-dim,#bbb);font-size:12px;line-height:1.75;}
+.settings-help-panel details li{margin:4px 0;}
+.settings-help-panel details strong{color:var(--text,#fff);}
+.settings-help-footnote{margin-top:16px;color:var(--text-dim,#999);font-size:11px;line-height:1.6;}
+@media(max-width:760px){body.settings-page-active #customizeDrawer .drawer-body{grid-template-columns:132px minmax(0,1fr);gap:12px;}body.settings-page-active #customizeDrawer .settings-tab-button{font-size:11px;padding:8px;}}
+@media(max-width:560px){body.settings-page-active #customizeDrawer .drawer-body{grid-template-columns:1fr;}body.settings-page-active #customizeDrawer .settings-tab-sidebar{grid-column:1;grid-row:auto;position:static;flex-direction:row;overflow-x:auto;}body.settings-page-active #customizeDrawer .settings-tab-button{width:auto;flex:0 0 auto;}body.settings-page-active #customizeDrawer .settings-tab-content,body.settings-page-active #customizeDrawer .settings-help-panel{grid-column:1;}}

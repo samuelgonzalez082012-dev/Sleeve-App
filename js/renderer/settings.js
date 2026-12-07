@@ -1015,7 +1015,100 @@
     }
   });
 
+  function initializeSettingsTabs() {
+    if (!customizeDrawer || customizeDrawer.dataset.tabsReady === 'true') return;
+    const body = customizeDrawer.querySelector('.drawer-body');
+    if (!body) return;
+    customizeDrawer.dataset.tabsReady = 'true';
+
+    const tabs = [
+      { id: 'customization', label: 'Customization' },
+      { id: 'library', label: 'Library' },
+      { id: 'playback', label: 'Playback' },
+      { id: 'updates', label: 'Updates' },
+      { id: 'network', label: 'Local Network' },
+      { id: 'help', label: 'Help' }
+    ];
+    const nav = document.createElement('nav');
+    nav.className = 'settings-tab-sidebar';
+    nav.setAttribute('aria-label', 'Settings sections');
+    nav.innerHTML = tabs.map((tab, index) =>
+      '<button type="button" class="settings-tab-button' + (index === 0 ? ' active' : '') +
+      '" data-settings-tab="' + tab.id + '" aria-selected="' + (index === 0 ? 'true' : 'false') +
+      '" role="tab">' + tab.label + '</button>'
+    ).join('');
+
+    const help = document.createElement('section');
+    help.className = 'settings-help-panel';
+    help.dataset.settingsTab = 'help';
+    help.hidden = true;
+    help.setAttribute('role', 'tabpanel');
+    help.innerHTML = `
+      <div class="settings-help-intro"><span class="artist-radio-eyebrow">THE SLEEVE GUIDE</span><h2>Welcome to Sleeve</h2><p>A beginner-friendly guide to setting up your music library, finding your way around, and using Sleeve's listening and audio tools.</p></div>
+      <details open><summary>1. Start here: add your music</summary><ol><li>Choose <strong>Add media</strong> to pick individual audio or video files, or <strong>Add folder</strong> to import a music folder.</li><li>Wait for Sleeve to read the files and their available track information.</li><li>Your imported items appear in the Home library. Sleeve stores its library information locally so it can remember your collection between launches.</li><li>You can also choose a watched folder to have Sleeve monitor a selected folder for new files. Folder watching is optional and can be stopped from the app.</li></ol><p>Sleeve plays local media files; adding a track to Sleeve does not move or delete the original file.</p></details>
+      <details><summary>2. Home and your library</summary><ul><li><strong>Your Library</strong> is the collection of tracks you have added to Sleeve.</li><li>Use the search box to find music by the information Sleeve has indexed.</li><li>Use the sort control to sort by title, artist, album, recently added, or most played.</li><li>Switch between the flat list and grouped library views to browse tracks in different ways.</li><li>Open an album or artist card to browse that part of your collection.</li><li>Pin an album to keep a full album card at the top of Home; select its pinned control again to unpin it.</li><li>Artist Radios create a listening mix around an artist in your library. Open a radio card or use Play radio.</li></ul></details>
+      <details><summary>3. Play music and control playback</summary><ul><li>Select a track to start playback. Use the player controls for play or pause, previous, next, and seeking through the track.</li><li>The Now Playing area shows the current track and its artwork or video preview when available.</li><li>Use the volume control to change Sleeve's playback volume.</li><li>Use the output-device setting to choose where Sleeve sends audio, or refresh the available devices if one is missing.</li><li>Video files can play in the player; the video preview includes picture-in-picture where supported by the operating system.</li></ul></details>
+      <details><summary>4. Queue and playlists</summary><ul><li>The queue shows what Sleeve is set to play next. Open it from the player controls.</li><li>Shuffle the queue or clear it using the queue actions.</li><li>Adding a track to the queue places it in the upcoming playback list without replacing the current listening context.</li><li>Create playlists from the Playlists area, then add tracks and select a playlist to browse or play it.</li><li>When you start a track from an album or playlist, Sleeve uses that album or playlist as the playback context.</li><li>Playlist tracks can be reordered where drag handles are shown.</li></ul></details>
+      <details><summary>5. Artists, albums, Browse, and Find Music</summary><ul><li>Open Artists to browse artists represented in your local library, then select one to see its albums.</li><li>Album pages organize the tracks that belong to an album.</li><li>Browse provides additional ways to explore the music catalog available in your library, including supported year and genre groupings.</li><li>Find Music provides music discovery and catalog search tools. Availability and import options depend on the source and the individual result.</li><li>Artist profiles and radio recommendations may show extra discovery information when Sleeve has retrieved it; local-library information remains available without it.</li></ul></details>
+      <details><summary>6. Lyrics and listening history</summary><ul><li>Open the Lyrics view for the current track when lyrics are available or have been added.</li><li>The lyrics tools include editing and timed-line synchronization: use the sync controls to tag a line at the current playback position, restart timing, and save the lyrics.</li><li>Listening History records your listening activity. Use its date filters to view all time, today, this week, or this month.</li><li>Use Clear history only if you want to remove the saved listening-history record.</li></ul></details>
+      <details><summary>7. Sound tools: equalizer, visualizers, and stems</summary><ul><li>The equalizer lets you adjust bass, mids, and treble, choose a preset, or reset the EQ.</li><li>Audio visualizers can be turned off or set to spectrum bars, circular, or waveform styles. Their color and sensitivity can be adjusted in Settings.</li><li>Stem separation uses the Demucs engine to split a supported song into vocals, drums, bass, and other. Once stems are available, use the individual stem controls to adjust their levels.</li><li>Stem separation requires the separately installed Python, Demucs, PyTorch, and related dependencies described in the project setup guidance. Processing can take time and generated stems use disk space.</li><li>Audio restoration tools can check and set up the restoration engine, then process a selected audio file when the required dependencies are available.</li></ul></details>
+      <details><summary>8. Video playlists and media details</summary><ul><li>Sleeve can import and play supported video files alongside audio.</li><li>Video playlists provide a separate place to organize video items.</li><li>Track and media actions are available from the item's context menu or more-actions button when shown.</li></ul></details>
+      <details><summary>9. Statistics and media management</summary><ul><li>Statistics summarizes listening and library information available to Sleeve.</li><li>Use the duplicate-detection scan in Settings → Library to review possible duplicate tracks. Review groups before removing copies; removing an item from Sleeve's library does not delete the original file from your computer.</li><li>Thumbnail tools let you clear cached artwork or thumbnails if you need Sleeve to rebuild them.</li></ul></details>
+      <details><summary>10. Share a library with another Sleeve</summary><ol><li>On the computer with the music, open Settings → Local Network and choose Start sharing.</li><li>Use the temporary pairing code shown by Sleeve on the other device to pair it.</li><li>On the other Sleeve, choose Find Sleeve devices, select the host, enter the pairing code, and choose Pair device.</li><li>After pairing, select the shared library to browse its tracks, albums, artists, genres, or playlists.</li><li>Stop sharing when you no longer want this computer to host its library.</li></ol><p>Local network sharing is intended for a trusted private network. The app currently warns that this traffic is not encrypted, so do not use it on an untrusted network.</p></details>
+      <details><summary>11. Customize Sleeve</summary><ul><li>Open Settings → Customization to choose a Sleeve, Spotify-inspired, or Amazon Music-inspired preset.</li><li>Choose a theme collection, accent color, background theme, and custom color.</li><li>Adjust thumbnail sizes, corner roundness, card style, compact cards, shadows, title weight, hover effects, glow, blur, divider lines, and background artwork effects.</li><li>Use the layout controls for library view, card size, sidebar width, spacing, video-player size, and overall app scale.</li><li>Changes are applied to the interface; they do not alter your original music files.</li></ul></details>
+      <details><summary>12. Updates and repository browser</summary><ul><li>Open Settings → Updates and choose Check for Updates to compare your installed Sleeve files with the project's published repository.</li><li>When Sleeve finds a verified update, it offers Ignore or Install. Ignore dismisses the prompt; it does not delete the staged update.</li><li>Install restarts Sleeve and applies the staged update. The update summary appears after restart.</li><li>Enable Check automatically to let Sleeve check at startup and periodically while it is open.</li><li>The repository file browser can list tracked project files, inspect text files, and download a selected file without installing or executing it.</li></ul></details>
+      <details><summary>13. Settings, presets, and troubleshooting</summary><ul><li>Settings is divided into tabs. Choose a tab in the left sidebar to see its controls.</li><li>If a device is missing from the audio-output list, refresh the device list and check that the operating system recognizes it.</li><li>If a feature that uses an optional engine is unavailable, open its section and use the engine's check/setup controls. Follow the setup requirements shown in Sleeve.</li><li>If a library item is missing, check that its original file still exists and re-add the file or folder if necessary.</li></ul></details>
+      <p class="settings-help-footnote">This guide describes the features exposed in the current Sleeve interface. Some discovery, lyrics, restoration, and AI-processing capabilities depend on external services, optional engines, or supported media.</p>
+    `;
+
+    body.insertBefore(nav, body.firstChild);
+    body.appendChild(help);
+
+    let activeTab = 'customization';
+    let currentSection = 'customization';
+    const sectionTitle = element => {
+      const title = element.querySelector('.drawer-section-title');
+      return (title?.textContent || element.textContent || '').trim().toLowerCase();
+    };
+    Array.from(body.children).forEach(element => {
+      if (element === nav || element === help) return;
+      const heading = element.classList?.contains('settings-customize-heading')
+        ? element.textContent.trim().toLowerCase() : '';
+      if (heading === 'updates') currentSection = 'updates';
+      else if (heading === 'local network') currentSection = 'network';
+      else if (heading === 'customize') currentSection = 'customization';
+      else {
+        const title = sectionTitle(element);
+        if (title.includes('duplicate') || title === 'stats') currentSection = 'library';
+        else if (title.includes('audio visualizer') || title === 'behavior' || title.includes('audio output')) currentSection = 'playback';
+      }
+      element.dataset.settingsTab = currentSection;
+      element.classList.add('settings-tab-content');
+    });
+
+    const activateTab = id => {
+      activeTab = id;
+      nav.querySelectorAll('[data-settings-tab]').forEach(button => {
+        const selected = button.dataset.settingsTab === id;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-selected', String(selected));
+      });
+      body.querySelectorAll(':scope > .settings-tab-content, :scope > .settings-help-panel').forEach(element => {
+        element.hidden = element.dataset.settingsTab !== id;
+      });
+      body.querySelectorAll(':scope > .settings-tab-content').forEach(element => {
+        if (element.dataset.settingsTab === id) element.hidden = false;
+      });
+    };
+    nav.addEventListener('click', event => {
+      const button = event.target.closest('[data-settings-tab]');
+      if (button) activateTab(button.dataset.settingsTab);
+    });
+    activateTab(activeTab);
+  }
+
   function openDrawer(){
+    initializeSettingsTabs();
     const mainContent = document.querySelector('.main-content');
     if (mainContent && customizeDrawer.parentElement !== mainContent) mainContent.appendChild(customizeDrawer);
     document.body.classList.add('settings-page-active');

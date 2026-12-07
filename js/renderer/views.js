@@ -705,6 +705,8 @@ async function deleteAllDetectedDuplicateCopies(button) {
 
     cardGrid.innerHTML = '';
     albumDetail.innerHTML = '';
+    const homeLibraryHeading = document.getElementById('homeLibraryHeading');
+    if (homeLibraryHeading) homeLibraryHeading.hidden = currentView.type !== 'home' || !!activePlaylist || playlist.length === 0;
 
     // Pinned albums are a quick-access shelf above Artist Radio.
     const pinnedAlbumsHome = document.getElementById('pinnedAlbumsHome');
