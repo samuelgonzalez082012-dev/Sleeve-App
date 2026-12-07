@@ -286,4 +286,11 @@ test('extracts FLAC/Vorbis release years from DATE-style fields', () => {
   assert.equal(normalization.extractReleaseYear({ DATE: '2001' }), '2001');
   assert.equal(normalization.extractReleaseYear({ title: 'No release date' }), null);
 });
+
+test('extracts FLAC/Vorbis release years from DATE-style fields', () => {
+  assert.equal(normalization.extractReleaseYear({ date: '2024-04-03' }), '2024');
+  assert.equal(normalization.extractReleaseYear({ originaldate: '1998-11-04' }), '1998');
+  assert.equal(normalization.extractReleaseYear({ DATE: '2001' }), '2001');
+  assert.equal(normalization.extractReleaseYear({ title: 'No release date' }), null);
+});
 }
