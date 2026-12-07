@@ -2094,3 +2094,65 @@ body.preset-spotify.patterned-page.soft-atmosphere .main{
   background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px),linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important;
   background-size:12px 12px,100% 100%!important;
 }
+
+
+/* User customization controls take precedence over Spotify's preset styling.
+   Keep the preset's identity, but let the same settings used by Sleeve themes
+   independently control spacing, shadows, typography, motion, and surfaces. */
+body.preset-spotify .sidebar .playlist-item{
+    min-height:calc(var(--playlist-thumb-size,24px) + 12px)!important;
+    padding:6px 8px!important;
+    gap:10px!important;
+}
+body.preset-spotify .sidebar .playlist-thumb-wrap{
+    width:var(--playlist-thumb-size,24px)!important;
+    height:var(--playlist-thumb-size,24px)!important;
+    flex-basis:var(--playlist-thumb-size,24px)!important;
+}
+body.preset-spotify.compact-cards .card,
+body.preset-spotify.compact-cards .album-card,
+body.preset-spotify.compact-cards .artist-card,
+body.preset-spotify.compact-cards .playlist-card,
+body.preset-spotify.compact-cards .track-card{padding:9px!important}
+body.preset-spotify.no-card-lift .card:hover,
+body.preset-spotify.no-card-lift .album-card:hover,
+body.preset-spotify.no-card-lift .artist-card:hover,
+body.preset-spotify.no-card-lift .playlist-card:hover,
+body.preset-spotify.no-card-lift .track-card:hover{transform:none!important;box-shadow:var(--shadow-card,none)!important}
+body.preset-spotify:not(.no-card-lift) .card:hover,
+body.preset-spotify:not(.no-card-lift) .album-card:hover,
+body.preset-spotify:not(.no-card-lift) .artist-card:hover,
+body.preset-spotify:not(.no-card-lift) .playlist-card:hover,
+body.preset-spotify:not(.no-card-lift) .track-card:hover{transform:translateY(-2px)}
+body.preset-spotify.style-flat .card,
+body.preset-spotify.style-flat .album-card,
+body.preset-spotify.style-flat .artist-card,
+body.preset-spotify.style-flat .playlist-card,
+body.preset-spotify.style-flat .track-card{box-shadow:none!important}
+body.preset-spotify.style-outline .card,
+body.preset-spotify.style-outline .album-card,
+body.preset-spotify.style-outline .artist-card,
+body.preset-spotify.style-outline .playlist-card,
+body.preset-spotify.style-outline .track-card{background:transparent!important;border:1px solid var(--line-bright)!important;box-shadow:none!important}
+body.preset-spotify.style-glass .card,
+body.preset-spotify.style-glass .album-card,
+body.preset-spotify.style-glass .artist-card,
+body.preset-spotify.style-glass .playlist-card,
+body.preset-spotify.style-glass .track-card{background:color-mix(in srgb,var(--bg-card) 78%,transparent)!important;backdrop-filter:blur(12px)}
+body.preset-spotify.bold-titles .card-title,
+body.preset-spotify.bold-titles .track-title,
+body.preset-spotify.bold-titles #greeting,
+body.preset-spotify.bold-titles .album-detail-title{font-weight:800!important}
+body.preset-spotify:not(.bold-titles) .card-title,
+body.preset-spotify:not(.bold-titles) .track-title{font-weight:500!important}
+body.preset-spotify.active-glow .card.active,
+body.preset-spotify.active-glow .track-item.active{box-shadow:0 0 18px color-mix(in srgb,var(--accent-blue-bright) 32%,transparent)!important}
+body.preset-spotify.sidebar-blur .sidebar{background:color-mix(in srgb,var(--bg-sidebar) 68%,transparent)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+body.preset-spotify:not(.sidebar-blur) .sidebar{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.preset-spotify.high-contrast{--line:rgba(255,255,255,.22)!important;--line-bright:rgba(255,255,255,.38)!important}
+body.preset-spotify.high-contrast .sidebar{border-right:1px solid var(--line-bright)!important}
+body.preset-spotify:not(.high-contrast) .sidebar{border-right-color:var(--line)!important}
+body.preset-spotify.hairlines-off{--line:transparent}
+body.preset-spotify.soft-atmosphere .main{background:linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important}
+body.preset-spotify.patterned-page .main{background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px)!important;background-size:12px 12px!important}
+body.preset-spotify.patterned-page.soft-atmosphere .main{background-image:radial-gradient(color-mix(in srgb,var(--text-dim) 12%,transparent) .7px,transparent .7px),linear-gradient(180deg,color-mix(in srgb,var(--accent-blue) 14%,#10151b) 0%,var(--bg) 340px)!important;background-size:12px 12px,100% 100%!important}
