@@ -731,6 +731,7 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
     source.start(0, offsetSeconds);
     source.onended = () => {
       if (wasmPlaying && getWasmCurrentTime() >= wasmBuffer.duration - 0.08){
+        emitPlaybackCompleted(wasmBuffer.duration);
         wasmPlaying = false;
         setPlayingUI(false);
         stopWasmClock();
@@ -739,6 +740,8 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
     };
     wasmSource = source;
     wasmPlaying = true;
+    markCurrentTrackPlayed();
+    emitPlaybackProgress(getWasmCurrentTime(), true, true);
     setPlayingUI(true);
     notifyVisualizerPlaybackState();
     startWasmClock();
@@ -747,6 +750,7 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
   function wasmPause(){
     if (!wasmPlaying) return;
     wasmOffset = getWasmCurrentTime();
+    emitPlaybackProgress(wasmOffset, false);
     wasmPlaying = false;
     if (wasmSource){ wasmSource.onended = null; try{ wasmSource.stop(); }catch(e){} wasmSource = null; }
     setPlayingUI(false);
@@ -764,6 +768,7 @@ console.log('[STEMS DEBUG] file.webkitRelativePath:', track?.file?.webkitRelativ
     const tick = () => {
       if (!wasmPlaying) return;
       const cur = getWasmCurrentTime();
+      emitPlaybackProgress(cur, true);
       updateTimeDisplay(cur, wasmBuffer.duration);
       wasmRAF = requestAnimationFrame(tick);
     };
