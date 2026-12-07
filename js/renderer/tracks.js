@@ -922,6 +922,11 @@
       ? window.SleeveLibraryNormalization.normalizeGenreKey(value)
       : String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
   }
+  function normalizeAlbumKey(value){
+    return window.SleeveLibraryNormalization
+      ? window.SleeveLibraryNormalization.normalizeAlbumKey(value)
+      : normalizeGenreKey(canonicalAlbumName(value));
+  }
 
   function getAlbumDiscNumber(track){
     const tagged = Number(track && track.discNum);
