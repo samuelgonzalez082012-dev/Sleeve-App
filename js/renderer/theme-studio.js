@@ -148,6 +148,7 @@
     document.body.classList.toggle('player-controls-square', design.design.playback === 'square');
     document.body.classList.toggle('player-controls-soft', design.design.playback === 'soft');
     document.body.classList.toggle('theme-light', parseInt(palette.bg.slice(1,3),16) * 0.299 + parseInt(palette.bg.slice(3,5),16) * 0.587 + parseInt(palette.bg.slice(5,7),16) * 0.114 > 150);
+    document.body.classList.toggle('theme-tidal', settings.theme === 'tidal');
     root.style.setProperty('--radius-card', clamp(settings.radius ?? design.design.radius, 0, 28) + 'px');
     root.style.setProperty('--theme-editorial-weight', design.design.heading === 'mono' ? '600' : '700');
   }
