@@ -1105,20 +1105,6 @@ async function deleteAllDetectedDuplicateCopies(button) {
       const profileRadioSimilar = Array.isArray(profileData.similarArtists)
         ? profileData.similarArtists.slice(0, 2).map(item => item.name).filter(Boolean).join(' · ')
         : '';
-      const profileRadioMarkup = `
-        <div class="artist-radio-profile-grid">
-          <article class="artist-radio-card artist-radio-profile-home-card">
-            <button class="artist-radio-card-art" type="button" data-radio-open-page aria-label="Open ${escapeHtml(currentView.artist)} Radio">
-              ${profileRadioCover ? `<img src="${escapeHtml(profileRadioCover)}" alt="" loading="lazy" decoding="async">` : '<span class="artist-radio-art-monogram" aria-hidden="true">♪</span>'}
-              <span class="artist-radio-art-shade" aria-hidden="true"></span>
-              <span class="artist-radio-art-label">ARTIST RADIO</span>
-              <strong>${escapeHtml(currentView.artist)}</strong>
-            </button>
-            <div class="artist-radio-card-meta"><span>${profileTracks.length} library tracks</span><span>${profilePlays.toLocaleString()} plays</span></div>
-            <p class="artist-radio-card-similar">${escapeHtml(profileRadioSimilar || 'Your artist mix · refreshed daily')}</p>
-            <button class="artist-radio-card-play" type="button" data-radio-play>▶ <span>Play radio</span></button>
-          </article>
-        </div>`
       const profileBanner = artistThumbs.get('banner:' + currentView.artist) || null;
       const profileBannerPosition = (() => {
         try {
@@ -1188,7 +1174,6 @@ async function deleteAllDetectedDuplicateCopies(button) {
             }).join('') : '<p class="artist-popular-empty">Your most-played tracks will appear here as you listen to this artist.</p>'}
           </div>
         </section>
-        ${profileRadioMarkup}
         <div class="artist-profile-stats" aria-label="Collection statistics">
           <div class="artist-profile-stat"><strong>${profileAlbumCount}</strong><span>Albums in library</span></div>
           <div class="artist-profile-stat"><strong>${profileTracks.length}</strong><span>Tracks</span></div>
@@ -1263,17 +1248,6 @@ async function deleteAllDetectedDuplicateCopies(button) {
       });
       const removeBannerButton = profile.querySelector('.artist-profile-remove-banner');
       if (removeBannerButton) removeBannerButton.addEventListener('click', () => clearArtistBanner(currentView.artist));
-      const radioOpenPageButton = profile.querySelector('[data-radio-open-page]');
-      if (radioOpenPageButton) radioOpenPageButton.addEventListener('click', () => {
-        currentView = { type: 'artistRadio', artist: currentView.artist };
-        scheduleRender(searchInput.value);
-      });
-      const radioPlayButton = profile.querySelector('[data-radio-play]');
-      if (radioPlayButton) radioPlayButton.addEventListener('click', () => {
-        const firstId = radioQueueIds[0];
-        const index = firstId == null ? -1 : playlist.findIndex(track => String(track.id) === String(firstId));
-        if (index !== -1) playTrackAt(index, true, radioQueueIds);
-      });
       const radioRefreshButton = profile.querySelector('[data-radio-refresh]');
       if (radioRefreshButton) radioRefreshButton.addEventListener('click', () => loadArtistProfile(currentView.artist, true));
       profile.querySelectorAll('[data-radio-local-track]').forEach(button => button.addEventListener('click', () => {
